@@ -10,7 +10,7 @@ import { downloadSnapshot, fetchSnapshot, verifySnapshot } from '../../../../scr
 const blob = Buffer.from('hello\r\n\r\n')
 const gitHash = createHash('sha1').update(`blob ${blob.length}\0`).update(blob).digest('hex')
 const lock = {
-  repository: 'cursor/plugins', commit: '792440e8a560a4a3f63748cdee70491ecd412982',
+  repository: 'cursor/plugins', commit: 'eb55343ae3a4756eb49fee9367d1e870992414b4',
   normalization: 'utf8-crlf-to-lf-trailing-newlines-to-one-for-md-txt-json',
   trees: [
     { upstream: 'pstack/skills', snapshot: 'pstack/skills', dest: 'skills', mode: 'rewrite' },
@@ -119,7 +119,7 @@ test('a changed upstream inventory requires an explicit lock update', async () =
 test('committed lock identifies the sole upstream and verifies the committed snapshot', () => {
   const committed = JSON.parse(readFileSync('upstream.lock.json', 'utf8'))
   assert.equal(committed.repository, 'cursor/plugins')
-  assert.equal(committed.commit, '792440e8a560a4a3f63748cdee70491ecd412982')
+  assert.equal(committed.commit, 'eb55343ae3a4756eb49fee9367d1e870992414b4')
   assert.deepEqual(committed.trees, lock.trees)
   verifySnapshot({ lock: committed, root: process.cwd() })
 })

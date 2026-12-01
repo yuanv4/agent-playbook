@@ -4,7 +4,7 @@ This file is the DSH platform map. The generated installation includes it here a
 
 ## Sources and regeneration
 
-The `pstack/` snapshot holds selected files from `cursor/plugins` at commit [`792440e8`](https://github.com/cursor/plugins/commit/792440e8a560a4a3f63748cdee70491ecd412982). The generator writes `harness/pstack/dsh/generated/`. Do not edit generated files by hand.
+The `pstack/` snapshot holds selected files from `cursor/plugins` at commit [`eb55343a`](https://github.com/cursor/plugins/commit/eb55343ae3a4756eb49fee9367d1e870992414b4). The generator writes `harness/pstack/dsh/generated/`. Do not edit generated files by hand.
 
 - `npm run sync:skills` re-fetches that commit and regenerates all three trees.
 - `scripts/generate-pstack-harness-trees.mjs` builds and prunes the output trees. `harness/pstack/dsh/adaptations/rewrites.mjs` holds the DSH rewrites and checks unsupported Cursor constructs and required anchors. Semantic changes still need review.

@@ -1,6 +1,6 @@
 {
   "repository": "cursor/plugins",
-  "commit": "792440e8a560a4a3f63748cdee70491ecd412982",
+  "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
   "normalization": "utf8-crlf-to-lf-trailing-newlines-to-one-for-md-txt-json",
   "trees": [
     {
@@ -40,8 +40,8 @@
     },
     {
       "path": "pstack/docs/guide/02-poteto-mode.md",
-      "gitBlob": "5b78906907a6cf73c876b0eb2ecd9f0b3a7ffe33",
-      "sha256": "4fd0f84bd539283d6d6973fd231c4b2f155128aa3c83ab62be457cc02ac2bc3b"
+      "gitBlob": "665f935ca675f29dcec6afef5d88dd7c59599caa",
+      "sha256": "264e3127a8fdfa6e3e2ac64645ae81e4f5fb8a3e6f00d5f98f7ffc528c8da8ff"
     },
     {
       "path": "pstack/docs/guide/03-understand.md",
@@ -60,8 +60,8 @@
     },
     {
       "path": "pstack/docs/guide/06-verify-and-ship.md",
-      "gitBlob": "8ee5ca6c5b0043244a9f1795d09fb071d5f91908",
-      "sha256": "31ab46936950c78989a51cffaebf2e321858580d286a83d92a504528fce24d2d"
+      "gitBlob": "13d05372c84ca815eaedb213527cbeb3fb79342b",
+      "sha256": "994366cec9bd2ad73e32ab3bcea516d0f063f848602efb32c51ebf801e526a8b"
     },
     {
       "path": "pstack/docs/guide/07-overnight.md",
@@ -130,13 +130,13 @@
     },
     {
       "path": "pstack/plugin.json",
-      "gitBlob": "fce40ca89885495288a48db1531061f65a21d240",
-      "sha256": "10f7bc2b22e928f81ad8ad999e998db76c93839219ff0f12e34e5bffe2cf45e1"
+      "gitBlob": "1e3a0862740724b485045ece35d7010aac7394bf",
+      "sha256": "b53226222400b16ef71dca15a01549dc6f7f5e8c3b21e3e23c41d954f0735c57"
     },
     {
       "path": "pstack/README.md",
-      "gitBlob": "e9d39938a4f7b156e1ecfec1fa809d84aff61f52",
-      "sha256": "c14d76d2ac9cb9bc9bf86f6523198324df85ab52a605a11891d2a5ba3145fa21"
+      "gitBlob": "cbf5488cea9f3bfd850f9bee6afdfab6eb01ebba",
+      "sha256": "c35f543c96e970360a7a57ef08af7dc4d123b02b93d91cb94b5f463052ba9b38"
     },
     {
       "path": "pstack/skills/architect/SKILL.md",
@@ -260,8 +260,8 @@
     },
     {
       "path": "pstack/skills/poteto-help/SKILL.md",
-      "gitBlob": "77f1bd585bb44b1e14cb1dfc333bdf48c0815809",
-      "sha256": "d6d72057e5cdfa5cebeec88ee50d1ebf8f46f2e64788f5580968a73a16aba08d"
+      "gitBlob": "f69ac355506926e2b6a5eeaf1515877be9c40a68",
+      "sha256": "44de18df5fd7ff21673e9ea83cd00f20059c0c0248a0cfbdcbd8f469a50e145b"
     },
     {
       "path": "pstack/skills/poteto-mode/playbooks/authoring-a-skill.md",
@@ -599,6 +599,11 @@
       "sha256": "6f6952f91514dc86257830da93a446c732a1af906f6acd5e5783dc587a29031e"
     },
     {
+      "path": "pstack/skills/reframe/SKILL.md",
+      "gitBlob": "57a219851a939cfb1ee46ed74b20a5196a983539",
+      "sha256": "1e2e8a11da838c9169dae6fb71257041cf4e91d58862d1629354648b9bd458f3"
+    },
+    {
       "path": "pstack/skills/setup-pstack/SKILL.md",
       "gitBlob": "7358536071ed21b257da26adc1aec452c3d46466",
       "sha256": "9347e6a17d41c92fd9d57e689c63d81defbd63df18dbcd5e9858ab03de5994ea"
@@ -625,8 +630,8 @@
     },
     {
       "path": "pstack/skills/statechart/references/render.md",
-      "gitBlob": "5ef0519d6f7ae97ef7befceaf174f94f52dd42f5",
-      "sha256": "8cca446eb0c8f87f2ef7b97c4b149f59aacdc153134b4217c4bcde09b10ac3c4"
+      "gitBlob": "e7174ac7f68659caa1a0934010e4185d2f8af257",
+      "sha256": "bc96fbf39d013fd8f580fba0a3a4edd49e939bf7e9c03f4f045cb6d13d897f84"
     },
     {
       "path": "pstack/skills/statechart/scripts/backends/cfg.ts",
@@ -709,6 +714,116 @@
       "sha256": "058df69d1184029e55d7e81b4fd37a6dc8557c9208979fb7032482d5ab0db448"
     },
     {
+      "path": "pstack/skills/statechart/scripts/lean/backends/lemma-chart.ts",
+      "gitBlob": "119d1b509f36c4a71831c12b1b3f9427bfb70b36",
+      "sha256": "c90c125007747336a47c49c5c07fdbb414fd77773d7f58f1d526fd92a05472e4"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/backends/mermaid.ts",
+      "gitBlob": "2e1b8cf4378c1957128b2f4e50c2df5e59eac07b",
+      "sha256": "d199fc34b2d7fe880ccccdfb19c2a27808d9cbbaf9300b5ae84034f369d70e7d"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/backends/proof-chart.ts",
+      "gitBlob": "d29ab5c701fed5f6333929e673773701dfe98396",
+      "sha256": "e6655614a47d6319579588899daa59ebb45806721e0d04504b26e12d276de9f3"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/backends/report.ts",
+      "gitBlob": "338bfdd981710126a8c241b28d774451d5e9a1fb",
+      "sha256": "794fc1df2b7321d6d8f3c3e3879f84b50c29fffbdc7018c91a611d7508fa05c2"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/Extract.lean",
+      "gitBlob": "50927e7fd6a96a74e28ebca93eca47d37c099e8d",
+      "sha256": "61facbc8670af16694ce8ebdf46d1952f2cc17ccb21fcbdda7bb913f638a973e"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/frontends/facts.ts",
+      "gitBlob": "bc926dc4df2e532a4612fd13622a5735e6d95541",
+      "sha256": "cbeff21342242e5ed0f714e5c3c930ca3dcf40513bdf89bd1b0fa9f5eb505759"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/frontends/view.ts",
+      "gitBlob": "3789ad7c181b381ec6726ea12be261ed58e06d61",
+      "sha256": "deaaf238594b757b95ecf1632411b4b61bf6a34e78421535e839a9fe718e8260"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/ir.ts",
+      "gitBlob": "8fb9e1c6acbca4dd9e7281e5cdfd4a194633003d",
+      "sha256": "98cd1b1ee803e6ff91610e630dd371330571664ae2053c64cf932b6dd84a0503"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/attribute.ts",
+      "gitBlob": "6df20d03cd2c3e676615dd70eaf6c21888e78777",
+      "sha256": "dbe3315db2d3dcb32998dbed0cfeec6bc5360b55dbc3e4fee4c5f12e079176ab"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/blocks.ts",
+      "gitBlob": "85c29432099ed35b3bef8c041b4f419b782e37ae",
+      "sha256": "109a3e45ee6f27f986e55ac327a47939615c67b55f8ee4ff9ab7850b58ebfe99"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/budget.ts",
+      "gitBlob": "baad0230718c212f33410ea437119ab22838d471",
+      "sha256": "49869391e08720abb1e75e5dc8ebf1fe83ed83f80d8810d8b6628d10f27cfae9"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/check.ts",
+      "gitBlob": "86c2fa7c05f7964b0d226f8768b3cddd5eb04c1c",
+      "sha256": "89cae883e2e5592abfff145ad1286c12953d7a5476eb68da747c7fc4d7fc0ace"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/contract.ts",
+      "gitBlob": "554ea1cdc59b6063c968f14fdef2ca3623843613",
+      "sha256": "f5ff285e501409e3e7f9b2e36d6ff275e2e2bc2b9f856a9367adf684e0c27911"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/fold.ts",
+      "gitBlob": "9d16bfb38596fb6b941eb590fe0bf7c091e4a74e",
+      "sha256": "02ad1e9839a7b8cd531311ff4354a63b47537682d9ab142aa010bcc4579ca907"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/inline.ts",
+      "gitBlob": "7abfcb0eb6500e8734ce8b4cc9efb3398e3e2109",
+      "sha256": "bbf380d3d6808c8cb728c4f42cfbd8418514903f656916d8ad7a2f01d53d6ba0"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/mark.ts",
+      "gitBlob": "24fd520fab22c5632877c76b375cd2c0cc8dea4f",
+      "sha256": "4516f74b77b0881d1c835daa1d963d8524d270e38c00da0741479d9b0e991a45"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/reduce.ts",
+      "gitBlob": "760d8ed7e93781a723945191d560485abfddd9e2",
+      "sha256": "ad0c7405e9362ddc32d609fcefbc290270046bcf693f022ab9e419221de16151"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/trust.ts",
+      "gitBlob": "ebd109de18b7465cfe33b756509378b82d3dbd9b",
+      "sha256": "ca1796c6b94d6ab25025d0b27ea4944973ec24ad4a594fb80a20e507097d848c"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/passes/view-lemmas.ts",
+      "gitBlob": "92e0b1d96aaa28395387db32b20e6c57505e9218",
+      "sha256": "c119f8fcc76dfcf8e0fae348abd44772dd37fdbab710d86725b6eec9a49310f8"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/pipeline.ts",
+      "gitBlob": "ac791a1a0f22cf2634c066b1bed2641d669ef6b3",
+      "sha256": "d52436adf46a06c01d14e587a5ef1b2067647927415f82726fb4e6ad44791a2e"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/run.ts",
+      "gitBlob": "447ba24ec57571eb7f53fe7f61c46ccdc514fa8a",
+      "sha256": "ae42db5267daf109f64c73908bcec379908582862091a34273324303cf148257"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/lean/toolchain.ts",
+      "gitBlob": "509cf3e92114417c5012d18efbb92519806aedc9",
+      "sha256": "765eb8738cd597b8b07618d121677e96729ccfdb7b9b8e182f0caacfc9add65d"
+    },
+    {
       "path": "pstack/skills/statechart/scripts/package.json",
       "gitBlob": "16bd68507bac879f00d9efb90f6a5df689dbbd3a",
       "sha256": "2c36842f391275b0f343a38947560adee155fab4a744eacef1e595e9f07c4e3d"
@@ -770,8 +885,8 @@
     },
     {
       "path": "pstack/skills/statechart/scripts/statechart.ts",
-      "gitBlob": "43ee983edfa7b1fa76ddab07e0e99cba897373b9",
-      "sha256": "5d5feff7d78204c828a8e30d531d23419234a81a7149dc3e48efb08dd770d6c1"
+      "gitBlob": "7ca45e769b782fb0022feca4935d59d0a9768826",
+      "sha256": "52c00116bfb1a956882f00923c14c88c560a0fb6989953da746447cae25649a6"
     },
     {
       "path": "pstack/skills/statechart/scripts/test/chart.test.ts",
@@ -2629,14 +2744,344 @@
       "sha256": "12c8403517b423ea7af0ed5c5d788ff872f9ba127ca11555ae128076a27a83ca"
     },
     {
+      "path": "pstack/skills/statechart/scripts/test/lean-attribute.test.ts",
+      "gitBlob": "c515862b239757e1d3553bb053874485c0855b16",
+      "sha256": "1d47b3c4e09f66a98548466b91dfda90540b278d65ed2563943e6fef0969b74c"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-cli.test.ts",
+      "gitBlob": "f8d801283a3d9bfd49d3a0bcb8c96e3bcd2e8893",
+      "sha256": "e5b12c3cbb50cf60f8dc2cc90060d3623922ee39b0599062d63443228391b067"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/BranchFold/BranchFold.lean",
+      "gitBlob": "88c1992bb8abb683986f6db3426c2615fea89d5c",
+      "sha256": "f75965305bf0eae6b2cf25bce77a2cf56a8b2f795a867f051bcdb189ccdb5703"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/BranchFold/expected.exit",
+      "gitBlob": "573541ac9702dd3969c9bc859d2b91ec1f7e6e56",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/BranchFold/facts.json",
+      "gitBlob": "2f5eebbf8878871aef8a4d531cb80dc038deb0b2",
+      "sha256": "a82340e6f704788191288fd3427e64d72f80ad4402ececfed8c9587fcefb1a52"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/BranchFold/lemmas.mmd",
+      "gitBlob": "c600049829fc2129efb38e3e60ff2fa2cc14c52f",
+      "sha256": "23a26d6f947480d8408932343c091af24158f3ed80f9321ff1483fcb148a0edb"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/BranchFold/proof.mmd",
+      "gitBlob": "8a619d8645e3e01e0245abd5efc44d7c3d5d8e8c",
+      "sha256": "66bc702eb4116daf4333edcf721c8a22d20a552c112edaad0f23a95d55d8b643"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/BranchFold/report.md",
+      "gitBlob": "a657cc3d4c239877c5b4ca4db818c7bed9727738",
+      "sha256": "b7b3813baaa966bffe900382ca8a0c19a61166eae798f7a0b0862d152dbc4caa"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Clean/Clean.lean",
+      "gitBlob": "ea034d5c39470c286deb7f8a558f69637d9a9d34",
+      "sha256": "53aae0d03209c54a3d221cb237061f10a0471db462c08714cad9b24039925086"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Clean/expected.exit",
+      "gitBlob": "573541ac9702dd3969c9bc859d2b91ec1f7e6e56",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Clean/facts.json",
+      "gitBlob": "4f44a0ffdb405d06588fd4df45380ace929dc4e7",
+      "sha256": "6dc559d07add0d4703001a00825c58301d104ca5e4ea22ff8f33956fde3fa518"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Clean/lemmas.mmd",
+      "gitBlob": "c648087a504c082fe085d65d757fe5d09f0b03e6",
+      "sha256": "0d62d7ad9d629502ba7754986389338cd33628a6d1600cece882ec7ab3cd6ad1"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Clean/proof.mmd",
+      "gitBlob": "921e55f950e71288a2b660cca7e6dcfbef4191ff",
+      "sha256": "0452d60b29b8392e2b38cf6afbd10654289db3ebb787b8079c1465fa5645c6c8"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Clean/report.md",
+      "gitBlob": "ebac96d2f7c5a4123ecaa6bf29fb0a7345a5ba48",
+      "sha256": "549810aa2bbdfd4ac72ff3b8f549e485e6466fb658a71336e52bd093f5502103"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/CustomAxiom/CustomAxiom.lean",
+      "gitBlob": "691f0faa4a8a1af4b8d1b8beda5bbff1712d190e",
+      "sha256": "dadaea4efce31360a86c6b286bbb93056699441441849549ff9d58c1aeb8858b"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/CustomAxiom/expected.exit",
+      "gitBlob": "d00491fd7e5bb6fa28c517a0bb32b8b506539d4d",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/CustomAxiom/facts.json",
+      "gitBlob": "fac5ce376f8c2d8294cd367a1b3a2b85782b86fa",
+      "sha256": "a4406ac1604aec18728995821d7e5bea5f6604f819bb8a31d3531a9f2178e709"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/CustomAxiom/lemmas.mmd",
+      "gitBlob": "9b7c2108590a76b787f4441ae5ac03f881677bb3",
+      "sha256": "21b4f82bd00ccfff8ed7732d4ad34b3dc952d105085fc193c43592197e375a90"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/CustomAxiom/proof.mmd",
+      "gitBlob": "70e0052829a6483800fb8fe80dff9c9107a56c7c",
+      "sha256": "64c2568b90949e5a503a228cf747a1684bb2b1b0e00008280b472eefd4ef8c01"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/CustomAxiom/report.md",
+      "gitBlob": "35b3d466800d2e7ef2d010c511877dd9b87e52a1",
+      "sha256": "250e861134f2c08c1bf69c1c0e3bb69002ac71c90a1c771d46fed38da0db63f3"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/EquationArms/EquationArms.lean",
+      "gitBlob": "15a1933149f128fc5bbd83c55d375c46cbf9384b",
+      "sha256": "269f41e897aead427f85a963b51d745c660ac2a9820233d60fd2151f563a4919"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/EquationArms/expected.exit",
+      "gitBlob": "573541ac9702dd3969c9bc859d2b91ec1f7e6e56",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/EquationArms/facts.json",
+      "gitBlob": "8a12e3d34d371686b37a5923b9ed47d6ab7b5288",
+      "sha256": "94b51a4730c819a22ec856b43cc2dbd8dac06c7165b23ead0a1d38b2305a6de7"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/EquationArms/lemmas.mmd",
+      "gitBlob": "c600049829fc2129efb38e3e60ff2fa2cc14c52f",
+      "sha256": "23a26d6f947480d8408932343c091af24158f3ed80f9321ff1483fcb148a0edb"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/EquationArms/proof.mmd",
+      "gitBlob": "fb4b86eb54ad06ecc7594e8a341dbcf241c0b4ff",
+      "sha256": "24606913213762943b3f1389da34d84f86a032aeaf452ec0797bcca9aa971d04"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/EquationArms/report.md",
+      "gitBlob": "dbf242d34e0229dcb7da0032f87e7eb1e0b1e457",
+      "sha256": "efdf8f59e2de22c6a099f82deeca86e8a5c553011361115b343c2d81e672301d"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/ErrorTactic/ErrorTactic.lean",
+      "gitBlob": "52915cf699a2b4db2f96be46f15a7dd307487771",
+      "sha256": "d61491532c67098e4034a3c617c6595d0866a61ddd3a6e358ac61eab2170393c"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/ErrorTactic/expected.exit",
+      "gitBlob": "d00491fd7e5bb6fa28c517a0bb32b8b506539d4d",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/ErrorTactic/facts.json",
+      "gitBlob": "deb60bb5f94f4c0ad75c2265771282b50a137fb9",
+      "sha256": "eea7b072dce25abb07d9123ddf50baed523da2e8c7a1b2f6fb691d6447dd070c"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/ErrorTactic/lemmas.mmd",
+      "gitBlob": "e244031e7f3983cfaa2ba14a442d730d6fde776d",
+      "sha256": "5f0374849709cb115bbf10d3a07f168eefb8a01536c37e2d1c614c281e193e05"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/ErrorTactic/proof.mmd",
+      "gitBlob": "15f9e55e1b39580fce40e3e87f25475307a8d236",
+      "sha256": "11f365ed65a15db04fe476df46f2916bd4706714e3c58b26382f6a95e4ee9d5c"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/ErrorTactic/report.md",
+      "gitBlob": "f5e0508099b42f886e0e90e4e82d03a146af9b6a",
+      "sha256": "7158dfb17ecf56712e4413f950f79911b0cf931fdaa89830de15db54b42d2b91"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/InlineSubproof/expected.exit",
+      "gitBlob": "573541ac9702dd3969c9bc859d2b91ec1f7e6e56",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/InlineSubproof/facts.json",
+      "gitBlob": "9b230ac1e3aa29b09440218e8ecad3bd623e9ab4",
+      "sha256": "468fed97e7a0c5227a5f4a0eaf9193d42130033e5bca1b34423354708a6c1ab6"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/InlineSubproof/InlineSubproof.lean",
+      "gitBlob": "39a0179688248143ab04cdce73e6ded5949b2114",
+      "sha256": "f6ea3ac328fc2878a9a9d5faf06ece1efde91cf4f80104d99df6974002e96c59"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/InlineSubproof/lemmas.mmd",
+      "gitBlob": "c600049829fc2129efb38e3e60ff2fa2cc14c52f",
+      "sha256": "23a26d6f947480d8408932343c091af24158f3ed80f9321ff1483fcb148a0edb"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/InlineSubproof/proof.mmd",
+      "gitBlob": "0d946e8e511e958be866b891c88aa1d4b4e3040d",
+      "sha256": "edbb3aeffbf4ac61006a0185cdd1d957b4e57afdc1174f8cc7d642f6f52fa967"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/InlineSubproof/report.md",
+      "gitBlob": "fec122e6f7e558b079066f40a0965021a0f81f58",
+      "sha256": "9af8f3004d42413eecbda96e2637a3eef3ad415c5327d666c3edad8e31f08afd"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Mutual/expected.exit",
+      "gitBlob": "573541ac9702dd3969c9bc859d2b91ec1f7e6e56",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Mutual/facts.json",
+      "gitBlob": "290e8bdd9d9b353a4894715b93be681f7dbdd505",
+      "sha256": "344a485cf2c17282c61fed675db0b4b417ba90682755919583ce9be942913a6e"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Mutual/lemmas.mmd",
+      "gitBlob": "7008f9d43d5aca2ffcc250d14e9d3eff41566d87",
+      "sha256": "2f4f33fe078c581a11d0665a5d97c92b324e99356aabdedc2ea0c6c1439af6bf"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Mutual/Mutual.lean",
+      "gitBlob": "7001ece9890ac234a2895da5832b395fc302597f",
+      "sha256": "1af31b0a53e7ac75b8cf363cf27ad18818c1ce4e870bd76a1ee2cfe71f01ee2e"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Mutual/proof.mmd",
+      "gitBlob": "7c13b49c023cc6d6921f52360d23cdd6ab158015",
+      "sha256": "2bf12895f873e729a699b32e31da8352e2575842c7716c4d8f53514976cf461a"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/Mutual/report.md",
+      "gitBlob": "0d12a0b2bb3f430640dd1735769dc7722593e18a",
+      "sha256": "b67d7a57f4809add4d8e33c1e89d76959af42922afcc77a8d3039d33c0c21d09"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/expected.exit",
+      "gitBlob": "d00491fd7e5bb6fa28c517a0bb32b8b506539d4d",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/facts.json",
+      "gitBlob": "f276503b71b63e46ada1f1146ebc4c138f3f6169",
+      "sha256": "3a78309d07368054e08ee9f975cf9f97e089f85cfe8c963d89232f94ec7ea916"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/lemmas.mmd",
+      "gitBlob": "b2197571f84ba8ef67ddadd75418ab4befd76eef",
+      "sha256": "8db6b8334ec1b07b0be9f4c71e0e88cb341a8241f7e7af6538ef1ccd595a8370"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean",
+      "gitBlob": "48939498bc753e02fee07d134c7a53143c8f51fd",
+      "sha256": "54f4b7144282b9a07cd2d789a07b2d3d73219460a03010c5bfbb4920a599665c"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/proof.mmd",
+      "gitBlob": "cf2e27616325d54a9c68aaa8da244da9b170a96c",
+      "sha256": "29a5b6c8065a45016cd31746b3ef78b4f07be0e09c2ec7e53b77786664194c98"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/report.md",
+      "gitBlob": "b06a585025adcbdd101a474370231123d3957e2d",
+      "sha256": "a6a5ca2ebb11dd2be54cb411b73eb8c3b355c930a4fc1736e788c54b96d89939"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/TermMode/expected.exit",
+      "gitBlob": "573541ac9702dd3969c9bc859d2b91ec1f7e6e56",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/TermMode/facts.json",
+      "gitBlob": "23a4700dc0e7dec185b9c28c22765ae02ed56c14",
+      "sha256": "1dcdf0d00cb9da6cd2a0e01e4e43a2b1548c83f9d89acf1ed94ed7ab1269b8ff"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/TermMode/lemmas.mmd",
+      "gitBlob": "048c1146628b298edb4b35fc3322f1cd112d62de",
+      "sha256": "8d1d4942fe8908637c9baa8974b1f7b69be1adb20660738f9394f7584639b747"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/TermMode/report.md",
+      "gitBlob": "43d246fc26f2ed2410a1ba6eb40cb623d3adb163",
+      "sha256": "87b39fc5472c2b9dffca1ab99d63291bf2d89bfe1d18d86d3146d2c977ae4143"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/TermMode/TermMode.lean",
+      "gitBlob": "993f94d32200c0d02eedce6315f7835b6a90ae8d",
+      "sha256": "755cd2fba4d7c25fba68e83b75273cc84207c11302bb0016b8696adf20163164"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/WithSorry/expected.exit",
+      "gitBlob": "d00491fd7e5bb6fa28c517a0bb32b8b506539d4d",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/WithSorry/facts.json",
+      "gitBlob": "0acc4e0fff6a41b44897b5f22e4562988e5525fd",
+      "sha256": "60eab0c02c3ef3b40bfa5c9150bdd3b884319f1cf40078ba237e8c83586d1690"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/WithSorry/lemmas.mmd",
+      "gitBlob": "b1e27da331902985b562c3e0fbda132c0c215f22",
+      "sha256": "d3bc8088575f93962e55d28c66e0936f4048566e1d855267b635270965a13fd4"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/WithSorry/proof.mmd",
+      "gitBlob": "852f22b748dff3a0309f13f3e20c74bb5d7f2fe7",
+      "sha256": "d80609eefe9918bbbdbcde8f2d184c6b599c1ff45d4734e190a1a6d93a1a4fd8"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/WithSorry/report.md",
+      "gitBlob": "a0690e7fae65d4f60a23d5d0c3fadb66b046dade",
+      "sha256": "fcc0e88539c33834c4db59c54851fd92e930f6cf54fe48c3ed4fc62341e4adfe"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-corpus/WithSorry/WithSorry.lean",
+      "gitBlob": "17e24ee6618ca23651580748531a56dc73cfc122",
+      "sha256": "badd9631cbeb1444946630c24f55b10427714e7c3068a3714001982d3b9ca499"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-deps.test.ts",
+      "gitBlob": "ff2863fa6227245d3b90f94e0b9f70623b7cf51c",
+      "sha256": "9cd77c18d07ef598642835e45542ade78988b206ecdad5520ffda0bc8e78527f"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-live.test.ts",
+      "gitBlob": "50080c5531131f9bb337076d87109980bb7b7105",
+      "sha256": "22dbeea6bbfb9c1c14e077d6c41af0e978ac61526157725472fb037c304b0121"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-render.test.ts",
+      "gitBlob": "a70a5c2336c06f681a88169794e444678f34d3df",
+      "sha256": "7dc81448fcf93cd6d73b65158813f7e964cd0ddb54faa684572ffd6dfe0a8576"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-steps.test.ts",
+      "gitBlob": "01a0f444f1d520335e6625cd2fc72c605fc951cf",
+      "sha256": "0b69522214bef8a7fc7c40f3db13d8e3764498d0aef2ce85ae11056f29766497"
+    },
+    {
+      "path": "pstack/skills/statechart/scripts/test/lean-view.test.ts",
+      "gitBlob": "255c5e77e78867939f3e26bb3135ce25d98178a9",
+      "sha256": "a61ac178d51a68ba70cd1d81e7a8c09416f539c04767df6759037b2d72594443"
+    },
+    {
       "path": "pstack/skills/statechart/scripts/test/messages.test.ts",
       "gitBlob": "4e0d3c358809a2c3b17a171b3e4601f3f2790992",
       "sha256": "70dc23d0a9c76e9949f052c8f426d35463a1416aca2457d09de544654d0f5721"
     },
     {
       "path": "pstack/skills/statechart/scripts/test/pipeline.test.ts",
-      "gitBlob": "81a5056a37276e38bb4f68993378a82fb55036f5",
-      "sha256": "0f091c3e6e104fd545e113ad437df8d4856618a775073a37d41050ebf663e479"
+      "gitBlob": "01a76e3b39c9d29e86198a45bbf370290b523631",
+      "sha256": "e2f6bc9809abad6036bf9993ab423150e04a4f6e57d0c9d02bddc6099a316803"
     },
     {
       "path": "pstack/skills/statechart/scripts/test/plain-tlc.test.ts",
@@ -2665,13 +3110,13 @@
     },
     {
       "path": "pstack/skills/statechart/scripts/worker.ts",
-      "gitBlob": "9559314668f6573e17db7c278d05f5776b235ebc",
-      "sha256": "1f18ed5ef806982e05e8a40fc217e88257700b28b63cb4acbd647872f85f782b"
+      "gitBlob": "1d5a1a66ae7080f9ebf81b0f84718c654f4b6061",
+      "sha256": "9a2ef071a41d68a93d67b4723558307d09bfbf9ff7c17591d5d797710a589f58"
     },
     {
       "path": "pstack/skills/statechart/SKILL.md",
-      "gitBlob": "18d653a810dfbb3ea35a6ed88bcfe8cb84f0a893",
-      "sha256": "ca7b3e43b1ddc4fb2425a33960f9390357323a869e1d921b6e2aff4f3004d55e"
+      "gitBlob": "700c456cc9d63e5dc29dcf25a9f1dfc4f9bccbd3",
+      "sha256": "2797da48cd8378b4667fca315d535f21340872763934db950b120ebb578f9e47"
     },
     {
       "path": "pstack/skills/swarm/SKILL.md",
