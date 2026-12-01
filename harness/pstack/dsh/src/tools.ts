@@ -114,7 +114,7 @@ export function spawnTool(host: ToolHost): ToolDefinition {
       role: {
         type: 'string',
         required: true,
-        description: 'pstack role key. The nine mapped roles are feature, refactoring / bug-fix / perf-issue / hillclimb / judgment and prose / arena runners / arena cross-judge pool / swarm workers / interrogate reviewers. Any other name, such as how-explorer, inherits the parent route.',
+        description: 'pstack role key. The ten mapped roles are feature, refactoring / bug-fix / perf-issue / hillclimb / judgment and prose / design / arena runners / arena cross-judge pool / swarm workers / interrogate reviewers. Any other name, such as how-explorer, inherits the parent route.',
       },
       name: {
         type: 'string',

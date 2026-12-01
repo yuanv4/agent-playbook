@@ -18,6 +18,7 @@ The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
 - Starting any agent, whether a `pstack_spawn` child or a Project worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `poteto-agent`.
+- Visual design, UI/UX, interface redesign, or motion → the [Design playbook](playbooks/design.md).
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
@@ -85,9 +86,9 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 **Use `role: poteto-agent` for any subagent you spawn directly inside a playbook step.** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own `role`. Respect it.
 
-**Defaults for every `pstack_spawn` call.** `run_in_background: true`, a brief that forbids edits when the job must not write, file pointers rather than inlined context, and one role name per delegate. `/setup-pstack` writes `$DSH_HOME/pstack-dsh.json`, whose nine role lines hold each role's starting route and effort. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`. A role with no line inherits this conversation.
+**Defaults for every `pstack_spawn` call.** `run_in_background: true`, a brief that forbids edits when the job must not write, file pointers rather than inlined context, and one role name per delegate. `/setup-pstack` writes `$DSH_HOME/pstack-dsh.json`, whose ten role lines hold each role's starting route and effort. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, design reads `design`, and trivial mechanical edits read `swarm workers`. A role with no line inherits this conversation.
 
-**Match the model to the job.** The role line is the starting route, not a fence. Pass `model` or `reasoning_effort` only when the job needs a different route than its line. Raise the effort one step for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work, such as read-only tracing, mechanical sweeps, or summarising a known diff. Stay in the role's model family when the catalog offers a family mate, because another family changes the character of the answer, not only its strength. Panel seats keep their listed level, and verification always runs on the `swarm workers` route. An unlisted model or an unsupported effort fails the call with the listed choices; read them, take the nearest route that exists, and say what you changed.
+**Match the model to the job.** The role line is the starting route, not a fence. Pass `model` or `reasoning_effort` only when the job needs a different route than its line. Raise the effort one step for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work, such as read-only tracing, mechanical sweeps, or summarising a known diff. Stay in the role's model family when the catalog offers a family mate, because another family changes the character of the answer, not only its strength. Panel seats keep their listed level, and engineering verification runs on the `swarm workers` route, while design acceptance uses `design`. An unlisted model or an unsupported effort fails the call with the listed choices; read them, take the nearest route that exists, and say what you changed.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 
@@ -98,7 +99,7 @@ You own every subagent's work. Review the diff and write your own summary. A sec
 Read [`../../HARNESS.md`](../../HARNESS.md) before changing a skill or a call site. Three rules matter here.
 
 - `pstack_spawn` takes `description`, `prompt`, `role`, and optional `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The role line is the default route; a per-call model or effort adjusts one job.
-- Nine roles can hold a mapping. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation's route.
+- Ten roles can hold a mapping, including the local `design` role. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation's route.
 - A step that needs Cursor Automations, Bugbot, a cloud agent, or a plugin-provided tooling skill DSH does not ship gets one line, `Skipped in DSH: <step>. <reason>.`, and the work continues.
 
 Send a per-call `model` or `reasoning_effort` only to adjust one job's route, never to dodge the mapping silently. A call that names an unlisted model or an unsupported effort fails and lists the choices. Never write a rules file under a Cursor or Claude config path.

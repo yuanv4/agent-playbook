@@ -1,7 +1,4 @@
 /**
- * The nine pstack roles, matching `cursor/plugins/pstack`
- * `skills/setup-pstack` step 5 line for line.
- *
  * Role keys are matched exactly after whitespace and comma normalization.
  * Commas belong to one key (`feature, refactoring`), so a key is never split on
  * a comma. Skill text may still name a delegate role that has no line here, such
@@ -15,6 +12,7 @@ export const SCALAR_ROLES = [
   'perf-issue',
   'hillclimb',
   'judgment and prose',
+  'design',
 ] as const
 
 /** Roles that hold a list of routes, one child per entry. */
@@ -75,7 +73,7 @@ export function normalizeRoleName(raw: string): string {
 /**
  * Resolve a caller-supplied role to its canonical spelling.
  *
- * A name outside the nine lines is kept as written so that skill roles without a
+ * A name outside the ten lines is kept as written so that skill roles without a
  * mapping, such as `how-explorer`, still spawn on the parent route.
  */
 export function normalizeRole(raw: string): string {
@@ -86,7 +84,7 @@ export function normalizeRole(raw: string): string {
   return LEGACY_ALIASES[key] ?? key
 }
 
-/** Whether a name is one of the nine configurable roles. */
+/** Whether a name is one of the ten configurable roles. */
 export function isPstackRole(value: string): value is PstackRole {
   return (ALL_ROLES as readonly string[]).includes(value)
 }

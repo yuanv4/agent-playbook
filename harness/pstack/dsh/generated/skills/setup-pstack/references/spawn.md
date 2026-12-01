@@ -41,7 +41,7 @@ DSH `subagent` has no isolation field. Children share the parent cwd (`packages/
 
 ## Roles
 
-Nine upstream lines can hold a model mapping:
+Nine upstream roles and the local design role can hold a model mapping:
 
 | Role | Used by |
 |---|---|
@@ -50,6 +50,7 @@ Nine upstream lines can hold a model mapping:
 | `perf-issue` | performance delegate |
 | `hillclimb` | hillclimb delegate |
 | `judgment and prose` | hardest and judgment-heavy work |
+| `design` | visual direction, interaction, motion, and design acceptance |
 | `arena runners` | `/arena` candidates, `/architect` design candidates |
 | `arena cross-judge pool` | `/arena` cross-judge |
 | `swarm workers` | `/swarm` workers, and verification |

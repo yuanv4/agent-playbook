@@ -83,7 +83,7 @@ const LINE_RULES = [
   ],
   [
     /^\*\*Defaults for every `pstack_spawn` call\.\*\*[\s\S]*?Say so\.$/m,
-    "**Defaults for every `pstack_spawn` call.** `run_in_background: true`, a brief that forbids edits when the job must not write, file pointers rather than inlined context, and one role name per delegate. `/setup-pstack` writes `$DSH_HOME/pstack-dsh.json`, whose nine role lines hold each role's starting route and effort. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`. A role with no line inherits this conversation.\n\n**Match the model to the job.** The role line is the starting route, not a fence. Pass `model` or `reasoning_effort` only when the job needs a different route than its line. Raise the effort one step for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work, such as read-only tracing, mechanical sweeps, or summarising a known diff. Stay in the role's model family when the catalog offers a family mate, because another family changes the character of the answer, not only its strength. Panel seats keep their listed level, and verification always runs on the `swarm workers` route. An unlisted model or an unsupported effort fails the call with the listed choices; read them, take the nearest route that exists, and say what you changed.",
+    "**Defaults for every `pstack_spawn` call.** `run_in_background: true`, a brief that forbids edits when the job must not write, file pointers rather than inlined context, and one role name per delegate. `/setup-pstack` writes `$DSH_HOME/pstack-dsh.json`, whose ten role lines hold each role's starting route and effort. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, design reads `design`, and trivial mechanical edits read `swarm workers`. A role with no line inherits this conversation.\n\n**Match the model to the job.** The role line is the starting route, not a fence. Pass `model` or `reasoning_effort` only when the job needs a different route than its line. Raise the effort one step for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work, such as read-only tracing, mechanical sweeps, or summarising a known diff. Stay in the role's model family when the catalog offers a family mate, because another family changes the character of the answer, not only its strength. Panel seats keep their listed level, and engineering verification runs on the `swarm workers` route, while design acceptance uses `design`. An unlisted model or an unsupported effort fails the call with the listed choices; read them, take the nearest route that exists, and say what you changed.",
   ],
   [/^- Before commit → `\/deslop` from the `cursor-team-kit` plugin\./m, '- Before commit → **unslop**.'],
   [
@@ -94,7 +94,7 @@ const LINE_RULES = [
       'Read [`../../HARNESS.md`](../../HARNESS.md) before changing a skill or a call site. Three rules matter here.',
       '',
       '- `pstack_spawn` takes `description`, `prompt`, `role`, and optional `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The role line is the default route; a per-call model or effort adjusts one job.',
-      '- Nine roles can hold a mapping. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation\'s route.',
+      '- Ten roles can hold a mapping, including the local `design` role. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation\'s route.',
       '- A step that needs Cursor Automations, Bugbot, a cloud agent, or a plugin-provided tooling skill DSH does not ship gets one line, `Skipped in DSH: <step>. <reason>.`, and the work continues.',
       '',
       'Send a per-call `model` or `reasoning_effort` only to adjust one job\'s route, never to dodge the mapping silently. A call that names an unlisted model or an unsupported effort fails and lists the choices. Never write a rules file under a Cursor or Claude config path.',
@@ -117,6 +117,9 @@ const MODEL_INVOCABLE = new Set([
 
 // Each entry names an upstream file and anchor. A changed anchor must be reviewed.
 const LOOP_RULES = [
+  ['poteto-mode/SKILL.md', /^- A fork you could settle by running something/m, '- Visual design, UI/UX, interface redesign, or motion → the [Design playbook](playbooks/design.md).\n- A fork you could settle by running something'],
+  ['poteto-mode/playbooks/feature.md', /^2\. `architect` for the shape\./m, '2. `architect` for the shape. When visual or interaction choices are affected, run the Proposal phase of the [Design playbook](design.md) before implementation and reuse a relevant existing brief.'],
+  ['poteto-mode/playbooks/feature.md', /^5\. Verify on the matching surface\./m, '5. When visual or interaction choices are affected, run the Acceptance phase of the [Design playbook](design.md). Verify on the matching surface.'],
   ['poteto-mode/playbooks/autopilot-full.md', /Each owner is a Cursor cloud agent that builds/g, 'Each owner is a delegated agent with a parent-prepared worktree that builds'],
   ['poteto-mode/playbooks/shipping.md', /each a Cursor cloud agent/g, 'each a delegated agent with a parent-prepared worktree'],
   ['poteto-mode/playbooks/autopilot-full.md', /by the first tick/g, 'by the first audit'],

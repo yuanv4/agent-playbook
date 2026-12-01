@@ -70,6 +70,14 @@ describe('overlay', () => {
     })))
   })
 
+  it('validates the design role as a single route', () => {
+    const route = { provider: 'deepseek-official', model: 'deepseek-chat', reasoningEffort: 'high' }
+    const overlay = parseOverlay(JSON.stringify({ version: 1, roles: { design: { inherit: false, routes: [route] } } }))
+    assert.deepEqual(overlay.roles.design, { inherit: false, routes: [route] })
+    assert.deepEqual(validateOverlayAgainstCatalog(overlay, live), [])
+    assert.throws(() => parseOverlay(JSON.stringify({ version: 1, roles: { design: { inherit: false, routes: [route, route] } } })))
+  })
+
   it('migrates legacy role names and drops the retired ones', () => {
     const overlay = parseOverlay(JSON.stringify({
       version: 1,
@@ -82,7 +90,7 @@ describe('overlay', () => {
         'poteto-agent': { inherit: false, routes: [{ provider: 'old', model: 'old' }] },
       },
     }))
-    assert.equal(Object.keys(overlay.roles).length, 9)
+    assert.deepEqual(overlay.roles.design, { inherit: true, routes: [] })
     assert.equal(overlay.roles['feature, refactoring']?.routes.length, 1)
     assert.equal(overlay.roles['judgment and prose']?.routes.length, 1)
     assert.equal(overlay.roles['arena runners']?.routes.length, 1)

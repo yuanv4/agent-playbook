@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { normalizeRole } from './roles.ts'
 
 export function defaultAgentsRoot(): string {
-  return join(dirname(fileURLToPath(import.meta.url)), '..', 'agents')
+  return join(dirname(fileURLToPath(import.meta.url)), '..', 'generated', 'agents')
 }
 
 function stripFrontmatter(text: string): string {

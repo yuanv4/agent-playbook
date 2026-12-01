@@ -202,7 +202,8 @@ var SCALAR_ROLES = [
   "bug-fix",
   "perf-issue",
   "hillclimb",
-  "judgment and prose"
+  "judgment and prose",
+  "design"
 ];
 var PANEL_ROLES = [
   "arena runners",
@@ -433,7 +434,7 @@ import { readFile as readFile3 } from "node:fs/promises";
 import { dirname as dirname2, join as join4 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 function defaultAgentsRoot() {
-  return join4(dirname2(fileURLToPath2(import.meta.url)), "..", "agents");
+  return join4(dirname2(fileURLToPath2(import.meta.url)), "..", "generated", "agents");
 }
 function stripFrontmatter(text) {
   if (!text.startsWith("---")) return text;
@@ -553,7 +554,7 @@ function spawnTool(host) {
       role: {
         type: "string",
         required: true,
-        description: "pstack role key. The nine mapped roles are feature, refactoring / bug-fix / perf-issue / hillclimb / judgment and prose / arena runners / arena cross-judge pool / swarm workers / interrogate reviewers. Any other name, such as how-explorer, inherits the parent route."
+        description: "pstack role key. The ten mapped roles are feature, refactoring / bug-fix / perf-issue / hillclimb / judgment and prose / design / arena runners / arena cross-judge pool / swarm workers / interrogate reviewers. Any other name, such as how-explorer, inherits the parent route."
       },
       name: {
         type: "string",

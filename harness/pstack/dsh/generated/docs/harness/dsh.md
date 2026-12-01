@@ -15,7 +15,7 @@ The `pstack/` snapshot holds selected files from `cursor/plugins` at commit [`eb
 - To update the pin, change the commit in the lock, update the pin references in this file, `README.md`, and the acceptance test, run `node scripts/fetch-upstream.mjs --update-lock`, run the sync, and review the diff. The lock update downloads and verifies the new upstream blobs. New upstream prose may need new rewrite rules.
 - A filesystem error during replacement can leave a partial managed tree. Rerun the sync to restore managed-tree writes. Inspect unexpected snapshot inventory files outside the managed paths separately.
 
-The three files in `harness/pstack/dsh/adaptations/skills/setup-pstack/` are local sources. The generator copies them to `skills/setup-pstack/` in place of the corresponding upstream files. They point at the DSH editor instead of writing a Cursor rules file.
+The setup files, design persona, and Design playbook in `harness/pstack/dsh/adaptations/` are local sources. The generator copies them to `skills/setup-pstack/` in place of the corresponding upstream files. They point at the DSH editor instead of writing a Cursor rules file.
 
 ## Skills
 
@@ -63,9 +63,9 @@ Use the team board for durable work with an owner, dependencies, write scopes, o
 
 Upstream writes one line per role into a rules file and passes the model on every call. In DSH the editor writes the mapping to `$DSH_HOME/pstack-dsh.json`, and `pstack_spawn` also accepts validated per-call overrides.
 
-The mapped roles are the nine lines from upstream `setup-pstack`:
+The mapped roles are the nine lines from upstream `setup-pstack` and the local `design` role:
 
-`feature, refactoring` · `bug-fix` · `perf-issue` · `hillclimb` · `judgment and prose` · `arena runners` · `arena cross-judge pool` · `swarm workers` · `interrogate reviewers`
+`feature, refactoring` · `bug-fix` · `perf-issue` · `hillclimb` · `judgment and prose` · `design` · `arena runners` · `arena cross-judge pool` · `swarm workers` · `interrogate reviewers`
 
 A role the file does not name, such as `how-explainer`, `why-investigators`, `reflect-judgment`, or `poteto-agent`, runs on the parent conversation's route. That is the DSH equivalent of upstream sending no model.
 

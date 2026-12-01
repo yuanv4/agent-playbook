@@ -94,6 +94,7 @@ describe('settings draft', () => {
     const overlay = draftToOverlay(drafts)
     assert.equal(overlay.roles['feature, refactoring']?.inherit, false)
     assert.equal(overlay.roles['arena runners']?.routes.length, 1)
+    assert.deepEqual(overlay.roles.design, { inherit: false, routes: [{ provider: 'deepseek-official', model: 'deepseek-chat', reasoningEffort: 'high' }] })
     assert.equal(overlay.roles['feature, refactoring']?.routes[0]?.reasoningEffort, 'high')
     const noEffort = applyRouteToAll(
       overlayToDraft(emptyOverlay()),

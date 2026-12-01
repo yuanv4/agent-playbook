@@ -129,7 +129,8 @@ var SCALAR_ROLES = [
   "bug-fix",
   "perf-issue",
   "hillclimb",
-  "judgment and prose"
+  "judgment and prose",
+  "design"
 ];
 var PANEL_ROLES = [
   "arena runners",
@@ -305,6 +306,7 @@ var import_jsx_runtime2 = require("react/jsx-runtime");
 var GROUPS = [
   { id: "groupDelegates", roles: ["feature, refactoring", "bug-fix", "perf-issue", "hillclimb"] },
   { id: "groupJudgment", roles: ["judgment and prose"] },
+  { id: "groupDesign", roles: ["design"] },
   { id: "groupPanels", roles: [...PANEL_ROLES] }
 ];
 var VISIBLE_ROLES = GROUPS.flatMap((group) => group.roles);
@@ -314,6 +316,7 @@ var DESCRIPTION_KEY = {
   "perf-issue": "descPerfIssue",
   hillclimb: "descHillclimb",
   "judgment and prose": "descJudgment",
+  design: "descDesign",
   "arena runners": "descArenaRunners",
   "arena cross-judge pool": "descArenaJudge",
   "swarm workers": "descSwarmWorkers",
@@ -377,15 +380,22 @@ var SETTINGS_CSS = `
   }
 }
 
-.pstack-default-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:12px 16px; }
+.pstack-default-row { position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:12px 16px; }
+.pstack-default-row .pstack-default-switch { position:static; }
+.pstack-default-row .pstack-default-switch::after { content:""; position:absolute; inset:0; border-radius:var(--dsw-radius-xl); }
+@media (hover:hover) {
+  .pstack-default-row:has(.pstack-default-switch:not(:disabled)):hover { background:var(--dsw-alias-interactive-bg-hover); }
+}
 .pstack-default-text { display:flex; flex:1 1 220px; flex-direction:column; gap:2px; min-width:0; }
 .pstack-default-label { font-size:13px; line-height:20px; font-weight:500; color:var(--dsw-alias-label-primary); }
 .pstack-default-desc { font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
 
+.pstack-refresh.pstack-refresh { height:32px; padding:0 12px; border-radius:var(--dsw-radius-md); font-size:13px; line-height:20px; }
+
 .pstack-group { display:flex; flex-direction:column; gap:8px; }
-.pstack-group-head { display:flex; align-items:baseline; gap:10px; }
-.pstack-group-title { margin:0; font-size:14px; line-height:20px; font-weight:500; color:var(--dsw-alias-label-primary); }
-.pstack-group-count { font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+.pstack-group-head { display:flex; align-items:baseline; gap:8px; }
+.pstack-group-title { margin:0; font-size:12px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-secondary); }
+.pstack-group-count { font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums; }
 .pstack-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
 
 .pstack-card {
@@ -401,7 +411,8 @@ var SETTINGS_CSS = `
 .pstack-id { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .pstack-id-line { display:flex; align-items:center; gap:8px; min-width:0; }
 .pstack-role {
-  min-width:0; font-family:var(--ds-font-family-code); font-size:13px; line-height:20px; font-weight:500;
+  min-width:0; font-family:var(--ds-font-family-code, var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace));
+  font-size:13px; line-height:20px; font-weight:500;
   color:var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 .pstack-desc { font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
@@ -526,6 +537,7 @@ function RouteSelect({
   live,
   t,
   disabled,
+  allowInherit = true,
   onChange
 }) {
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "pstack-select-wrap", children: [
@@ -542,7 +554,7 @@ function RouteSelect({
           onChange(event.target.value);
         },
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "inherit-parent", children: t("inheritParent") }),
+          allowInherit ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: "inherit-parent", children: t("inheritParent") }) : null,
           value !== "inherit-parent" && value !== "auto" && !live.some((route) => routeKey(route.provider, route.model) === value) ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("option", { value, disabled: true, children: [
             value.replace("::", "/"),
             " \xB7 ",
@@ -700,6 +712,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
     if (query.trim().length === 0) return true;
     const needle = query.trim().toLowerCase();
     if (role.includes(needle)) return true;
+    if (GROUPS.some((group) => group.roles.includes(role) && t(group.id).toLowerCase().includes(needle))) return true;
     if (t(DESCRIPTION_KEY[role]).toLowerCase().includes(needle)) return true;
     const draft = drafts?.find((entry) => entry.role === role);
     return draft?.routes.some((route) => `${route.provider}/${route.model}`.toLowerCase().includes(needle) || route.reasoningEffort?.toLowerCase().includes(needle)) === true;
@@ -733,6 +746,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
                 import_dsh_client_ui_primitives2.Switch,
                 {
+                  className: "pstack-default-switch",
                   checked: draftDefault ?? false,
                   disabled: busy || draftDefault === void 0,
                   label: t("potetoDefaultLabel"),
@@ -779,6 +793,8 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                       const value = event.target.value;
                       event.target.value = "";
                       if (value.length === 0) return;
+                      setNotice(void 0);
+                      setError(void 0);
                       if (value === "inherit-parent") {
                         setDrafts((current) => current === void 0 ? current : applyInheritAll(current));
                         return;
@@ -811,6 +827,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                 {
                   variant: "outline",
                   size: "sm",
+                  className: "pstack-refresh",
                   title: t("catalogUpdates"),
                   disabled: busy || refreshing,
                   onClick: () => {
@@ -829,7 +846,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
             if (roles.length === 0) return null;
             return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "pstack-group", "aria-label": t(group.id), children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "pstack-group-head", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h3", { className: "pstack-group-title", children: t(group.id) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h4", { className: "pstack-group-title", children: t(group.id) }),
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "pstack-group-count", children: roles.length })
               ] }),
               group.id === "groupPanels" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "pstack-hint", children: t("panelHint") }) : null,
@@ -924,6 +941,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                           live,
                           t,
                           disabled: busy || empty,
+                          allowInherit: false,
                           onChange: (value) => {
                             setPanelChoice(role, index, value);
                           }
@@ -1057,6 +1075,7 @@ var en = {
   switchInfoLabel: "About the poteto workflow switch",
   groupDelegates: "Code delegates",
   groupJudgment: "Judgment and prose",
+  groupDesign: "Design lead",
   groupPanels: "Panel roles",
   panelHint: "Each route starts one child agent.",
   addRouteHint: "Adds the first listed model; change it afterwards.",
@@ -1065,6 +1084,7 @@ var en = {
   descPerfIssue: "Trace and improve a slow path",
   descHillclimb: "Lift one metric over many rounds",
   descJudgment: "Judgment calls and prose",
+  descDesign: "Visual direction, UI/UX, interaction, motion, and design acceptance",
   descArenaRunners: "Parallel attempts at one artifact",
   descArenaJudge: "Cross-judge pool, one runs",
   descSwarmWorkers: "Parallel coverage workers",
@@ -1110,6 +1130,7 @@ var zh = {
   switchInfoLabel: "\u5173\u4E8E poteto \u5DE5\u4F5C\u6D41\u5F00\u5173",
   groupDelegates: "\u4EE3\u7801\u59D4\u6D3E",
   groupJudgment: "\u5224\u65AD\u4E0E\u5199\u4F5C",
+  groupDesign: "\u8BBE\u8BA1\u8D1F\u8D23\u4EBA",
   groupPanels: "\u9762\u677F\u89D2\u8272",
   panelHint: "\u6BCF\u6761\u8DEF\u7531\u5404\u542F\u52A8\u4E00\u4E2A\u5B50 agent\u3002",
   addRouteHint: "\u5148\u52A0\u5165\u5217\u8868\u91CC\u7684\u7B2C\u4E00\u6761\uFF0C\u518D\u6539\u6210\u4F60\u8981\u7684\u6A21\u578B\u3002",
@@ -1118,6 +1139,7 @@ var zh = {
   descPerfIssue: "\u5B9A\u4F4D\u5E76\u6539\u5584\u6162\u8DEF\u5F84",
   descHillclimb: "\u591A\u8F6E\u63D0\u5347\u540C\u4E00\u6307\u6807",
   descJudgment: "\u5224\u65AD\u53D6\u820D\u4E0E\u6587\u6848\u5199\u4F5C",
+  descDesign: "\u89C6\u89C9\u65B9\u5411\u3001UI/UX\u3001\u4EA4\u4E92\u3001\u52A8\u6548\u4E0E\u8BBE\u8BA1\u9A8C\u6536",
   descArenaRunners: "\u540C\u4E00\u4EA7\u7269\u7684\u5E76\u884C\u5C1D\u8BD5",
   descArenaJudge: "\u4EA4\u53C9\u8BC4\u5BA1\u6C60\uFF0C\u53EA\u8DD1\u4E00\u4F4D",
   descSwarmWorkers: "\u5E76\u884C\u8986\u76D6\u7684\u6267\u884C\u5DE5\u4EBA",

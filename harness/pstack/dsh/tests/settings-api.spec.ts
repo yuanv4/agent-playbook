@@ -131,6 +131,10 @@ describe('settings snapshot/save', () => {
           inherit: false,
           routes: [{ provider: 'deepseek-official', model: 'deepseek-chat', reasoningEffort: 'high' }],
         },
+        design: {
+          inherit: false,
+          routes: [{ provider: 'deepseek-official', model: 'deepseek-chat', reasoningEffort: 'high' }],
+        },
         'how-critics': {
           inherit: false,
           routes: [

@@ -50,7 +50,19 @@ try {
       restrict: filter => { denied.push([...(filter.deny ?? [])]); return () => {} },
     }
     const agent = { session: { id: 'smoke-session', header: { origin: 'user' } }, ctx: { get: name => ({ tools, systemPrompt: prompt })[name] } }
-    const services = { agents: { list: () => [agent], get: id => id === agent.session.id ? agent : undefined } }
+    const requests = []
+    const services = {
+      agents: { list: () => [agent], get: id => id === agent.session.id ? agent : undefined },
+      llm: {
+        listProviders: () => [{ id: 'test', name: 'Test' }],
+        listModels: async () => [{ id: 'model', name: 'Model' }],
+        resolveModelInfo: async () => ({ id: 'model', name: 'Model', reasoning: { efforts: [{ id: 'high', name: 'High' }] } }),
+      },
+      subagents: { async startActivation(request) {
+        requests.push(request)
+        return { childId: 'child', name: 'child', result: Promise.resolve({ output: 'ok', stopReason: 'completed' }), async dispose() {} }
+      } },
+    }
     const ctx = {
       get: name => services[name],
       tools: { register: tool => { registeredTools.push(tool) } },
@@ -59,7 +71,7 @@ try {
       inject: () => {},
     }
     apply(ctx)
-    return { agent, providers, sections, registeredTools, denied }
+    return { agent, providers, sections, registeredTools, denied, requests }
   }
 
   const off = boot()
@@ -68,6 +80,20 @@ try {
   const spawn = off.registeredTools.find(tool => tool.name === 'pstack_spawn')
   const interrupt = off.registeredTools.find(tool => tool.name === 'pstack_interrupt')
   assert.ok(spawn && 'name' in spawn.parameters.properties, 'packaged pstack_spawn must accept name')
+  const spawnDesign = () => spawn.execute({ role: 'design', description: 'Design proposal', prompt: 'Make a proposal.' }, { agent: off.agent })
+  await spawnDesign()
+  const persona = readFileSync(join(pkg, 'harness/pstack/dsh/generated/agents/design.md'), 'utf8').trim()
+  assert.equal(off.requests[0].prompt[0].text, persona)
+  assert.equal(off.requests[0].prompt[1].text, 'Make a proposal.')
+  assert.equal(off.requests[0].agentOptions, undefined)
+  mkdirSync(join(temp, 'home'), { recursive: true })
+  writeFileSync(join(temp, 'home', 'pstack-dsh.json'), JSON.stringify({ version: 1, roles: { design: { inherit: false, routes: [{ provider: 'test', model: 'model', reasoningEffort: 'high' }] } } }))
+  await spawnDesign()
+  assert.deepEqual(off.requests[1].agentOptions, { provider: 'test', model: 'model', reasoningEffort: 'high' })
+  assert.equal(off.requests[1].prompt[0].text, persona)
+  await spawn.execute({ role: 'how-explorer', description: 'Fallback persona', prompt: 'Explore.' }, { agent: off.agent })
+  const fallback = readFileSync(join(pkg, 'harness/pstack/dsh/generated/agents/poteto-agent.md'), 'utf8').replace(/^---[\s\S]*?\n---\s*\n/, '').trim()
+  assert.equal(off.requests[2].prompt[0].text, fallback)
   assert.ok(interrupt && 'agent' in interrupt.parameters.properties, 'packaged pstack_interrupt must accept agent')
   const provider = off.providers[0]
   const skills = await provider.list()

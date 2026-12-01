@@ -34,11 +34,12 @@ export interface PstackSettingsInjected {
 /** Owner props of the bundle's configuration page; it only asks for `page`. */
 export type PstackSettingsProps = PluginConfigViewProps & PstackSettingsInjected
 
-type GroupKey = 'groupDelegates' | 'groupJudgment' | 'groupPanels'
+type GroupKey = 'groupDelegates' | 'groupJudgment' | 'groupDesign' | 'groupPanels'
 
 const GROUPS: { id: GroupKey; roles: readonly PstackRole[] }[] = [
   { id: 'groupDelegates', roles: ['feature, refactoring', 'bug-fix', 'perf-issue', 'hillclimb'] },
   { id: 'groupJudgment', roles: ['judgment and prose'] },
+  { id: 'groupDesign', roles: ['design'] },
   { id: 'groupPanels', roles: [...PANEL_ROLES] },
 ]
 
@@ -50,6 +51,7 @@ const DESCRIPTION_KEY = {
   'perf-issue': 'descPerfIssue',
   hillclimb: 'descHillclimb',
   'judgment and prose': 'descJudgment',
+  design: 'descDesign',
   'arena runners': 'descArenaRunners',
   'arena cross-judge pool': 'descArenaJudge',
   'swarm workers': 'descSwarmWorkers',
@@ -511,6 +513,7 @@ export function PstackSettings({ t, subscribeCatalogChanges }: PstackSettingsPro
     if (query.trim().length === 0) return true
     const needle = query.trim().toLowerCase()
     if (role.includes(needle)) return true
+    if (GROUPS.some(group => group.roles.includes(role) && t(group.id).toLowerCase().includes(needle))) return true
     if (t(DESCRIPTION_KEY[role]).toLowerCase().includes(needle)) return true
     const draft = drafts?.find(entry => entry.role === role)
     return draft?.routes.some(route =>
