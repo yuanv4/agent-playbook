@@ -117,9 +117,7 @@ const MODEL_INVOCABLE = new Set([
 
 // Each entry names an upstream file and anchor. A changed anchor must be reviewed.
 const LOOP_RULES = [
-  ['poteto-mode/SKILL.md', /^- A fork you could settle by running something/m, '- Visual design, UI/UX, interface redesign, or motion → the [Design playbook](playbooks/design.md).\n- A fork you could settle by running something'],
-  ['poteto-mode/playbooks/feature.md', /^2\. `architect` for the shape\./m, '2. `architect` for the shape. When visual or interaction choices are affected, run the Proposal phase of the [Design playbook](design.md) before implementation and reuse a relevant existing brief.'],
-  ['poteto-mode/playbooks/feature.md', /^5\. Verify on the matching surface\./m, '5. When visual or interaction choices are affected, run the Acceptance phase of the [Design playbook](design.md). Verify on the matching surface.'],
+  ['poteto-mode/SKILL.md', /^- A fork you could settle by running something/m, '- Visual design, UI/UX, interface redesign, or motion → use `pstack_spawn` with `role: design` for design work. Existing development roles own production code.\n- A fork you could settle by running something'],
   ['poteto-mode/playbooks/autopilot-full.md', /Each owner is a Cursor cloud agent that builds/g, 'Each owner is a delegated agent with a parent-prepared worktree that builds'],
   ['poteto-mode/playbooks/shipping.md', /each a Cursor cloud agent/g, 'each a delegated agent with a parent-prepared worktree'],
   ['poteto-mode/playbooks/autopilot-full.md', /by the first tick/g, 'by the first audit'],

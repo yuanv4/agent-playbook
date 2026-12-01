@@ -62,18 +62,9 @@ describe('generated trees', () => {
     }
   })
 
-  it('routes design requests and feature phases to the published playbook', async () => {
-    const root = join(ROOT, 'harness/pstack/dsh/generated/skills/poteto-mode')
-    const mode = await readFile(join(root, 'SKILL.md'), 'utf8')
-    const feature = await readFile(join(root, 'playbooks/feature.md'), 'utf8')
-    const design = await readFile(join(root, 'playbooks/design.md'), 'utf8')
-    assert.match(mode, /Visual design, UI\/UX, interface redesign, or motion.*\[Design playbook\]\(playbooks\/design\.md\)/)
-    assert.match(feature, /Proposal phase.*\[Design playbook\]\(design\.md\).*before implementation/)
-    assert.match(feature, /Acceptance phase.*\[Design playbook\]\(design\.md\)/)
-    assert.match(design, /role: design/)
-    assert.match(design, /fresh `design` agent/)
-    assert.match(design, /INCONCLUSIVE/)
-    assert.deepEqual(buildSkills().failures, [])
+  it('routes design work through the design role', async () => {
+    const mode = await readFile(join(ROOT, 'harness/pstack/dsh/generated/skills/poteto-mode/SKILL.md'), 'utf8')
+    assert.match(mode, /Visual design, UI\/UX, interface redesign, or motion.*`pstack_spawn`.*`role: design`/)
   })
 
   it('keeps no file that the generator does not own', async () => {

@@ -15,7 +15,7 @@ The `pstack/` snapshot holds selected files from `cursor/plugins` at commit [`eb
 - To update the pin, change the commit in the lock, update the pin references in this file, `README.md`, and the acceptance test, run `node scripts/fetch-upstream.mjs --update-lock`, run the sync, and review the diff. The lock update downloads and verifies the new upstream blobs. New upstream prose may need new rewrite rules.
 - A filesystem error during replacement can leave a partial managed tree. Rerun the sync to restore managed-tree writes. Inspect unexpected snapshot inventory files outside the managed paths separately.
 
-The setup files, design persona, and Design playbook in `harness/pstack/dsh/adaptations/` are local sources. The generator copies them to `skills/setup-pstack/` in place of the corresponding upstream files. They point at the DSH editor instead of writing a Cursor rules file.
+The setup files and design persona in `harness/pstack/dsh/adaptations/` are local sources. The generator copies the setup files to `skills/setup-pstack/` in place of the upstream files, and the persona to `agents/design.md`. The setup files point at the DSH editor instead of writing a Cursor rules file.
 
 ## Skills
 

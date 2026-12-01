@@ -305,8 +305,7 @@ function setPotetoState(sessionId, enabled) {
 var import_jsx_runtime2 = require("react/jsx-runtime");
 var GROUPS = [
   { id: "groupDelegates", roles: ["feature, refactoring", "bug-fix", "perf-issue", "hillclimb"] },
-  { id: "groupJudgment", roles: ["judgment and prose"] },
-  { id: "groupDesign", roles: ["design"] },
+  { id: "groupJudgment", roles: ["judgment and prose", "design"] },
   { id: "groupPanels", roles: [...PANEL_ROLES] }
 ];
 var VISIBLE_ROLES = GROUPS.flatMap((group) => group.roles);
@@ -1075,7 +1074,6 @@ var en = {
   switchInfoLabel: "About the poteto workflow switch",
   groupDelegates: "Code delegates",
   groupJudgment: "Judgment and prose",
-  groupDesign: "Design lead",
   groupPanels: "Panel roles",
   panelHint: "Each route starts one child agent.",
   addRouteHint: "Adds the first listed model; change it afterwards.",
@@ -1084,7 +1082,7 @@ var en = {
   descPerfIssue: "Trace and improve a slow path",
   descHillclimb: "Lift one metric over many rounds",
   descJudgment: "Judgment calls and prose",
-  descDesign: "Visual direction, UI/UX, interaction, motion, and design acceptance",
+  descDesign: "Design lead for visual direction, UI/UX, interaction, motion, and design acceptance",
   descArenaRunners: "Parallel attempts at one artifact",
   descArenaJudge: "Cross-judge pool, one runs",
   descSwarmWorkers: "Parallel coverage workers",
@@ -1130,7 +1128,6 @@ var zh = {
   switchInfoLabel: "\u5173\u4E8E poteto \u5DE5\u4F5C\u6D41\u5F00\u5173",
   groupDelegates: "\u4EE3\u7801\u59D4\u6D3E",
   groupJudgment: "\u5224\u65AD\u4E0E\u5199\u4F5C",
-  groupDesign: "\u8BBE\u8BA1\u8D1F\u8D23\u4EBA",
   groupPanels: "\u9762\u677F\u89D2\u8272",
   panelHint: "\u6BCF\u6761\u8DEF\u7531\u5404\u542F\u52A8\u4E00\u4E2A\u5B50 agent\u3002",
   addRouteHint: "\u5148\u52A0\u5165\u5217\u8868\u91CC\u7684\u7B2C\u4E00\u6761\uFF0C\u518D\u6539\u6210\u4F60\u8981\u7684\u6A21\u578B\u3002",
@@ -1139,7 +1136,7 @@ var zh = {
   descPerfIssue: "\u5B9A\u4F4D\u5E76\u6539\u5584\u6162\u8DEF\u5F84",
   descHillclimb: "\u591A\u8F6E\u63D0\u5347\u540C\u4E00\u6307\u6807",
   descJudgment: "\u5224\u65AD\u53D6\u820D\u4E0E\u6587\u6848\u5199\u4F5C",
-  descDesign: "\u89C6\u89C9\u65B9\u5411\u3001UI/UX\u3001\u4EA4\u4E92\u3001\u52A8\u6548\u4E0E\u8BBE\u8BA1\u9A8C\u6536",
+  descDesign: "\u8BBE\u8BA1\u8D1F\u8D23\u4EBA\uFF0C\u8D1F\u8D23\u89C6\u89C9\u65B9\u5411\u3001UI/UX\u3001\u4EA4\u4E92\u3001\u52A8\u6548\u4E0E\u8BBE\u8BA1\u9A8C\u6536",
   descArenaRunners: "\u540C\u4E00\u4EA7\u7269\u7684\u5E76\u884C\u5C1D\u8BD5",
   descArenaJudge: "\u4EA4\u53C9\u8BC4\u5BA1\u6C60\uFF0C\u53EA\u8DD1\u4E00\u4F4D",
   descSwarmWorkers: "\u5E76\u884C\u8986\u76D6\u7684\u6267\u884C\u5DE5\u4EBA",

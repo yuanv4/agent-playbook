@@ -75,9 +75,7 @@ export function buildSkills() {
   for (const rel of LOCAL_SETUP_OVERRIDES) {
     files.set(`${OUT}/skills/${rel}`, { copyFrom: `harness/pstack/dsh/adaptations/skills/${rel}` })
   }
-  for (const rel of ['agents/design.md', 'skills/poteto-mode/playbooks/design.md']) {
-    files.set(`${OUT}/${rel}`, { copyFrom: `harness/pstack/dsh/adaptations/${rel}` })
-  }
+  files.set(`${OUT}/agents/design.md`, { copyFrom: 'harness/pstack/dsh/adaptations/agents/design.md' })
   files.set(`${OUT}/docs/harness/claude-code.md`, { copyFrom: 'pstack/docs/harness/claude-code.md' })
   files.set(`${OUT}/docs/harness/dsh.md`, { copyFrom: 'harness/pstack/dsh/adaptations/dsh.md' })
   files.set(`${OUT}/HARNESS.md`, { copyFrom: 'harness/pstack/dsh/adaptations/dsh.md' })

@@ -34,12 +34,11 @@ export interface PstackSettingsInjected {
 /** Owner props of the bundle's configuration page; it only asks for `page`. */
 export type PstackSettingsProps = PluginConfigViewProps & PstackSettingsInjected
 
-type GroupKey = 'groupDelegates' | 'groupJudgment' | 'groupDesign' | 'groupPanels'
+type GroupKey = 'groupDelegates' | 'groupJudgment' | 'groupPanels'
 
 const GROUPS: { id: GroupKey; roles: readonly PstackRole[] }[] = [
   { id: 'groupDelegates', roles: ['feature, refactoring', 'bug-fix', 'perf-issue', 'hillclimb'] },
-  { id: 'groupJudgment', roles: ['judgment and prose'] },
-  { id: 'groupDesign', roles: ['design'] },
+  { id: 'groupJudgment', roles: ['judgment and prose', 'design'] },
   { id: 'groupPanels', roles: [...PANEL_ROLES] },
 ]
 
