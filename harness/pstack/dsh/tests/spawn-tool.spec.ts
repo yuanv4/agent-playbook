@@ -24,6 +24,7 @@ async function fixture(t: TestContext, mapped: { provider: string; model: string
   t.after(() => rm(home, { recursive: true, force: true }))
   await writeFile(join(home, 'pstack-dsh.json'), JSON.stringify({ version: 1, roles: {
     'arena runners': { inherit: false, routes: mapped },
+    'judgment and prose': { inherit: false, routes: [panel[1]] },
   } }))
   const calls: Parameters<SubagentRuntime['startActivation']>[0][] = []
   let disposed = false
@@ -49,6 +50,45 @@ async function fixture(t: TestContext, mapped: { provider: string; model: string
   const execute = (args: Record<string, unknown> = {}) => tool.execute({ role: 'arena runners', description: 'test spawn', prompt: 'do work', ...args }, { agent: {} as Agent })
   return { execute, calls, disposed: () => disposed }
 }
+
+it('selects the same task profile independently of two model roles', async t => {
+  const f = await fixture(t)
+  await f.execute({ role: 'arena runners', agent_type: 'comment-sicko' })
+  await f.execute({ role: 'judgment and prose', agent_type: 'comment-sicko' })
+  assert.deepEqual(f.calls.map(c => c.agentOptions), [
+    { provider: 'a', model: 'one', reasoningEffort: 'low' },
+    { provider: 'a', model: 'two', reasoningEffort: 'high' },
+  ])
+  assert.deepEqual(f.calls[0].prompt, f.calls[1].prompt)
+  assert.match(JSON.stringify(f.calls[0].prompt), /Comment Sicko/)
+})
+
+it('selects different task profiles for the same model role', async t => {
+  const f = await fixture(t)
+  await f.execute({ agent_type: 'poteto-agent' })
+  await f.execute({ agent_type: 'comment-sicko' })
+  assert.deepEqual(f.calls[0].agentOptions, f.calls[1].agentOptions)
+  assert.match(JSON.stringify(f.calls[0].prompt), /Poteto subagent/)
+  assert.match(JSON.stringify(f.calls[1].prompt), /Comment Sicko/)
+})
+
+it('uses the generic profile for role-only calls while retaining the role route', async t => {
+  const f = await fixture(t)
+  await f.execute({ role: 'comment-sicko' })
+  await f.execute({ role: 'judgment and prose' })
+  assert.equal(f.calls[0].agentOptions, undefined)
+  assert.deepEqual(f.calls[1].agentOptions, { provider: 'a', model: 'two', reasoningEffort: 'high' })
+  for (const call of f.calls) assert.match(JSON.stringify(call.prompt), /Poteto subagent/)
+})
+
+it('forwards a formal preset independently and omits it when absent', async t => {
+  const f = await fixture(t)
+  await f.execute({ agent_preset: 'host-preset' })
+  await f.execute()
+  assert.equal(f.calls[0].agentPreset, 'host-preset')
+  assert.equal('agentPreset' in f.calls[1], false)
+  assert.equal('agentPreset' in (f.calls[0].agentOptions ?? {}), false)
+})
 
 it('forwards an optional name and omits it when absent', async t => {
   const f = await fixture(t)
