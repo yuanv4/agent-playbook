@@ -7,11 +7,10 @@ const REWRITES = [
   [/`\.cursor\/worktrees\/[^`]*`/g, '`a sibling path`'],
   [/`?~\/\.cursor\/plugins\/`?/g, '`~/.dsh/skills/`'],
   // Subagent fields.
-  [/subagent_type: "general-purpose"/g, 'role: poteto-agent'],
-  [/subagent_type: generalPurpose/g, 'role: poteto-agent'],
-  [/subagent_type: "([a-z0-9-]+)"/g, 'role: $1'],
-  [/subagent_type: ([a-z0-9-]+)/g, 'role: $1'],
-  // Agent frontmatter fields DSH does not read; persona routing comes from the overlay.
+  [/subagent_type: "general-purpose"/g, 'agent_type: poteto-agent'],
+  [/subagent_type: generalPurpose/g, 'agent_type: poteto-agent'],
+  [/subagent_type: "([a-z0-9-]+)"/g, 'agent_type: $1'],
+  [/subagent_type: ([a-z0-9-]+)/g, 'agent_type: $1'],
   [/^model: .*\n/m, ''],
   [/^is_background: true\n/m, ''],
   // Tools.
@@ -47,8 +46,12 @@ const LITERALS = [
   ['the slop-strip (the `deslop` skill from the `cursor-team-kit` plugin (`/deslop`))', 'the slop-strip (**unslop**)'],
   ['- `/deslop`, `control-cli`, and `control-ui` ship in the `cursor-team-kit` plugin.', '- Slop-stripping and UI/CLI control come from a Cursor plugin DSH does not ship; use **unslop**, and drive the surface yourself.'],
   ['`control-ui` or `control-cli` from `cursor-team-kit`', 'drive the real surface yourself'],
-  ['set their own `subagent_type`', 'set their own `role`'],
+  ['set their own `subagent_type`', 'set their own `role` and `agent_type`'],
+  ['**Use `agent_type: poteto-agent` for any subagent you spawn directly inside a playbook step.**', '**Use `agent_type: poteto-agent` as the default task profile.** Honor an explicit `agent_type` from a task trigger or workflow skill. Select the model `role` independently.'],
   ['`generalPurpose`', '`poteto-agent`'],
+  ['`agent_type: comment-sicko`', '`agent_type: comment-sicko` and `role: judgment and prose`'],
+  ['child with `agent_type: poteto-agent`', 'child with `agent_type: poteto-agent` and `role: judgment and prose`'],
+  ['spawn it with `agent_type: poteto-agent`', 'spawn it with `agent_type: poteto-agent` and the model `role` suited to the task'],
   [', `environment: "cloud"`', ''],
   ['Use `environment: "local"` only when the worker needs its own tree.', 'The parent creates a worktree when workers must not share a tree.'],
   [' An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.', ' An agent that only dispatches, polls, or packs results keeps the parent route.'],
@@ -74,8 +77,8 @@ const LINE_RULES = [
     "3. Pick the worker route from the `swarm workers` line in `$DSH_HOME/pstack-dsh.json`. A role with no routes inherits this conversation. Use `route_index` for mapped seats. If a route is unavailable or launch is rejected, choose the closest authorized catalog-listed route of the same family or report the gap. For a model race, name each arm's route up front. Pick each subagent's reasoning effort for the job, per the Subagents section, using catalog-supported overrides when needed.",
   ],
   [
-    /^Spawn all N workers in one message with `role: poteto-agent`.*$/m,
-    'Spawn all N workers in one message with `role: swarm workers` and `run_in_background: true`. Use the selected route from step 3. The parent prepares separate worktrees when isolation is needed and passes each path in the brief.',
+    /^Spawn all N workers in one message with `agent_type: poteto-agent`.*$/m,
+    'Spawn all N workers in one message with `agent_type: poteto-agent`, `role: swarm workers`, and `run_in_background: true`. Use the selected route from step 3. The parent prepares separate worktrees when isolation is needed and passes each path in the brief.',
   ],
   [
     /^When a worker must start from a non-default pushed branch, pass `cloud_base_branch`\.$/m,
@@ -93,7 +96,7 @@ const LINE_RULES = [
       '',
       'Read [`../../HARNESS.md`](../../HARNESS.md) before changing a skill or a call site. Three rules matter here.',
       '',
-      '- `pstack_spawn` takes `description`, `prompt`, `role`, and optional `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The role line is the default route; a per-call model or effort adjusts one job.',
+      '- `pstack_spawn` takes `description`, `prompt`, `role`, and optional `agent_type`, `agent_preset`, `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The task profile and formal preset are independent of the model role. The role line is the default route; a per-call model or effort adjusts one job.',
       '- Ten roles can hold a mapping, including the local `design` role. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation\'s route.',
       '- A step that needs Cursor Automations, Bugbot, a cloud agent, or a plugin-provided tooling skill DSH does not ship gets one line, `Skipped in DSH: <step>. <reason>.`, and the work continues.',
       '',
@@ -117,7 +120,7 @@ const MODEL_INVOCABLE = new Set([
 
 // Each entry names an upstream file and anchor. A changed anchor must be reviewed.
 const LOOP_RULES = [
-  ['poteto-mode/SKILL.md', /^- A fork you could settle by running something/m, '- Visual design, UI/UX, interface redesign, or motion → use `pstack_spawn` with `role: design` for design work. Existing development roles own production code.\n- A fork you could settle by running something'],
+  ['poteto-mode/SKILL.md', /^- A fork you could settle by running something/m, '- Visual design, UI/UX, interface redesign, or motion → use `pstack_spawn` with `agent_type: design` and `role: design` for design work. Existing development roles own production code.\n- A fork you could settle by running something'],
   ['poteto-mode/playbooks/autopilot-full.md', /Each owner is a Cursor cloud agent that builds/g, 'Each owner is a delegated agent with a parent-prepared worktree that builds'],
   ['poteto-mode/playbooks/shipping.md', /each a Cursor cloud agent/g, 'each a delegated agent with a parent-prepared worktree'],
   ['poteto-mode/playbooks/autopilot-full.md', /by the first tick/g, 'by the first audit'],

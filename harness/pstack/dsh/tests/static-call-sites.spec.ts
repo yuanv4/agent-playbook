@@ -5,6 +5,7 @@ import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createSkillProvider } from '../src/skills-provider.ts'
 import { spawnTool } from '../src/tools.ts'
+import { Config } from '../src/plugin-config.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SKILLS = join(ROOT, 'generated', 'skills')
@@ -141,10 +142,20 @@ describe('skill call sites', () => {
     assert.match(cleanup, /(?:shell|bash).*available/i)
   })
 
-  it('exposes pstack_spawn with an optional per-call route and nothing else', () => {
+  it('validates preset configuration at the boundary', () => {
+    const validate = Config['~standard'].validate
+    for (const config of [{ allowedAgentPresets: [] }, { allowedAgentPresets: ['a', 'a'] }, { allowedAgentPresets: [''] }, { agentPreset: '' }, { agentPreset: 'b', allowedAgentPresets: ['a'] }]) {
+      assert.ok('issues' in validate(config))
+    }
+    for (const config of [{ agentPreset: 'a' }, { allowedAgentPresets: ['a'] }, { agentPreset: 'a', allowedAgentPresets: ['a', 'b'] }]) {
+      assert.ok('value' in validate(config))
+    }
+  })
+
+  it('exposes pstack_spawn with an optional per-call route and task profile', () => {
     const tool = spawnTool({})
     const keys = Object.keys(tool.parameters)
-    assert.deepEqual(keys.sort(), ['description', 'model', 'name', 'prompt', 'provider', 'reasoning_effort', 'role', 'route_index', 'run_in_background'])
+    assert.deepEqual(keys.sort(), ['agent_type', 'description', 'model', 'name', 'prompt', 'provider', 'reasoning_effort', 'role', 'route_index', 'run_in_background'])
     assert.ok(!('thinking' in tool.parameters))
     assert.ok(!('isolation' in tool.parameters))
     assert.ok(!('subagent_type' in tool.parameters))

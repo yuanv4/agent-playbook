@@ -34,6 +34,8 @@ export interface ToolDefinition {
 export interface ToolHost extends CatalogHost {
   subagents?: Pick<SubagentRuntime, 'startActivation' | 'resolveName' | 'interrupt'>
   spawnProvider?: string
+  agentPreset?: string
+  allowedAgentPresets?: string[]
 }
 
 function textPrompt(prompt: string): ContentBlock[] {
@@ -99,7 +101,7 @@ export function spawnTool(host: ToolHost): ToolDefinition {
   return {
     name: TOOL_SPAWN,
     description:
-      'Delegate a pstack role to a DSH subagent via ctx.subagents (spawn provider). Send description, prompt, role, and optional run_in_background. The role line in $DSH_HOME/pstack-dsh.json supplies the default route; send model or reasoning_effort only to adjust one job away from it. A role with no line inherits this conversation. Never send thinking, isolation, or subagent_type. When the session enables Agent Teams, create the shared task first, pass name so the teammate has a stable address, reassign the task to that name, and put the task id in the prompt.',
+      'Delegate a task to a DSH subagent. The local task profile and optional formal agent preset are independent of the model role. Returns the selected profile, preset and effective route along with the child identity. The role line in $DSH_HOME/pstack-dsh.json supplies the default route; send model or reasoning_effort only to adjust one job away from it. A role with no line inherits this conversation. Never send thinking, isolation, or subagent_type. When the session enables Agent Teams, create the shared task first, pass name so the teammate has a stable address, reassign the task to that name, and put the task id in the prompt.',
     parameters: {
       description: {
         type: 'string',
@@ -116,6 +118,15 @@ export function spawnTool(host: ToolHost): ToolDefinition {
         required: true,
         description: 'pstack role key. The ten mapped roles are feature, refactoring / bug-fix / perf-issue / hillclimb / judgment and prose / design / arena runners / arena cross-judge pool / swarm workers / interrogate reviewers. Any other name, such as how-explorer, inherits the parent route.',
       },
+      agent_type: {
+        type: 'string',
+        description: 'Local task profile name. Defaults to poteto-agent; its instructions are sent with the task.',
+      },
+      ...(host.allowedAgentPresets === undefined ? {} : { agent_preset: {
+        type: 'string' as const,
+        enum: host.allowedAgentPresets,
+        description: 'Select an allowed registered DSH agent preset for this child.',
+      } }),
       name: {
         type: 'string',
         description: 'Optional name unique among the parent’s children, 1 to 32 lower-case letters, digits, or hyphens, starting with a letter and not lead.',
@@ -182,23 +193,35 @@ export function spawnTool(host: ToolHost): ToolDefinition {
       if (resolved.description.trim().length === 0) throw new Error('description is required')
       if (resolved.prompt.trim().length === 0) throw new Error('prompt is required')
 
-      const persona = await loadPersona(resolved.role)
+      const agentType = args.agent_type === undefined ? 'poteto-agent' : args.agent_type
+      if (typeof agentType !== 'string') throw new Error('agent_type must be a profile name')
+      const persona = await loadPersona(agentType)
+      const explicitPreset = args.agent_preset
+      if (explicitPreset !== undefined && (typeof explicitPreset !== 'string' || !host.allowedAgentPresets?.includes(explicitPreset))) {
+        throw new Error('agent_preset must be in allowedAgentPresets')
+      }
+      const agentPreset = explicitPreset === undefined ? host.agentPreset : explicitPreset
+      const agentOptions = resolved.agentOptions ? { ...resolved.agentOptions,
+        ...resolved.reasoningEffort ? { reasoningEffort: ReasoningEffortId(resolved.reasoningEffort) } : {},
+      } : undefined
       const activation = await subagents.startActivation({
         provider: host.spawnProvider ?? SPAWN_PROVIDER,
         label: resolved.description,
-        prompt: persona ? [...textPrompt(persona), ...textPrompt(resolved.prompt)] : textPrompt(resolved.prompt),
+        prompt: [...textPrompt(persona), ...textPrompt(resolved.prompt)],
+        ...agentPreset === undefined ? {} : { agentPreset },
         parent,
         ...resolved.name === undefined ? {} : { name: resolved.name },
         signal: exec.signal ?? new AbortController().signal,
         delivery: resolved.runInBackground ? 'parent' : 'caller',
-        ...resolved.agentOptions ? { agentOptions: { ...resolved.agentOptions,
-          ...resolved.reasoningEffort ? { reasoningEffort: ReasoningEffortId(resolved.reasoningEffort) } : {},
-        } } : {},
+        ...agentOptions === undefined ? {} : { agentOptions },
       })
       const receipt = {
         subagentId: activation.childId,
         name: activation.name,
         role: resolved.role,
+        agentType,
+        ...agentPreset === undefined ? {} : { agentPreset },
+        ...agentOptions === undefined ? {} : agentOptions,
         inherit: resolved.inherit,
         routeSource: resolved.routeSource,
       }

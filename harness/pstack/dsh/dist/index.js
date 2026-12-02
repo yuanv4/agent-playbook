@@ -32,7 +32,17 @@ var Config = {
       if (spawnProvider !== void 0 && (typeof spawnProvider !== "string" || spawnProvider.length === 0)) {
         return { issues: [{ message: "spawnProvider must be a non-empty string" }] };
       }
-      return { value: { spawnProvider: spawnProvider ?? "spawn" } };
+      const { agentPreset, allowedAgentPresets } = value;
+      if (agentPreset !== void 0 && (typeof agentPreset !== "string" || !agentPreset.trim() || agentPreset !== agentPreset.trim())) {
+        return { issues: [{ message: "agentPreset must be a non-empty preset id" }] };
+      }
+      if (allowedAgentPresets !== void 0 && (!Array.isArray(allowedAgentPresets) || allowedAgentPresets.length === 0 || allowedAgentPresets.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim()) || new Set(allowedAgentPresets).size !== allowedAgentPresets.length)) {
+        return { issues: [{ message: "allowedAgentPresets must be a non-empty list of unique preset ids" }] };
+      }
+      if (agentPreset !== void 0 && allowedAgentPresets !== void 0 && !allowedAgentPresets.includes(agentPreset)) {
+        return { issues: [{ message: "allowedAgentPresets must include agentPreset" }] };
+      }
+      return { value: { spawnProvider: spawnProvider ?? "spawn", ...agentPreset === void 0 ? {} : { agentPreset }, ...allowedAgentPresets === void 0 ? {} : { allowedAgentPresets } } };
     }
   }
 };
@@ -442,19 +452,18 @@ function stripFrontmatter(text) {
   if (end < 0) return text;
   return text.slice(end + 4).replace(/^\s*\n/, "");
 }
-async function loadPersona(role, agentsRoot = defaultAgentsRoot()) {
-  const key = normalizeRole(role);
-  const files = key === "comment-sicko" ? ["comment-sicko.md"] : key === "poteto-agent" ? ["poteto-agent.md"] : [`${key}.md`, "poteto-agent.md"];
-  for (const file of files) {
-    try {
-      const text = await readFile3(join4(agentsRoot, file), "utf8");
-      const body = stripFrontmatter(text).trim();
-      if (body.length > 0) return body;
-    } catch {
-      continue;
-    }
+async function loadPersona(agentType, agentsRoot = defaultAgentsRoot()) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(agentType)) throw new Error(`invalid agent_type "${agentType}"`);
+  let text;
+  try {
+    text = await readFile3(join4(agentsRoot, `${agentType}.md`), "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") throw new Error(`unknown agent_type "${agentType}"`);
+    throw error;
   }
-  return void 0;
+  const body = stripFrontmatter(text).trim();
+  if (!body) throw new Error(`empty agent_type profile "${agentType}"`);
+  return body;
 }
 
 // harness/pstack/dsh/src/spawn.ts
@@ -539,7 +548,7 @@ ${errors.join("\n")}`);
 function spawnTool(host) {
   return {
     name: TOOL_SPAWN,
-    description: "Delegate a pstack role to a DSH subagent via ctx.subagents (spawn provider). Send description, prompt, role, and optional run_in_background. The role line in $DSH_HOME/pstack-dsh.json supplies the default route; send model or reasoning_effort only to adjust one job away from it. A role with no line inherits this conversation. Never send thinking, isolation, or subagent_type. When the session enables Agent Teams, create the shared task first, pass name so the teammate has a stable address, reassign the task to that name, and put the task id in the prompt.",
+    description: "Delegate a task to a DSH subagent. The local task profile and optional formal agent preset are independent of the model role. Returns the selected profile, preset and effective route along with the child identity. The role line in $DSH_HOME/pstack-dsh.json supplies the default route; send model or reasoning_effort only to adjust one job away from it. A role with no line inherits this conversation. Never send thinking, isolation, or subagent_type. When the session enables Agent Teams, create the shared task first, pass name so the teammate has a stable address, reassign the task to that name, and put the task id in the prompt.",
     parameters: {
       description: {
         type: "string",
@@ -556,6 +565,15 @@ function spawnTool(host) {
         required: true,
         description: "pstack role key. The ten mapped roles are feature, refactoring / bug-fix / perf-issue / hillclimb / judgment and prose / design / arena runners / arena cross-judge pool / swarm workers / interrogate reviewers. Any other name, such as how-explorer, inherits the parent route."
       },
+      agent_type: {
+        type: "string",
+        description: "Local task profile name. Defaults to poteto-agent; its instructions are sent with the task."
+      },
+      ...host.allowedAgentPresets === void 0 ? {} : { agent_preset: {
+        type: "string",
+        enum: host.allowedAgentPresets,
+        description: "Select an allowed registered DSH agent preset for this child."
+      } },
       name: {
         type: "string",
         description: "Optional name unique among the parent\u2019s children, 1 to 32 lower-case letters, digits, or hyphens, starting with a letter and not lead."
@@ -619,24 +637,36 @@ function spawnTool(host) {
       }
       if (resolved.description.trim().length === 0) throw new Error("description is required");
       if (resolved.prompt.trim().length === 0) throw new Error("prompt is required");
-      const persona = await loadPersona(resolved.role);
+      const agentType = args.agent_type === void 0 ? "poteto-agent" : args.agent_type;
+      if (typeof agentType !== "string") throw new Error("agent_type must be a profile name");
+      const persona = await loadPersona(agentType);
+      const explicitPreset = args.agent_preset;
+      if (explicitPreset !== void 0 && (typeof explicitPreset !== "string" || !host.allowedAgentPresets?.includes(explicitPreset))) {
+        throw new Error("agent_preset must be in allowedAgentPresets");
+      }
+      const agentPreset = explicitPreset === void 0 ? host.agentPreset : explicitPreset;
+      const agentOptions = resolved.agentOptions ? {
+        ...resolved.agentOptions,
+        ...resolved.reasoningEffort ? { reasoningEffort: ReasoningEffortId(resolved.reasoningEffort) } : {}
+      } : void 0;
       const activation = await subagents.startActivation({
         provider: host.spawnProvider ?? SPAWN_PROVIDER,
         label: resolved.description,
-        prompt: persona ? [...textPrompt(persona), ...textPrompt(resolved.prompt)] : textPrompt(resolved.prompt),
+        prompt: [...textPrompt(persona), ...textPrompt(resolved.prompt)],
+        ...agentPreset === void 0 ? {} : { agentPreset },
         parent,
         ...resolved.name === void 0 ? {} : { name: resolved.name },
         signal: exec.signal ?? new AbortController().signal,
         delivery: resolved.runInBackground ? "parent" : "caller",
-        ...resolved.agentOptions ? { agentOptions: {
-          ...resolved.agentOptions,
-          ...resolved.reasoningEffort ? { reasoningEffort: ReasoningEffortId(resolved.reasoningEffort) } : {}
-        } } : {}
+        ...agentOptions === void 0 ? {} : { agentOptions }
       });
       const receipt = {
         subagentId: activation.childId,
         name: activation.name,
         role: resolved.role,
+        agentType,
+        ...agentPreset === void 0 ? {} : { agentPreset },
+        ...agentOptions === void 0 ? {} : agentOptions,
         inherit: resolved.inherit,
         routeSource: resolved.routeSource
       };
@@ -1153,7 +1183,9 @@ function asHost(ctx, config) {
     get subagents() {
       return ctx.get("subagents");
     },
-    spawnProvider: config?.spawnProvider ?? SPAWN_PROVIDER
+    spawnProvider: config?.spawnProvider ?? SPAWN_PROVIDER,
+    agentPreset: config?.agentPreset,
+    allowedAgentPresets: config?.allowedAgentPresets
   };
 }
 function registerOne(ctx, tool) {

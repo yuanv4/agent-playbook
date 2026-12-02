@@ -42,7 +42,7 @@ The five pstack tools are withheld for any session whose switch is off, includin
 
 | Upstream (Cursor) | DSH |
 | --- | --- |
-| `subagent_type` | `role` |
+| `subagent_type` | `agent_type`, a local task profile; `role` independently selects the model route |
 | `model:`, and the per-call reasoning level | optional `model` and `reasoning_effort` on `pstack_spawn`. The role line is the default; a per-call value adjusts one job |
 | `readonly: true` | say "do not edit files" in the brief, then check `git status` yourself |
 | `readonly: false` | default |
@@ -51,7 +51,7 @@ The five pstack tools are withheld for any session whose switch is off, includin
 | `resume` | `send_message` to the settled child |
 | `file_attachments` | list the paths in the brief |
 
-`pstack_spawn` accepts `description`, `prompt`, `role`, and optional `name`, `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. `provider` requires a `model`. Choose a listed route and supported effort. If the catalog has no effort metadata, omit the effort.
+`pstack_spawn` accepts `description`, `prompt`, `role`, and optional `agent_type`, `agent_preset`, `name`, `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. `agent_type` selects local task instructions sent in the user message and defaults to `poteto-agent`. `role` selects only a model route. Configure `agentPreset` for a default formal DSH preset and `allowedAgentPresets` to expose an `agent_preset` selection; the default must be in the allowlist when both are set. The host resolves and validates the formal preset. `provider` requires a `model`. Choose a listed route and supported effort. If the catalog has no effort metadata, omit the effort.
 
 ## Agent Teams
 
@@ -100,7 +100,7 @@ DSH has no Cursor Automations, Bugbot, cloud agents, or `cursor-team-kit` skills
 | Upstream field | Why |
 | --- | --- |
 | Cursor panel default slugs | DSH routes must come from the live catalog; `pstack_spawn` supports per-call model overrides |
-| `Task.subagent_type` | DSH has no such field; `role` replaces it |
+| `Task.subagent_type` | Replaced by the local `agent_type` task profile |
 | `Task.isolation`, `environment: "cloud"` | The parent owns worktrees and passes paths |
 | `~/.cursor/skills`, rules files | DSH reads skills and one overlay file |
 | Cursor Automations, Bugbot, cloud agents | No DSH equivalent |

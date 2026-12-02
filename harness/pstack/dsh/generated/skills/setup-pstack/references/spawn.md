@@ -8,7 +8,9 @@ Canonical DSH spawn for this port. Playbooks follow this file. Do not send Curso
 pstack_spawn
   description: <3-5 words>
   prompt: <complete brief>
-  role: <pstack role key>
+  role: <pstack model role key>
+  agent_type: <optional local task profile, default poteto-agent>
+  agent_preset: <optional allowed DSH preset id>
   run_in_background: true
   route_index: <optional mapped seat>
   model: <optional catalog model>
@@ -16,7 +18,9 @@ pstack_spawn
   reasoning_effort: <optional supported effort>
 ```
 
-Allowed fields: `description`, `prompt`, `role`, `run_in_background`, `route_index`, `model`, `provider`, `reasoning_effort`.
+Allowed fields: `description`, `prompt`, `role`, `agent_type`, `agent_preset` when configured, `name`, `run_in_background`, `route_index`, `model`, `provider`, `reasoning_effort`.
+
+`agent_type` selects local task instructions included in the user message. It is independent of the model `role` and the formal DSH `agent_preset`. The preset is exposed only with a configured allowlist.
 
 Forbidden on this call: `thinking`, `isolation`, `subagent_type`, `environment`, `readonly`, `resume_from`.
 

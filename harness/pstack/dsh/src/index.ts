@@ -39,6 +39,8 @@ function asHost(ctx: Context, config: PluginConfig | undefined): ToolHost {
     get llm() { return ctx.get('llm') as ToolHost['llm'] },
     get subagents() { return ctx.get('subagents') as ToolHost['subagents'] },
     spawnProvider: config?.spawnProvider ?? SPAWN_PROVIDER,
+    agentPreset: config?.agentPreset,
+    allowedAgentPresets: config?.allowedAgentPresets,
   }
 }
 

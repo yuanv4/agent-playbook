@@ -23,7 +23,7 @@ Open a todolist with one entry per phase before launching anything.
 
 ## Phase B: Fan out
 
-Spawn all N workers in one message with `role: swarm workers` and `run_in_background: true`. Use the selected route from step 3. The parent prepares separate worktrees when isolation is needed and passes each path in the brief.
+Spawn all N workers in one message with `agent_type: poteto-agent`, `role: swarm workers`, and `run_in_background: true`. Use the selected route from step 3. The parent prepares separate worktrees when isolation is needed and passes each path in the brief.
 
 When a worker must start from a non-default branch, the parent prepares a worktree at that branch and passes its path in the brief.
 

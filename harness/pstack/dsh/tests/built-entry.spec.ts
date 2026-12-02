@@ -57,7 +57,7 @@ it('routes through tools registered by the built entry', async () => isolatedHom
   assert.deepEqual(written.overlay.roles['feature, refactoring'], overlayFor('high').roles['feature, refactoring'])
   assert.deepEqual((await run('pstack_overlay_read') as { overlay: unknown }).overlay, written.overlay)
   const task = { role: 'feature', description: 'Verify routed child', prompt: 'Reply with ok.' }
-  assert.deepEqual(await run('pstack_spawn', task), { kind: 'activation', subagentId: 'child-1', name: 'agent-1', role: 'feature, refactoring', inherit: false, routeSource: 'role' })
+  assert.deepEqual(await run('pstack_spawn', task), { kind: 'activation', subagentId: 'child-1', name: 'agent-1', role: 'feature, refactoring', agentType: 'poteto-agent', provider: 'codex', model, reasoningEffort: 'high', inherit: false, routeSource: 'role' })
   assert.deepEqual(requests[0].agentOptions, { provider: 'codex', model, reasoningEffort: 'high' })
   assert.equal(requests[0].delivery, 'parent')
   const override = await run('pstack_spawn', { ...task, model, provider: 'private-proxy', reasoning_effort: 'high' }) as { routeSource: string }

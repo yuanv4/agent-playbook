@@ -35,7 +35,7 @@ async function fixture(t: TestContext, mapped: { provider: string; model: string
     },
   } as unknown as ToolHost['subagents']
   const host: ToolHost = {
-    dshHome: home, subagents,
+    dshHome: home, subagents, allowedAgentPresets: ['host-preset'],
     llm: {
       listProviders: () => ['a', 'b'].map(id => ({ id, name: id })),
       async listModels(provider) { return routes.filter(r => r.provider === provider).map(r => ({ id: r.model, name: r.model })) },
@@ -48,7 +48,7 @@ async function fixture(t: TestContext, mapped: { provider: string; model: string
   }
   const tool = spawnTool(host)
   const execute = (args: Record<string, unknown> = {}) => tool.execute({ role: 'arena runners', description: 'test spawn', prompt: 'do work', ...args }, { agent: {} as Agent })
-  return { execute, calls, disposed: () => disposed }
+  return { execute, calls, host, disposed: () => disposed }
 }
 
 it('selects the same task profile independently of two model roles', async t => {
@@ -88,6 +88,38 @@ it('forwards a formal preset independently and omits it when absent', async t =>
   assert.equal(f.calls[0].agentPreset, 'host-preset')
   assert.equal('agentPreset' in f.calls[1], false)
   assert.equal('agentPreset' in (f.calls[0].agentOptions ?? {}), false)
+})
+
+it('rejects unknown, empty and unsafe task profiles before activation', async t => {
+  const f = await fixture(t)
+  for (const agent_type of ['', '../design', 'missing-profile']) await assert.rejects(f.execute({ agent_type }), /agent_type/)
+  assert.equal(f.calls.length, 0)
+})
+
+it('enforces preset allowlists and forwards the configured default', async t => {
+  const f = await fixture(t)
+  f.host.agentPreset = 'host-preset'
+  const tool = spawnTool(f.host)
+  assert.deepEqual(tool.parameters.agent_preset, { type: 'string', enum: ['host-preset'], description: 'Select an allowed registered DSH agent preset for this child.' })
+  const receipt = await f.execute() as Record<string, unknown>
+  assert.equal(f.calls[0].agentPreset, 'host-preset')
+  assert.equal(receipt.agentPreset, 'host-preset')
+  assert.equal(receipt.agentType, 'poteto-agent')
+  assert.equal(receipt.provider, 'a')
+  assert.equal(receipt.model, 'one')
+  assert.equal(receipt.reasoningEffort, 'low')
+  await assert.rejects(f.execute({ agent_preset: 'other' }), /allowedAgentPresets/)
+  f.host.allowedAgentPresets = undefined
+  assert.equal('agent_preset' in spawnTool(f.host).parameters, false)
+  await assert.rejects(f.execute({ agent_preset: 'host-preset' }), /allowedAgentPresets/)
+  assert.equal(f.calls.length, 1)
+})
+
+it('propagates host preset errors without retrying', async t => {
+  const f = await fixture(t)
+  f.host.subagents = { ...f.host.subagents!, async startActivation() { throw new Error('host rejected preset') } } as ToolHost['subagents']
+  await assert.rejects(f.execute({ agent_preset: 'host-preset' }), /host rejected preset/)
+  assert.equal(f.calls.length, 0)
 })
 
 it('forwards an optional name and omits it when absent', async t => {

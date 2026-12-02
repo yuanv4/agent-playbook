@@ -18,7 +18,7 @@ The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
 - Starting any agent, whether a `pstack_spawn` child or a Project worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `poteto-agent`.
-- Visual design, UI/UX, interface redesign, or motion → use `pstack_spawn` with `role: design` for design work. Existing development roles own production code.
+- Visual design, UI/UX, interface redesign, or motion → use `pstack_spawn` with `agent_type: design` and `role: design` for design work. Existing development roles own production code.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
@@ -84,7 +84,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Use `role: poteto-agent` for any subagent you spawn directly inside a playbook step.** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own `role`. Respect it.
+**Use `agent_type: poteto-agent` as the default task profile.** Honor an explicit `agent_type` from a task trigger or workflow skill. Select the model `role` independently. The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own `role` and `agent_type`. Respect it.
 
 **Defaults for every `pstack_spawn` call.** `run_in_background: true`, a brief that forbids edits when the job must not write, file pointers rather than inlined context, and one role name per delegate. `/setup-pstack` writes `$DSH_HOME/pstack-dsh.json`, whose ten role lines hold each role's starting route and effort. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, design reads `design`, and trivial mechanical edits read `swarm workers`. A role with no line inherits this conversation.
 
@@ -98,7 +98,7 @@ You own every subagent's work. Review the diff and write your own summary. A sec
 
 Read [`../../HARNESS.md`](../../HARNESS.md) before changing a skill or a call site. Three rules matter here.
 
-- `pstack_spawn` takes `description`, `prompt`, `role`, and optional `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The role line is the default route; a per-call model or effort adjusts one job.
+- `pstack_spawn` takes `description`, `prompt`, `role`, and optional `agent_type`, `agent_preset`, `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The task profile and formal preset are independent of the model role. The role line is the default route; a per-call model or effort adjusts one job.
 - Ten roles can hold a mapping, including the local `design` role. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation's route.
 - A step that needs Cursor Automations, Bugbot, a cloud agent, or a plugin-provided tooling skill DSH does not ship gets one line, `Skipped in DSH: <step>. <reason>.`, and the work continues.
 

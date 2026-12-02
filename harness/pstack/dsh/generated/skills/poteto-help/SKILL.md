@@ -48,7 +48,7 @@ DSH does not have Custom Modes or cloud agent machines. The parent prepares loca
 
 `/poteto-mode` matches the task to a playbook, copies the playbook's steps into the todo list, and runs the other skills as the steps need them. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read [`references/prompting.md`](references/prompting.md) before you help word one. [Guide page 2](../../docs/guide/02-poteto-mode.md) has examples.
 
-The session mode is the **poteto workflow** row in the model menu: turn it on to apply the workflow to every step of the session and off to stop it. DSH has no per-message mode. Mid-chat, "new task" makes the mode match a fresh playbook. `/poteto-mode` already uses `poteto-agent` for the subagents its playbook steps spawn. To get the same style from a subagent of your own, spawn it with `role: poteto-agent`.
+The session mode is the **poteto workflow** row in the model menu: turn it on to apply the workflow to every step of the session and off to stop it. DSH has no per-message mode. Mid-chat, "new task" makes the mode match a fresh playbook. `/poteto-mode` already uses `poteto-agent` for the subagents its playbook steps spawn. To get the same style from a subagent of your own, spawn it with `agent_type: poteto-agent` and the model `role` suited to the task.
 
 ## Pick a skill
 

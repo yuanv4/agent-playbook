@@ -70,7 +70,7 @@ try {
       on: () => () => {},
       inject: () => {},
     }
-    apply(ctx)
+    apply(ctx, { allowedAgentPresets: ['host-preset'] })
     return { agent, providers, sections, registeredTools, denied, requests }
   }
 
@@ -80,12 +80,13 @@ try {
   const spawn = off.registeredTools.find(tool => tool.name === 'pstack_spawn')
   const interrupt = off.registeredTools.find(tool => tool.name === 'pstack_interrupt')
   assert.ok(spawn && 'name' in spawn.parameters.properties, 'packaged pstack_spawn must accept name')
-  const spawnDesign = () => spawn.execute({ role: 'design', description: 'Design proposal', prompt: 'Make a proposal.' }, { agent: off.agent })
+  const spawnDesign = () => spawn.execute({ role: 'design', agent_type: 'design', agent_preset: 'host-preset', description: 'Design proposal', prompt: 'Make a proposal.' }, { agent: off.agent })
   await spawnDesign()
   const persona = readFileSync(join(pkg, 'harness/pstack/dsh/generated/agents/design.md'), 'utf8').trim()
   assert.equal(off.requests[0].prompt[0].text, persona)
   assert.equal(off.requests[0].prompt[1].text, 'Make a proposal.')
   assert.equal(off.requests[0].agentOptions, undefined)
+  assert.equal(off.requests[0].agentPreset, 'host-preset')
   mkdirSync(join(temp, 'home'), { recursive: true })
   writeFileSync(join(temp, 'home', 'pstack-dsh.json'), JSON.stringify({ version: 1, roles: { design: { inherit: false, routes: [{ provider: 'test', model: 'model', reasoningEffort: 'high' }] } } }))
   await spawnDesign()
@@ -94,6 +95,10 @@ try {
   await spawn.execute({ role: 'how-explorer', description: 'Fallback persona', prompt: 'Explore.' }, { agent: off.agent })
   const fallback = readFileSync(join(pkg, 'harness/pstack/dsh/generated/agents/poteto-agent.md'), 'utf8').replace(/^---[\s\S]*?\n---\s*\n/, '').trim()
   assert.equal(off.requests[2].prompt[0].text, fallback)
+  assert.equal('agentPreset' in off.requests[2], false)
+  await spawn.execute({ role: 'design', description: 'Generic profile', prompt: 'Explore.' }, { agent: off.agent })
+  assert.equal(off.requests[3].prompt[0].text, fallback)
+  assert.deepEqual(off.requests[3].agentOptions, off.requests[1].agentOptions)
   assert.ok(interrupt && 'agent' in interrupt.parameters.properties, 'packaged pstack_interrupt must accept agent')
   const provider = off.providers[0]
   const skills = await provider.list()

@@ -62,9 +62,12 @@ describe('generated trees', () => {
     }
   })
 
-  it('routes design work through the design role', async () => {
+  it('keeps task profile defaults independent of model roles and explicit selections', async () => {
     const mode = await readFile(join(ROOT, 'harness/pstack/dsh/generated/skills/poteto-mode/SKILL.md'), 'utf8')
     assert.match(mode, /Visual design, UI\/UX, interface redesign, or motion.*`pstack_spawn`.*`role: design`/)
+    assert.match(mode, /default task profile/)
+    assert.match(mode, /Honor an explicit `agent_type`/)
+    assert.doesNotMatch(mode, /Use `role: poteto-agent` for any subagent/)
   })
 
   it('keeps no file that the generator does not own', async () => {
