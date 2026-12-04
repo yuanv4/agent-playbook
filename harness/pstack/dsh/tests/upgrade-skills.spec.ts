@@ -36,7 +36,9 @@ describe('upstream skill availability', () => {
   it('keeps all principle and common workflow skills available to the model', async () => {
     const provider = createSkillProvider(root)
     const names = (await readdir(root)).filter(name => name.startsWith('principle-'))
-    assert.equal(names.length, 24)
+    const upstream = fileURLToPath(new URL('../../../../pstack/skills', import.meta.url))
+    const expected = (await readdir(upstream)).filter(name => name.startsWith('principle-'))
+    assert.deepEqual(names.sort(), expected.sort())
     for (const name of [...names, 'how', 'why', 'unslop', 'typescript-best-practices']) {
       const skill = await provider.get({ name })
       assert.equal(skill?.invocation.modelInvocable, true, name)

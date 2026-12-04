@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, resolve, relative, sep } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, resolve, relative, sep } from 'node:path'
 
 const headers = { 'user-agent': 'dsh-pstack-sync' }
 const extraFiles = ['pstack/README.md', 'pstack/LICENSE', 'pstack/plugin.json']
@@ -22,6 +22,7 @@ function validateLock(lock, inventory = true) {
     safeFile(process.cwd(), file.path)
     names.add(file.path)
   }
+  validatePaths(lock.files.map(file => file.path))
 }
 const hash = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex')
 const gitBlob = bytes => hash('sha1', Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]))
@@ -29,8 +30,28 @@ const normalize = (path, bytes) => /\.(md|txt|json)$/.test(path)
   ? Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n').replace(/\n+$/, '\n')) : bytes
 const selected = (lock, path) => lock.trees.some(tree => path.startsWith(`${tree.upstream}/`)) || extraTrees.some(tree => path.startsWith(`${tree}/`)) || extraFiles.includes(path)
 
+function validatePaths(paths) {
+  const seen = new Map()
+  for (const path of paths) {
+    const parts = path.split('/')
+    for (let i = 1; i <= parts.length; i++) {
+      const name = parts.slice(0, i).join('/')
+      const key = name.toLowerCase()
+      const file = i === parts.length
+      const previous = seen.get(key)
+      if (previous && (previous.name !== name || previous.file || file)) throw new Error(`Conflicting snapshot paths: ${previous.name} and ${name}`)
+      seen.set(key, { name, file })
+    }
+  }
+}
+
+function isLink(path) {
+  if (lstatSync(path).isSymbolicLink()) return true
+  return process.platform === 'win32' && realpathSync.native(path).toLowerCase() !== resolve(realpathSync.native(dirname(path)), basename(path)).toLowerCase()
+}
+
 function safeFile(root, path) {
-  if (typeof path !== 'string' || path.startsWith('/') || path.includes('\\') || path.split('/').some(part => !part || part === '.' || part === '..')) throw new Error(`Unsafe path: ${path}`)
+  if (typeof path !== 'string' || path.startsWith('/') || path.includes('\\') || path.split('/').some(part => !part || part === '.' || part === '..' || /[<>:"|?*\x00-\x1f]/.test(part) || /[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part))) throw new Error(`Unsafe path: ${path}`)
   if (!path.startsWith('pstack/')) throw new Error(`Path outside snapshot: ${path}`)
   const base = resolve(root, 'pstack')
   const file = resolve(root, path)
@@ -38,7 +59,7 @@ function safeFile(root, path) {
   let current = resolve(root)
   for (const part of relative(current, file).split(sep)) {
     current = resolve(current, part)
-    if (existsSync(current) && lstatSync(current).isSymbolicLink()) throw new Error(`Symlink in snapshot path: ${current}`)
+    if (existsSync(current) && isLink(current)) throw new Error(`Symlink in snapshot path: ${current}`)
   }
   return file
 }
@@ -46,7 +67,7 @@ function safeFile(root, path) {
 function walk(dir, root) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = resolve(dir, entry.name)
-    if (entry.isSymbolicLink()) throw new Error(`Symlink in snapshot: ${path}`)
+    if (isLink(path)) throw new Error(`Symlink in snapshot: ${path}`)
     if (entry.isDirectory()) return walk(path, root)
     if (!entry.isFile()) throw new Error(`Unsupported snapshot entry: ${path}`)
     return [relative(root, path).split(sep).join('/')]
@@ -56,7 +77,7 @@ function walk(dir, root) {
 export function verifySnapshot({ lock, root = process.cwd() }) {
   validateLock(lock)
   const base = resolve(root, 'pstack')
-  if (lstatSync(base).isSymbolicLink()) throw new Error(`Symlink in snapshot: ${base}`)
+  if (isLink(base)) throw new Error(`Symlink in snapshot: ${base}`)
   const expected = lock.files.map(file => file.path).sort()
   const actual = walk(base, root).sort()
   if (JSON.stringify(expected) !== JSON.stringify(actual)) throw new Error('Snapshot inventory differs from lock')
@@ -77,6 +98,7 @@ export async function downloadSnapshot({ lock, fetchImpl = fetch, updateLock = f
     safeFile(process.cwd(), entry.path)
     if (!['100644', '100755'].includes(entry.mode) || !/^[0-9a-f]{40}$/.test(entry.sha)) throw new Error(`Invalid git blob: ${entry.path}`)
   }
+  validatePaths(entries.map(entry => entry.path))
   if (!updateLock) {
     const expected = lock.files.map(({ path, gitBlob }) => `${path} ${gitBlob}`).sort()
     const actual = entries.map(entry => `${entry.path} ${entry.sha}`).sort()

@@ -43,7 +43,7 @@ it('routes through tools registered by the built entry', async () => isolatedHom
       return { childId: 'child-1', name: 'agent-1', result: Promise.resolve({ output: 'ok', stopReason: 'completed' }), async dispose() {} }
     } },
   }
-  entry.apply({ tools: { register: (tool: Tool) => tools.set(tool.name, tool) }, skills: { registerProvider() {} }, get: (name: string) => services[name], inject() {}, on() {} } as unknown as Context)
+  entry.apply({ tools: { register: (tool: Tool) => tools.set(tool.name, tool) }, skills: { registerProvider() {} }, get: (name: string) => services[name], inject() {}, on: () => () => {}, effect: (setup: () => unknown) => setup() } as unknown as Context)
   const run = async (name: string, args: Record<string, unknown> = {}) => {
     const tool = tools.get(name)
     assert.ok(tool, `${name} is registered`)
@@ -110,7 +110,7 @@ it('applies the session switch surface through the built entry', async () => iso
         return () => {}
       },
     }
-    entry.apply({ get: (name: string) => services[name], on: () => () => {}, inject() {}, skills: skillProvider, tools: { register() {} } } as unknown as Context)
+    entry.apply({ get: (name: string) => services[name], on: () => () => {}, effect: (setup: () => unknown) => setup(), inject() {}, skills: skillProvider, tools: { register() {} } } as unknown as Context)
     assert.ok(skills)
     return { agent, denies, sections, skills }
   }

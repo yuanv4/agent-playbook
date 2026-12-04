@@ -1,18 +1,3 @@
-/**
- * Session-scoped poteto switch, modelled on l246804/dsh-pstack's poteto toggle.
- *
- * The switch owns this plugin's whole per-session surface. While it is on for a
- * session, the bundled tools stay available, the native delegation tools are
- * denied (so every delegation goes through `pstack_spawn` and the overlay route),
- * the poteto-mode text joins the session prompt, and the bundled skills are
- * advertised to the model. While it is off, the opposite holds: the native
- * delegation tools are left alone and every bundled tool and skill is withheld.
- *
- * The switch is controlled from the model menu row in the Web client and stored
- * per session in `$DSH_HOME/pstack-poteto.json`. The saved default in
- * `$DSH_HOME/pstack-settings.json` only decides what a brand-new session starts
- * with; it never changes a session that is already open.
- */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -192,6 +177,7 @@ function sameDenials(denied: ReadonlySet<string>, wanted: readonly string[]): bo
 export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): PotetoSwitch {
   const modes = readModes()
   const applied = new Map<Agent, Applied>()
+  let disposed = false
   const agentsRuntime = (): AgentRuntime | undefined => ctx.get('agents') as AgentRuntime | undefined
   const agentOf = (sessionId: string): Agent | undefined => agentsRuntime()?.get(sessionId)
 
@@ -202,7 +188,7 @@ export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): P
     writes = next.then(() => undefined, () => undefined)
     return next
   }
-  const persistModes = (): Promise<void> => enqueue(() => writeModes(modes))
+  const persistModes = (): Promise<void> => enqueue(() => disposed ? Promise.resolve() : writeModes(modes))
 
   /**
    * Converge one agent's surface on its switch state. Re-running is free and
@@ -272,7 +258,7 @@ export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): P
    */
   let reconciling = false
   const reconcile = (target?: Agent): void => {
-    if (reconciling) return
+    if (disposed || reconciling) return
     reconciling = true
     try {
       for (const agent of target === undefined ? agentsRuntime()?.list() ?? [] : [target]) applyTo(agent)
@@ -300,10 +286,12 @@ export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): P
       throw new Error('the poteto switch is only available in the session that runs the workflow, not in a delegate')
     }
     return enqueue(async () => {
+      if (disposed) throw new Error('poteto switch is disposed')
       const candidate = new Set(modes)
       if (enabled) candidate.add(sessionId)
       else candidate.delete(sessionId)
       await writeModes(candidate)
+      if (disposed) return stateOf(sessionId)
       if (enabled) modes.add(sessionId)
       else modes.delete(sessionId)
       reconcile()
@@ -337,19 +325,33 @@ export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): P
     return persistModes().then(() => undefined, () => undefined)
   }
 
-  ctx.on('agent/created', (payload: AgentCreatedPayload) => {
+  const stopCreated = ctx.on('agent/created', (payload: AgentCreatedPayload) => {
     const persisted = payload.source === 'startup' ? applyDefault(payload.agent) : undefined
     reconcile(payload.agent)
     return persisted
   })
 
-  ctx.on('agent/disposed', (payload: AgentCreatedPayload) => {
+  const stopDisposed = ctx.on('agent/disposed', (payload: AgentCreatedPayload) => {
     applied.delete(payload.agent)
   })
 
-  ctx.on('tools/change', () => {
+  const stopTools = ctx.on('tools/change', () => {
     reconcile()
   })
+
+  ctx.effect(() => () => {
+    disposed = true
+    stopCreated()
+    stopDisposed()
+    stopTools()
+    for (const record of applied.values()) {
+      for (const dispose of [...record.toolDisposers, ...(record.section === undefined ? [] : [record.section])]) {
+        try { dispose() } catch {}
+      }
+    }
+    applied.clear()
+    return writes
+  }, 'poteto-mode cleanup')
 
   // Agents created before this plugin applied never saw agent/created.
   reconcile()

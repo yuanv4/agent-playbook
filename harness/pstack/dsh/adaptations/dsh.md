@@ -4,7 +4,7 @@ This file is the DSH platform map. The generated installation includes it here a
 
 ## Sources and regeneration
 
-The `pstack/` snapshot holds selected files from `cursor/plugins` at commit [`eb55343a`](https://github.com/cursor/plugins/commit/eb55343ae3a4756eb49fee9367d1e870992414b4). The generator writes `harness/pstack/dsh/generated/`. Do not edit generated files by hand.
+The `pstack/` snapshot holds selected files from `cursor/plugins`. The source repository records the pinned commit and inventory in `upstream.lock.json`; that lock is the version authority. The generator writes `harness/pstack/dsh/generated/`. Do not edit the snapshot or generated files by hand.
 
 - `npm run sync:skills` re-fetches that commit and regenerates all three trees.
 - `scripts/generate-pstack-harness-trees.mjs` builds and prunes the output trees. `harness/pstack/dsh/adaptations/rewrites.mjs` holds the DSH rewrites and checks unsupported Cursor constructs and required anchors. Semantic changes still need review.
@@ -12,10 +12,19 @@ The `pstack/` snapshot holds selected files from `cursor/plugins` at commit [`eb
 - `docs/guide/` is copied verbatim except for two links to omitted automation files, which point to the pinned upstream commit. The installation includes the pinned Claude Code adapter for the setup guide. The guide documents Cursor first; read this file for DSH differences.
 - `upstream.lock.json` records the repository, commit, mappings, upstream Git blob SHA-1 hashes, and normalized snapshot SHA-256 hashes. Markdown, text, and JSON use UTF-8 with CRLF converted to LF and trailing newlines reduced to one. Other files retain their bytes.
 - `node scripts/fetch-upstream.mjs --verify` checks the snapshot inventory and hashes offline. Fetching validates the complete tree and downloaded bytes before replacing the selected trees.
-- To update the pin, change the commit in the lock, update the pin references in this file, `README.md`, and the acceptance test, run `node scripts/fetch-upstream.mjs --update-lock`, run the sync, and review the diff. The lock update downloads and verifies the new upstream blobs. New upstream prose may need new rewrite rules.
+- To update the pin, change the commit in `upstream.lock.json`, run `node scripts/fetch-upstream.mjs --update-lock`, then `npm run sync:skills`. Review source changes before accepting any changed adaptation guard. Run `npm run check` and `npm run check:package`. A changed source block must be understood, not accepted by blindly refreshing its guard.
 - A filesystem error during replacement can leave a partial managed tree. Rerun the sync to restore managed-tree writes. Inspect unexpected snapshot inventory files outside the managed paths separately.
 
 The setup files and design persona in `harness/pstack/dsh/adaptations/` are local sources. The generator copies the setup files to `skills/setup-pstack/` in place of the upstream files, and the persona to `agents/design.md`. The setup files point at the DSH editor instead of writing a Cursor rules file.
+
+## Adaptation boundaries
+
+Keep upstream workflow policy in the snapshot. Local transforms change platform operations and invocation metadata. Required rewrites must reject missing or changed source anchors; whole-block replacements must guard the reviewed source. The generator assembles the DSH platform reference independently of upstream prose headings.
+
+- Search history through workspace-scoped session tools. State the topic and time window, search first, then read only matching events. Use trace tools when parent/child relationships matter. Never scan other workspaces or infer transcript paths from a slug.
+- Use the current shell and available tools. In PowerShell, order file candidates with `Get-ChildItem` and `Sort-Object LastWriteTime -Descending`, not `ls -t`. Prefer `glob` and `grep` for discovery and `read` for text.
+- Resolve disposable locations through `os.tmpdir()` or `[System.IO.Path]::GetTempPath()`. Create a unique task directory and clean only that directory when done. `/tmp` is not a portable path.
+- Keep custom workflows in project or user skill directories, outside the upstream snapshot and generated tree. They use the same DSH tools without adding upstream rewrites.
 
 ## Skills
 
@@ -78,18 +87,18 @@ Precedence follows upstream. An explicit `model` wins, then the role's line, the
 | `pstack/skills/` in the plugin | `harness/pstack/dsh/generated/skills/` in this package, served by the plugin |
 | `.cursor/skills/`, `~/.cursor/skills/` | `<workspace>/skills/`, `~/.dsh/skills/` |
 | `~/.cursor/rules/pstack-models.mdc` | `$DSH_HOME/pstack-dsh.json` |
-| `~/.cursor/projects/<slug>/agent-transcripts/` | `$DSH_HOME/sessions/<workspace-slug>/<session>/session.v4.jsonl.zstd` |
+| Cursor transcript files | `session_search`, `session_event_search`, `session_event_read`, `session_trace`, and `session_event_trace`. Do not infer a filesystem path or parse the internal storage format. |
 
 ## Enforcement
 
-Upstream gets route compliance from the Cursor harness, where a `Task` call names a model directly. Here a role name is only a request, and the native `subagent` tool ignores it. So the port adds a session switch, borrowed from [l246804/dsh-pstack](https://github.com/l246804/dsh-pstack). The switch is the plugin's only control surface: a row in `conversation.input.model.options` beside DSH's Agent Teams row, whose slot passes the session id to `inject` and which calls `GET`/`POST /plugins/dsh-pstack/poteto`. There is no command and no skill entry point for it.
+Upstream gets route compliance from the Cursor harness, where a `Task` call names a model directly. Here a role name is only a request, and the native `subagent` tool ignores it. So the port adds a session switch, borrowed from [l246804/dsh-pstack](https://github.com/l246804/dsh-pstack). The current-session switch is a row in `conversation.input.model.options` beside DSH's Agent Teams row, whose slot passes the session id to `inject` and which calls `GET`/`POST /plugins/dsh-pstack/poteto`. There is no command or skill entry point for this switch. Plugins → dsh-pstack separately configures the default for new sessions. Resumed, cleared, and compacted sessions keep their existing selection.
 
-- On: `agent.ctx.tools.restrict({ deny })` withholds the native `subagent` and `subagent_fork` tools for that agent, so `pstack_spawn` is the only delegation path left.
+- On: `agent.ctx.tools.restrict({ deny })` withholds native `subagent` and `subagent_fork` tools in the root agent. Delegates inherit the enabled state, but this switch does not remove their native delegation tools.
 - On: `skills/poteto-mode/SKILL.md` joins that session's system prompt as `pstack:poteto-workflow`. A section registered through `agent.ctx` is assembled for every step, so the text is present without a separate skill invocation.
-- On: `agent/pre-step` appends one short reminder line per new user turn, so drift after a long run or a compaction does not silently drop the workflow.
+- The root prompt section persists across steps. The plugin does not register a per-turn reminder. A delegate receives its work contract through its profile and kickoff.
 - Off: the same `restrict` call withholds the five pstack tools instead, the prompt section is lifted, and the provider reports every bundled skill as neither model-invocable nor user-invocable, so nothing from this package reaches the model catalog or the `/` menu. Toggling calls the provider's `invalidate()`, which rebuilds the cached catalog for the changed session.
 - A delegate inherits the decision from the session that started it, because it runs inside that session's workflow; only a root session can turn the switch on.
-- The selection persists per session in `$DSH_HOME/pstack-poteto.json` and is reapplied on `agent/created`, on `tools/change`, and once at plugin start.
+- The selection persists per session in `$DSH_HOME/pstack-poteto.json` and is reapplied on `agent/created`, on `tools/change`, and once at plugin start. Plugin disposal releases its agent-scoped restrictions and prompt sections; it does not erase the saved selection.
 
 ## Skipped in DSH
 

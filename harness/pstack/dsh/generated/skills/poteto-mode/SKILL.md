@@ -94,16 +94,6 @@ You own every subagent's work. Review the diff and write your own summary. A sec
 
 **Fresh subagents by default.** Give a fix round, a follow-up, a retry, or the next queue item to a fresh subagent with the original brief, every later directive, and the prior agent's report and branch. Resume an existing subagent only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs.
 
-## Harness
-
-Read [`../../HARNESS.md`](../../HARNESS.md) before changing a skill or a call site. Three rules matter here.
-
-- `pstack_spawn` takes `description`, `prompt`, `role`, and optional `agent_type`, `agent_preset`, `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The task profile and formal preset are independent of the model role. The role line is the default route; a per-call model or effort adjusts one job.
-- Ten roles can hold a mapping, including the local `design` role. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation's route.
-- A step that needs Cursor Automations, Bugbot, a cloud agent, or a plugin-provided tooling skill DSH does not ship gets one line, `Skipped in DSH: <step>. <reason>.`, and the work continues.
-
-Send a per-call `model` or `reasoning_effort` only to adjust one job's route, never to dodge the mapping silently. A call that names an unlisted model or an unsupported effort fails and lists the choices. Never write a rules file under a Cursor or Claude config path.
-
 ## Writing the reply
 
 Write short declarative sentences with no long dash and no colon as a connector. Lead with what changes for the user. Give each claim its evidence or a label (measured, inferred, or guess). Never hand the human a check you could run.
@@ -113,3 +103,13 @@ Write short declarative sentences with no long dash and no colon as a connector.
 Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
 
 Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
+
+## Harness
+
+Read [`../../HARNESS.md`](../../HARNESS.md) before changing a skill or a call site. Three rules matter here.
+
+- `pstack_spawn` takes `description`, `prompt`, `role`, and optional `agent_type`, `agent_preset`, `run_in_background`, `route_index`, `model`, `provider`, and `reasoning_effort`. The task profile and formal preset are independent of the model role. The role line is the default route; a per-call model or effort adjusts one job.
+- Ten roles can hold a mapping, including the local `design` role. Any other role name, including `how-explainer` and `poteto-agent`, runs on this conversation's route.
+- A step that needs Cursor Automations, Bugbot, a cloud agent, or a plugin-provided tooling skill DSH does not ship gets one line, `Skipped in DSH: <step>. <reason>.`, and the work continues.
+
+Send a per-call `model` or `reasoning_effort` only to adjust one job's route, never to dodge the mapping silently. A call that names an unlisted model or an unsupported effort fails and lists the choices. Never write a rules file under a Cursor or Claude config path.

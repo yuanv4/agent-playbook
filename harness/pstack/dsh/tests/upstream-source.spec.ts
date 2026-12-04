@@ -71,6 +71,9 @@ test('invalid lock data cannot delete the accepted snapshot', async () => {
     { ...lock, files: [{ ...lock.files[0], path: 'pstack/skills/../other' }] },
     { ...lock, files: [{ ...lock.files[0], path: 'pstack-other/skills/a.md' }] },
     { ...lock, files: [{ ...lock.files[0], path: '/pstack/skills/a.md' }] },
+    ...['pstack/skills/CON.md', 'pstack/skills/file:stream', 'pstack/skills/trailing.', 'pstack/skills/trailing ', 'pstack/skills/a\u0000b'].map(path => ({ ...lock, files: [{ ...lock.files[0], path }] })),
+    { ...lock, files: [{ ...lock.files[0], path: 'pstack/skills/folder' }, { ...lock.files[0], path: 'pstack/skills/folder/child' }] },
+    { ...lock, files: [{ ...lock.files[0], path: 'pstack/skills/Folder/a' }, { ...lock.files[0], path: 'pstack/skills/folder/b' }] },
     { ...lock, files: [{ ...lock.files[0], path: 'pstack/skills/a.md' }, lock.files[0]] },
   ]) {
     const root = workspace()
@@ -93,9 +96,27 @@ test('snapshot traversal rejects directory links and preserves their targets', a
       if (process.platform === 'win32' && (error as NodeJS.ErrnoException).code === 'EPERM') { t.skip('symlink privilege unavailable'); return }
       throw error
     }
-    assert.throws(() => verifySnapshot({ lock, root }))
-    await assert.rejects(fetchSnapshot({ lock, root, fetchImpl: fakeFetch() }))
+    assert.throws(() => verifySnapshot({ lock, root }), /Symlink in snapshot/)
+    await assert.rejects(fetchSnapshot({ lock, root, fetchImpl: fakeFetch() }), /Symlink in snapshot/)
     assert.equal(readFileSync(join(outside, 'keep'), 'utf8'), 'untouched')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('case-insensitive upstream collisions preserve the accepted snapshot', async () => {
+  const other = Buffer.from('different')
+  const otherHash = createHash('sha1').update(`blob ${other.length}`).update(Buffer.from([0])).update(other).digest('hex')
+  const conflictingTree = { truncated: false, tree: [
+    { path: 'pstack/skills/a.md', type: 'blob', mode: '100644', sha: gitHash },
+    { path: 'pstack/skills/A.md', type: 'blob', mode: '100644', sha: otherHash },
+  ] }
+  const fetchImpl = async (url: string) => url.includes('/git/trees/')
+    ? new Response(JSON.stringify(conflictingTree)) : new Response(url.endsWith('/A.md') ? other : blob)
+  const conflictingLock = { ...lock, files: [...lock.files, { path: 'pstack/skills/A.md', gitBlob: otherHash, sha256: createHash('sha256').update(other).digest('hex') }] }
+  const root = workspace()
+  try {
+    await assert.rejects(downloadSnapshot({ lock, fetchImpl, updateLock: true }), /Conflicting snapshot paths/)
+    await assert.rejects(fetchSnapshot({ lock: conflictingLock, root, fetchImpl }), /Conflicting snapshot paths/)
+    assert.equal(readFileSync(join(root, 'pstack/skills/old.md'), 'utf8'), 'accepted')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -119,7 +140,7 @@ test('a changed upstream inventory requires an explicit lock update', async () =
 test('committed lock identifies the sole upstream and verifies the committed snapshot', () => {
   const committed = JSON.parse(readFileSync('upstream.lock.json', 'utf8'))
   assert.equal(committed.repository, 'cursor/plugins')
-  assert.equal(committed.commit, 'eb55343ae3a4756eb49fee9367d1e870992414b4')
+  assert.match(committed.commit, /^[0-9a-f]{40}$/)
   assert.deepEqual(committed.trees, lock.trees)
   verifySnapshot({ lock: committed, root: process.cwd() })
 })

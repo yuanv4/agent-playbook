@@ -68,6 +68,7 @@ try {
       tools: { register: tool => { registeredTools.push(tool) } },
       skills: { registerProvider: factory => { providers.push(factory({ invalidate() {} })) } },
       on: () => () => {},
+      effect: setup => setup(),
       inject: () => {},
     }
     apply(ctx, { allowedAgentPresets: ['host-preset'] })

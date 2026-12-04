@@ -3,6 +3,7 @@ import { dirname, posix, relative, resolve, sep } from 'node:path'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { rewrite } from '../harness/pstack/dsh/adaptations/rewrites.mjs'
+export { rewrite }
 
 const lock = JSON.parse(readFileSync(new URL('../upstream.lock.json', import.meta.url), 'utf8'))
 export const TREES = lock.trees.map(({ snapshot, dest, mode }) => ({ source: snapshot, dest: `harness/pstack/dsh/generated/${dest}`, mode }))

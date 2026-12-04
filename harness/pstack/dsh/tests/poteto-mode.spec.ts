@@ -89,6 +89,7 @@ function harness(primary?: Agent): Harness {
     get: (name: string) => name === 'agents'
       ? { list: () => agents, get: (id: string) => agents.find(entry => String(entry.session.id) === id) }
       : undefined,
+    effect: (setup: () => () => unknown) => { setup() },
     on: (event: string, handler: (payload?: unknown) => void) => {
       listeners.set(event, handler)
       return () => {}

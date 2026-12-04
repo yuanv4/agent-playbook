@@ -14,7 +14,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
 3. Pick the runners from the `arena runners` line in `$DSH_HOME/pstack-dsh.json`. Use `route_index` for each mapped seat. A missing line inherits this conversation; spawn at least two independent candidates. If a mapped route is unavailable or launch is rejected, use the nearest authorized catalog route of the same family or drop the seat and say so. Keep at least two runners or report the gap. Families use prefixes after dropping a leading `cursor-`; the longest match wins: `claude-fable-*`, `claude-*`, and `gemini-*`. Other families use the text before the first hyphen. Spawn more for multiple design directions, and repeat one route for generation-bound work. Pick each subagent's reasoning effort for the job, per the Subagents section, using catalog-supported overrides when needed.
-4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per the **separate-before-serializing-shared-state** principle skill.
+4. Give each candidate its own output location (a git worktree where possible, otherwise a unique directory under the OS-provided temporary directory), per the **separate-before-serializing-shared-state** principle skill.
 
 ## Phase B: Fan out
 
