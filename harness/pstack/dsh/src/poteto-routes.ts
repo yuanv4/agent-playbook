@@ -2,9 +2,8 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-client-connection'
 import { POTETO_STATE_PATH } from './ids.ts'
-import { json, readJson, trustedRequest } from './http-trust.ts'
+import { json, readJson, registerOwnerRoute } from './http-trust.ts'
 import type { PotetoSwitch } from './poteto-mode.ts'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,29 +40,5 @@ async function handle(switchApi: PotetoSwitch, req: IncomingMessage, res: Server
 }
 
 export function registerPstackPotetoRoutes(ctx: Context, switchApi: PotetoSwitch): void {
-  const webServer = ctx.webServer
-  if (webServer === undefined) return
-  ctx.effect(() => {
-    const routes = [
-      webServer.register({
-        kind: 'exact',
-        path: POTETO_STATE_PATH,
-        handler: async (req, res) => {
-          const rejection = ctx.connection.requestRejection(req)
-          if (rejection !== undefined) {
-            json(res, rejection, { error: rejection === 401 ? 'unauthorized' : 'forbidden' })
-            return
-          }
-          if (!trustedRequest(req)) {
-            json(res, 403, { error: 'forbidden' })
-            return
-          }
-          await handle(switchApi, req, res)
-        },
-      }),
-    ]
-    return () => {
-      for (const dispose of routes) dispose()
-    }
-  }, 'dsh-pstack: poteto switch route')
+  registerOwnerRoute(ctx, POTETO_STATE_PATH, (req, res) => handle(switchApi, req, res))
 }

@@ -6,8 +6,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, IconPlusOutlineRegular, IconTrashOutlineRegular, StateDot, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconPlusOutlineRegular, IconTrashOutlineRegular, StateDot, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { LiveRoute } from '../catalog-types.ts'
 import type { Overlay, OverlayRoute } from '../overlay-model.ts'
 import { routeKey } from '../overlay-model.ts'
@@ -27,12 +28,11 @@ import { loadSettingsSnapshot, saveSettingsDefault, saveSettingsOverlay } from '
 import type { PstackSettingsKey } from './locales.ts'
 
 export interface PstackSettingsInjected {
-  t: (key: PstackSettingsKey, params?: Record<string, unknown>) => string
   subscribeCatalogChanges: (listener: () => void) => () => void
 }
 
 /** Owner props of the bundle's configuration page; it only asks for `page`. */
-export type PstackSettingsProps = PluginConfigViewProps & PstackSettingsInjected
+export type PstackSettingsProps = PluginConfigViewProps & PropsLocale<'settings.pstack'> & PstackSettingsInjected
 
 type GroupKey = 'groupDelegates' | 'groupJudgment' | 'groupPanels'
 
@@ -247,7 +247,7 @@ function RoleId({
 }: {
   role: PstackRole
   descId: string
-  t: PstackSettingsInjected['t']
+  t: PstackSettingsProps['t']
   /** Badge shown beside the role name; a panel role's route count or inherit state. */
   trailing?: ReactNode
 }) {
@@ -277,7 +277,7 @@ function EffortSelect({
   describedBy: string
   route: OverlayRoute
   live: readonly LiveRoute[]
-  t: PstackSettingsInjected['t']
+  t: PstackSettingsProps['t']
   disabled: boolean
   onChange: (next: OverlayRoute) => void
 }) {
@@ -328,7 +328,7 @@ function RouteSelect({
   describedBy?: string
   value: string
   live: readonly LiveRoute[]
-  t: PstackSettingsInjected['t']
+  t: PstackSettingsProps['t']
   disabled: boolean
   allowInherit?: boolean
   onChange: (value: string) => void

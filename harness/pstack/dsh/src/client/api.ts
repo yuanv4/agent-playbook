@@ -50,7 +50,7 @@ async function jsonRequest<T>(path: string, method: string, body?: unknown, sign
     const message = typeof value === 'object' && value !== null && 'error' in value && typeof (value as { error: unknown }).error === 'string'
       ? (value as { error: string }).error
       : `HTTP ${response.status}`
-    throw new Error(message)
+    throw Object.assign(new Error(message), { status: response.status })
   }
   return value as T
 }
@@ -67,15 +67,17 @@ export function saveSettingsDefault(potetoDefault: boolean): Promise<{ potetoDef
   return jsonRequest<{ potetoDefault: boolean }>(SETTINGS_SAVE_PATH, 'PUT', { potetoDefault })
 }
 
-export interface PotetoState {
-  readonly enabled: boolean
-  readonly denied: string[]
+function readEnabled(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || !('enabled' in value) || typeof value.enabled !== 'boolean') {
+    throw new Error('Invalid poteto state')
+  }
+  return value.enabled
 }
 
-export function readPotetoState(sessionId: string, signal?: AbortSignal): Promise<PotetoState> {
-  return jsonRequest<PotetoState>(`${POTETO_STATE_PATH}?session=${encodeURIComponent(sessionId)}`, 'GET', undefined, signal)
+export function readPotetoState(sessionId: string, signal?: AbortSignal): Promise<boolean> {
+  return jsonRequest(`${POTETO_STATE_PATH}?session=${encodeURIComponent(sessionId)}`, 'GET', undefined, signal).then(readEnabled)
 }
 
-export function setPotetoState(sessionId: string, enabled: boolean): Promise<PotetoState> {
-  return jsonRequest<PotetoState>(POTETO_STATE_PATH, 'POST', { session: sessionId, enabled })
+export function setPotetoState(sessionId: string, enabled: boolean): Promise<boolean> {
+  return jsonRequest(POTETO_STATE_PATH, 'POST', { session: sessionId, enabled }).then(readEnabled)
 }

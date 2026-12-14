@@ -8167,10 +8167,7 @@ var sessionIdOf = (agent) => String(agent.session.id);
 var isRootAgent = (agent) => agent.session.header.origin !== "subagent";
 function withheldTools(enabled, root) {
   if (!enabled) return PSTACK_TOOLS;
-  return root ? NATIVE_DELEGATION_TOOLS : [];
-}
-function sameDenials(denied, wanted) {
-  return denied.size === wanted.length && wanted.every((name2) => denied.has(name2));
+  return root ? NATIVE_DELEGATION_TOOLS : void 0;
 }
 function registerPotetoMode(ctx, hooks = {}) {
   const modes = readModes();
@@ -8188,27 +8185,14 @@ function registerPotetoMode(ctx, hooks = {}) {
   const applyTo = (agent) => {
     const enabled = isSessionEnabled(ctx, modes, sessionIdOf(agent));
     const root = isRootAgent(agent);
-    const record = applied.get(agent) ?? { denied: /* @__PURE__ */ new Set(), toolDisposers: [], section: void 0 };
+    const record = applied.get(agent) ?? {};
     applied.set(agent, record);
     const tools = agent.ctx.get("tools");
-    if (tools !== void 0) {
-      const wanted = withheldTools(enabled, root).filter((name2) => tools.get(name2) !== void 0);
-      if (!sameDenials(record.denied, wanted)) {
-        for (const dispose of record.toolDisposers.splice(0)) {
-          try {
-            dispose();
-          } catch {
-          }
-        }
-        record.denied.clear();
-        if (wanted.length > 0) {
-          try {
-            record.toolDisposers.push(tools.restrict({ deny: wanted }));
-            for (const name2 of wanted) record.denied.add(name2);
-          } catch {
-          }
-        }
-      }
+    const deny = withheldTools(enabled, root);
+    const previous = record.restriction;
+    if (tools !== void 0 && previous?.deny !== deny) {
+      record.restriction = deny === void 0 ? void 0 : { deny, dispose: tools.restrict({ deny }) };
+      previous?.dispose();
     }
     if (enabled && root) {
       if (record.section === void 0) {
@@ -8243,7 +8227,7 @@ function registerPotetoMode(ctx, hooks = {}) {
     const agent = agentOf(sessionId);
     return {
       enabled: modes.has(sessionId),
-      denied: agent === void 0 ? [] : [...applied.get(agent)?.denied ?? []]
+      denied: agent === void 0 ? [] : [...applied.get(agent)?.restriction?.deny ?? []]
     };
   };
   const sync = (sessionId) => {
@@ -8299,9 +8283,9 @@ function registerPotetoMode(ctx, hooks = {}) {
     stopDisposed();
     stopTools();
     for (const record of applied.values()) {
-      for (const dispose of [...record.toolDisposers, ...record.section === void 0 ? [] : [record.section]]) {
+      for (const dispose of [record.restriction?.dispose, record.section]) {
         try {
-          dispose();
+          dispose?.();
         } catch {
         }
       }
@@ -8321,10 +8305,31 @@ function trustedRequest(req) {
   const origin = req.headers.origin;
   if (origin === void 0) return true;
   try {
-    return new URL(origin).host === new URL(`http://${host}`).host;
+    const originUrl = new URL(origin);
+    if (originUrl.protocol !== "https:" && originUrl.protocol !== "http:") return false;
+    return originUrl.host === new URL(`${originUrl.protocol}//${host}`).host;
   } catch {
     return false;
   }
+}
+var admissionErrors = { 401: "unauthorized", 403: "forbidden", 503: "service unavailable" };
+function registerOwnerRoute(ctx, path, handle2) {
+  const webServer = ctx.webServer;
+  if (webServer === void 0) return;
+  ctx.effect(() => webServer.register({
+    kind: "exact",
+    path,
+    handler(req, res, peer) {
+      const admission = peer === void 0 ? ctx.connection.admit(req) : { peer };
+      if ("rejection" in admission) {
+        return json(res, admission.rejection, { error: admissionErrors[admission.rejection] });
+      }
+      if (admission.peer?.principal?.kind !== "owner" || !trustedRequest(req)) {
+        return json(res, 403, { error: "forbidden" });
+      }
+      return handle2(req, res);
+    }
+  }), `dsh-pstack: ${path}`);
 }
 function json(res, status, value) {
   res.writeHead(status, {
@@ -8379,31 +8384,7 @@ async function handle(switchApi, req, res) {
   json(res, 405, { error: "method not allowed" });
 }
 function registerPstackPotetoRoutes(ctx, switchApi) {
-  const webServer = ctx.webServer;
-  if (webServer === void 0) return;
-  ctx.effect(() => {
-    const routes = [
-      webServer.register({
-        kind: "exact",
-        path: POTETO_STATE_PATH,
-        handler: async (req, res) => {
-          const rejection = ctx.connection.requestRejection(req);
-          if (rejection !== void 0) {
-            json(res, rejection, { error: rejection === 401 ? "unauthorized" : "forbidden" });
-            return;
-          }
-          if (!trustedRequest(req)) {
-            json(res, 403, { error: "forbidden" });
-            return;
-          }
-          await handle(switchApi, req, res);
-        }
-      })
-    ];
-    return () => {
-      for (const dispose of routes) dispose();
-    };
-  }, "dsh-pstack: poteto switch route");
+  registerOwnerRoute(ctx, POTETO_STATE_PATH, (req, res) => handle(switchApi, req, res));
 }
 
 // harness/pstack/dsh/src/settings-draft.ts
@@ -8496,12 +8477,13 @@ ${errors.join("\n")}`);
 }
 
 // harness/pstack/dsh/src/settings-routes.ts
-async function handleSnapshot(host, req, res) {
-  if (req.method !== "GET") {
-    json(res, 405, { error: "method not allowed" });
-    return;
+async function handleSnapshot(host, res) {
+  try {
+    json(res, 200, await loadSettingsSnapshot(host));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "failed to load settings";
+    json(res, 500, { error: message });
   }
-  json(res, 200, await loadSettingsSnapshot(host));
 }
 async function handleSave(host, req, res) {
   if (req.method !== "PUT" && req.method !== "POST") {
@@ -8519,35 +8501,7 @@ async function handleSave(host, req, res) {
   }
 }
 function registerPstackSettingsRoutes(ctx, host) {
-  const webServer = ctx.webServer;
-  if (webServer === void 0) return;
-  ctx.effect(() => {
-    const routes = [
-      webServer.register({
-        kind: "exact",
-        path: SETTINGS_SNAPSHOT_PATH,
-        handler: async (req, res) => {
-          const rejection = ctx.connection.requestRejection(req);
-          if (rejection !== void 0) {
-            json(res, rejection, { error: rejection === 401 ? "unauthorized" : "forbidden" });
-            return;
-          }
-          if (!trustedRequest(req)) {
-            json(res, 403, { error: "forbidden" });
-            return;
-          }
-          if (req.method === "GET") {
-            await handleSnapshot(host, req, res);
-            return;
-          }
-          await handleSave(host, req, res);
-        }
-      })
-    ];
-    return () => {
-      for (const dispose of routes) dispose();
-    };
-  }, "dsh-pstack: Settings overlay routes");
+  registerOwnerRoute(ctx, SETTINGS_SNAPSHOT_PATH, (req, res) => req.method === "GET" ? handleSnapshot(host, res) : handleSave(host, req, res));
 }
 
 // harness/pstack/dsh/src/index.ts

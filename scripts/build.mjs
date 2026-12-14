@@ -4,7 +4,6 @@
  * the running Harness provides those packages.
  */
 import { build } from 'esbuild'
-import { unlinkSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 
 const configPath = ts.findConfigFile('.', ts.sys.fileExists, 'tsconfig.json')
@@ -47,31 +46,22 @@ await build({
 
 await build({
   entryPoints: ['harness/pstack/dsh/src/client/index.tsx'],
-  outfile: 'harness/pstack/dsh/dist/client.cjs',
+  outfile: 'harness/pstack/dsh/dist/client.js',
   bundle: true,
   platform: 'browser',
   format: 'cjs',
   jsx: 'automatic',
-  external: ['react', 'react/*', '@deepseek-ai/dsh-client-ui-primitives'],
-  logLevel: 'warning',
-})
-
-const { readFileSync } = await import('node:fs')
-const source = readFileSync('harness/pstack/dsh/dist/client.cjs', 'utf8')
-writeFileSync('harness/pstack/dsh/dist/client.js', `window.__ModuleLoader__.load({
+  external: ['react', '@deepseek-ai/dsh-client-ui-primitives'],
+  banner: { js: `window.__ModuleLoader__.load({
 	id: "dsh-pstack",
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
-		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-${source}
+		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });` },
+  footer: { js: `
 		return module.exports;
 	}
-});
-`)
-try {
-  unlinkSync('harness/pstack/dsh/dist/client.cjs')
-} catch {
-  // no intermediate artifact
-}
+});` },
+  logLevel: 'warning',
+})
 console.log('built harness/pstack/dsh/dist/index.js and harness/pstack/dsh/dist/client.js')

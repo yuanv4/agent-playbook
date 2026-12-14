@@ -1,17 +1,73 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+async function checkClient(file, packageName) {
+  let entry
+  globalThis.window = { __ModuleLoader__: { load: value => { entry = value } } }
+  try {
+    await import(pathToFileURL(file).href)
+  } finally {
+    delete globalThis.window
+  }
+  assert.equal(entry.id, packageName)
+  const require = createRequire(import.meta.url)
+  const client = entry.factory(id => {
+    if (id.replace(/\/client$/, '') === '@deepseek-ai/dsh-client-ui-primitives') return {}
+    assert.ok(id === 'react' || id === 'react/jsx-runtime', `Unexpected client import ${id}`)
+    return require(id)
+  })
+  const slots = new Map()
+  client.apply({
+    effect: setup => setup(),
+    locale: { register: () => () => {} },
+    slots: {
+      inject: (_name, setup) => setup(),
+      register: (slot, component) => {
+        assert.equal(typeof component, 'function')
+        slots.set(slot.name, slot)
+      },
+    },
+  })
+  const settings = slots.get('plugins.bundle.config')
+  assert.equal(settings.key, packageName)
+  assert.equal('t' in settings.inject(), false)
+  const toggle = slots.get('conversation.input.model.options').inject('session #1')
+  assert.equal('sessionId' in toggle || 't' in toggle, false)
+  const originalFetch = globalThis.fetch
+  try {
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, '/plugins/dsh-pstack/poteto')
+      assert.equal(options.method, 'POST')
+      assert.deepEqual(JSON.parse(options.body), { session: 'session #1', enabled: false })
+      return Response.json({ enabled: true })
+    }
+    assert.equal(await toggle.selectMode(false), true)
+    globalThis.fetch = async url => {
+      assert.equal(url, '/plugins/dsh-pstack/poteto?session=session%20%231')
+      return Response.json({ enabled: 'false' })
+    }
+    await assert.rejects(toggle.readMode(), /invalid.*state/i)
+    globalThis.fetch = async () => new Response('', { status: 403 })
+    await assert.rejects(toggle.readMode(), { status: 403 })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+}
 
 const tempRoot = realpathSync(tmpdir())
 const temp = realpathSync(mkdtempSync(join(tempRoot, 'pstack-pack-')))
 const previousHome = process.env.DSH_HOME
 try {
   const sourceManifest = JSON.parse(readFileSync('package.json', 'utf8'))
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-  execFileSync(npm, ['pack', '--silent', '--pack-destination', temp], { stdio: 'inherit', shell: process.platform === 'win32' })
+  execSync('npm pack --silent', {
+    env: { ...process.env, npm_config_pack_destination: temp },
+    stdio: 'inherit',
+  })
   const archiveName = `${sourceManifest.name.replace(/^@/, '').replaceAll('/', '-')}-${sourceManifest.version}.tgz`
   execFileSync('tar', ['-xzf', join(temp, archiveName), '-C', temp], { stdio: 'inherit' })
   const pkg = join(temp, 'package')
@@ -25,9 +81,9 @@ try {
   const patch = readFileSync(join(pkg, 'cordis.patch.yml'), 'utf8')
   assert.match(patch, /id:\s*dsh-pstack\s*$/m)
   assert.match(patch, /name:\s*dsh-pstack\s*$/m)
-  assert.match(readFileSync(join(pkg, 'harness/pstack/dsh/dist/client.js'), 'utf8'), /window\.__ModuleLoader__\.load\(\{\s*id:\s*["']dsh-pstack["']/)
   assert.equal(manifest.exports['.'].default, './harness/pstack/dsh/dist/index.js')
   assert.equal(manifest.exports['./client'], './harness/pstack/dsh/dist/client.js')
+  await checkClient(join(pkg, manifest.exports['./client']), manifest.name)
   assert.equal(existsSync(join(pkg, 'HARNESS.md')), false, 'root HARNESS must not be packaged')
   const platformMap = readFileSync(join(pkg, 'harness/pstack/dsh/generated/docs/harness/dsh.md'), 'utf8')
   assert.ok(platformMap.trim(), 'platform map must be nonempty')
@@ -43,10 +99,8 @@ try {
     const sections = []
     const registeredTools = []
     const denied = []
-    const names = [...PSTACK_TOOLS, ...NATIVE_DELEGATION_TOOLS]
     const prompt = { section: section => { sections.push(section); return () => {} } }
     const tools = {
-      get: name => names.includes(name) ? { name } : undefined,
       restrict: filter => { denied.push([...(filter.deny ?? [])]); return () => {} },
     }
     const agent = { session: { id: 'smoke-session', header: { origin: 'user' } }, ctx: { get: name => ({ tools, systemPrompt: prompt })[name] } }

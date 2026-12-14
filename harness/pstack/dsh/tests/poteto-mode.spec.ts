@@ -20,7 +20,6 @@ import {
 interface FakeToolRuntime {
   names: string[]
   denies: string[][]
-  lifts: number
   get(name: string, scope?: unknown): unknown
   onChange: () => void
   active: Set<readonly string[]>
@@ -31,7 +30,6 @@ function fakeTools(names: string[] = [...PSTACK_TOOLS, ...NATIVE_DELEGATION_TOOL
   const runtime: FakeToolRuntime = {
     names,
     denies: [],
-    lifts: 0,
     onChange: () => {},
     active: new Set(),
     get: (name: string, scope?: unknown) => (runtime.names.includes(name)
@@ -43,7 +41,6 @@ function fakeTools(names: string[] = [...PSTACK_TOOLS, ...NATIVE_DELEGATION_TOOL
       runtime.onChange()
       return () => {
         runtime.active.delete(deny)
-        runtime.lifts += 1
         runtime.onChange()
       }
     },
@@ -188,7 +185,7 @@ describe('poteto switch', () => {
     assert.deepEqual([...readModes()], [])
     assert.deepEqual(test.tools.denies.at(-1), [...PSTACK_TOOLS])
     assert.deepEqual(test.sections, [])
-    assert.equal(test.tools.lifts, 2, 'each change lifts the previous restriction before applying the next')
+    assert.equal(test.tools.active.size, 1)
     const stored = JSON.parse(await readFile(modePath(), 'utf8')) as { version: number; sessions: string[] }
     assert.equal(stored.version, 1)
     assert.deepEqual(stored.sessions, [])
@@ -203,17 +200,17 @@ describe('poteto switch', () => {
     assert.deepEqual([...readModes()], [])
   })
 
-  it('reapplies the restriction when another native tool registers late', async () => {
+  it('denies every configured native delegation tool before late registration', async () => {
     await writeModes(new Set(['session-root']))
     const test = harness()
     test.tools.names = ['subagent']
     const api = registerPotetoMode(test.ctx)
-    assert.deepEqual(test.tools.denies, [['subagent']])
+    assert.deepEqual(test.tools.denies, [['subagent', 'subagent_fork']])
     await api.setEnabled('session-root', true)
-    assert.deepEqual(test.tools.denies.at(-1), ['subagent'])
+    assert.deepEqual(test.tools.denies.at(-1), ['subagent', 'subagent_fork'])
     test.tools.names.push('subagent_fork')
     test.emit('tools/change', {})
-    assert.deepEqual(test.tools.denies.at(-1), ['subagent', 'subagent_fork'])
+    assert.equal(test.tools.get('subagent_fork', test.agent), undefined)
   })
 
   it('keeps the prompt section without registering a per-turn reminder', async () => {

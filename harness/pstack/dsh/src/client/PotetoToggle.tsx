@@ -5,17 +5,17 @@
  * the two switches read the same in the model menu.
  */
 
-import { useEffect, useState } from 'react'
-import { Button, IconInfoOutlineRegular, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { Button, IconInfoOutlineRegular, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 export interface PotetoToggleInjected {
-  readonly sessionId: string
-  readonly readMode: () => Promise<boolean>
-  readonly selectMode: (enabled: boolean) => Promise<string | null>
-  readonly t: (key: 'switchLabel' | 'switchDescription' | 'switchInfoLabel') => string
+  readonly readMode: (signal: AbortSignal) => Promise<boolean>
+  readonly selectMode: (enabled: boolean) => Promise<boolean>
 }
 
-const STYLE_ID = 'pstack-poteto-row-style'
+type PotetoToggleProps = PropsRuntime<'conversation.input.model.options'> & PropsLocale<'settings.pstack'> & PotetoToggleInjected
+
 const ROW_CSS = `
 .pstack-poteto-row {
   border-radius: var(--dsw-radius-md);
@@ -31,7 +31,7 @@ const ROW_CSS = `
   position: relative;
 }
 .pstack-poteto-label { align-items: center; gap: 4px; min-width: 0; display: inline-flex; }
-.pstack-poteto-info { z-index: 1; width: 20px; height: 20px; color: var(--dsw-alias-label-caption); flex: none; padding: 0; position: relative; }
+.pstack-poteto-info { z-index: 1; width: 24px; height: 24px; color: var(--dsw-alias-label-caption); flex: none; padding: 0; position: relative; }
 .pstack-poteto-row .pstack-poteto-switch { position: static; }
 .pstack-poteto-row .pstack-poteto-switch:after { content: ""; border-radius: var(--dsw-radius-md); position: absolute; inset: 0; }
 .pstack-poteto-row:has(.pstack-poteto-switch:focus-visible) { background: var(--dsw-alias-interactive-bg-hover); }
@@ -40,48 +40,51 @@ const ROW_CSS = `
 }
 `
 
-function ensureStyle(): void {
-  if (typeof document === 'undefined' || document.getElementById(STYLE_ID) !== null) return
-  const style = document.createElement('style')
-  style.id = STYLE_ID
-  style.textContent = ROW_CSS
-  document.head.append(style)
+export function PotetoToggle(props: PotetoToggleProps) {
+  const addressedChild = props.useSession(snapshot => snapshot.subagent !== null)
+  const listedChild = props.useSessions(state => state.byId[props.sessionId]?.origin === 'subagent')
+  if (addressedChild || listedChild) return null
+  return <RootPotetoToggle key={props.sessionId} {...props} />
 }
 
-export function PotetoToggle({ sessionId, readMode, selectMode, t }: PotetoToggleInjected) {
+function RootPotetoToggle({ locked, reportFailure, readMode, selectMode, t }: PotetoToggleProps) {
   const [enabled, setEnabled] = useState<boolean | undefined>(undefined)
   const [pending, setPending] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
+  const reportReadFailure = useEffectEvent((error: unknown) => {
+    if (error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403)) return
+    reportFailure(error instanceof Error ? error.message : t('requestFailed'))
+  })
 
   useEffect(() => {
-    let live = true
-    ensureStyle()
+    const request = new AbortController()
     setEnabled(undefined)
-    setFailure(null)
-    readMode().then(value => { if (live) setEnabled(value) }, () => { if (live) setFailure(null) })
-    return () => { live = false }
-  }, [sessionId, readMode])
+    readMode(request.signal).then(
+      value => { if (!request.signal.aborted) setEnabled(value) },
+      error => { if (!request.signal.aborted) reportReadFailure(error) },
+    )
+    return () => request.abort()
+  }, [readMode])
 
   if (enabled === undefined) return null
 
-  const select = (next: boolean): void => {
+  const select = async (next: boolean): Promise<void> => {
     setPending(true)
-    setFailure(null)
-    selectMode(next).then(
-      error => {
-        if (error === null) setEnabled(next)
-        else setFailure(error)
-      },
-      error => { setFailure(error instanceof Error ? error.message : String(error)) },
-    ).finally(() => { setPending(false) })
+    try {
+      setEnabled(await selectMode(next))
+    } catch (error: unknown) {
+      reportFailure(error instanceof Error ? error.message : t('requestFailed'))
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
-    <div className="pstack-poteto-row" title={failure ?? undefined}>
+    <div className="pstack-poteto-row">
+      <style>{ROW_CSS}</style>
       <span className="pstack-poteto-label">
         <span>{t('switchLabel')}</span>
         <Tooltip label={t('switchDescription')} side="top" delayMs={300} maxWidth={300} portal openOnClick>
-          <Button variant="ghost" size="sm" className="pstack-poteto-info" aria-label={t('switchInfoLabel')}>
+          <Button role="menuitem" variant="ghost" size="sm" className="pstack-poteto-info" aria-label={t('switchInfoLabel')}>
             <IconInfoOutlineRegular size={11} aria-hidden="true" />
           </Button>
         </Tooltip>
@@ -89,7 +92,7 @@ export function PotetoToggle({ sessionId, readMode, selectMode, t }: PotetoToggl
       <Switch
         className="pstack-poteto-switch"
         checked={enabled}
-        disabled={pending}
+        disabled={locked || pending}
         label={t('switchLabel')}
         onChange={select}
       />

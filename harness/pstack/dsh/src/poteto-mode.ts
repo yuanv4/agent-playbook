@@ -64,11 +64,6 @@ export function potetoSkillText(): string {
   }
 }
 
-interface ToolRuntime {
-  get(name: string, scope?: unknown): unknown
-  restrict(filter: { deny?: readonly string[]; allow?: readonly string[] }): () => void
-}
-
 interface PromptRuntime {
   section(section: { name: string; order: number; text: string; interpolate?: boolean }): () => void
 }
@@ -142,10 +137,8 @@ const isRootAgent = (agent: Agent): boolean => agent.session.header.origin !== '
 
 /** One agent's applied surface, diffed on every reconcile pass. */
 interface Applied {
-  /** Tool names the single current restriction denies. */
-  denied: Set<string>
-  toolDisposers: Array<() => void>
-  section: (() => void) | undefined
+  restriction?: { deny: readonly string[]; dispose: () => void }
+  section?: () => void
 }
 
 /**
@@ -156,13 +149,9 @@ interface Applied {
  * `pstack_spawn` is the only delegation path left; a delegate keeps the native
  * tools it already had.
  */
-function withheldTools(enabled: boolean, root: boolean): readonly string[] {
+function withheldTools(enabled: boolean, root: boolean): readonly string[] | undefined {
   if (!enabled) return PSTACK_TOOLS
-  return root ? NATIVE_DELEGATION_TOOLS : []
-}
-
-function sameDenials(denied: ReadonlySet<string>, wanted: readonly string[]): boolean {
-  return denied.size === wanted.length && wanted.every(name => denied.has(name))
+  return root ? NATIVE_DELEGATION_TOOLS : undefined
 }
 
 /**
@@ -197,33 +186,16 @@ export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): P
   const applyTo = (agent: Agent): void => {
     const enabled = isSessionEnabled(ctx, modes, sessionIdOf(agent))
     const root = isRootAgent(agent)
-    const record = applied.get(agent) ?? { denied: new Set<string>(), toolDisposers: [], section: undefined }
+    const record: Applied = applied.get(agent) ?? {}
     applied.set(agent, record)
 
-    const tools = agent.ctx.get('tools') as ToolRuntime | undefined
-    if (tools !== undefined) {
-      // The unscoped lookup sees global registrations without this agent's mask.
-      // Scoped registrations cannot be denied by tools.restrict().
-      const wanted = withheldTools(enabled, root).filter(name => tools.get(name) !== undefined)
-      if (!sameDenials(record.denied, wanted)) {
-        for (const dispose of record.toolDisposers.splice(0)) {
-          try {
-            dispose()
-          } catch {
-            // Lifting twice is harmless.
-          }
-        }
-        record.denied.clear()
-        if (wanted.length > 0) {
-          try {
-            record.toolDisposers.push(tools.restrict({ deny: wanted }))
-            for (const name of wanted) record.denied.add(name)
-          } catch {
-            // A tool crossed out of the registry between the lookup and the call;
-            // the next tools/change reconciles it.
-          }
-        }
-      }
+    const tools = agent.ctx.get('tools')
+    const deny = withheldTools(enabled, root)
+    const previous = record.restriction
+    if (tools !== undefined && previous?.deny !== deny) {
+      // Each change publishes a synchronous tools/change. Keep one restriction active throughout the swap.
+      record.restriction = deny === undefined ? undefined : { deny, dispose: tools.restrict({ deny }) }
+      previous?.dispose()
     }
 
     if (enabled && root) {
@@ -271,7 +243,7 @@ export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): P
     const agent = agentOf(sessionId)
     return {
       enabled: modes.has(sessionId),
-      denied: agent === undefined ? [] : [...(applied.get(agent)?.denied ?? [])],
+      denied: agent === undefined ? [] : [...(applied.get(agent)?.restriction?.deny ?? [])],
     }
   }
 
@@ -345,8 +317,8 @@ export function registerPotetoMode(ctx: Context, hooks: PotetoModeHooks = {}): P
     stopDisposed()
     stopTools()
     for (const record of applied.values()) {
-      for (const dispose of [...record.toolDisposers, ...(record.section === undefined ? [] : [record.section])]) {
-        try { dispose() } catch {}
+      for (const dispose of [record.restriction?.dispose, record.section]) {
+        try { dispose?.() } catch {}
       }
     }
     applied.clear()

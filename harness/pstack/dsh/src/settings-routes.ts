@@ -2,18 +2,18 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-client-connection'
 import type { CatalogHost } from './catalog.ts'
 import { SETTINGS_SNAPSHOT_PATH } from './ids.ts'
-import { json, readJson, trustedRequest } from './http-trust.ts'
+import { json, readJson, registerOwnerRoute } from './http-trust.ts'
 import { loadSettingsSnapshot, saveSettings } from './settings-api.ts'
 
-async function handleSnapshot(host: CatalogHost, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (req.method !== 'GET') {
-    json(res, 405, { error: 'method not allowed' })
-    return
+async function handleSnapshot(host: CatalogHost, res: ServerResponse): Promise<void> {
+  try {
+    json(res, 200, await loadSettingsSnapshot(host))
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'failed to load settings'
+    json(res, 500, { error: message })
   }
-  json(res, 200, await loadSettingsSnapshot(host))
 }
 
 async function handleSave(host: CatalogHost, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -35,33 +35,6 @@ async function handleSave(host: CatalogHost, req: IncomingMessage, res: ServerRe
 }
 
 export function registerPstackSettingsRoutes(ctx: Context, host: CatalogHost): void {
-  const webServer = ctx.webServer
-  if (webServer === undefined) return
-  ctx.effect(() => {
-    const routes = [
-      webServer.register({
-        kind: 'exact',
-        path: SETTINGS_SNAPSHOT_PATH,
-        handler: async (req, res) => {
-          const rejection = ctx.connection.requestRejection(req)
-          if (rejection !== undefined) {
-            json(res, rejection, { error: rejection === 401 ? 'unauthorized' : 'forbidden' })
-            return
-          }
-          if (!trustedRequest(req)) {
-            json(res, 403, { error: 'forbidden' })
-            return
-          }
-          if (req.method === 'GET') {
-            await handleSnapshot(host, req, res)
-            return
-          }
-          await handleSave(host, req, res)
-        },
-      }),
-    ]
-    return () => {
-      for (const dispose of routes) dispose()
-    }
-  }, 'dsh-pstack: Settings overlay routes')
+  registerOwnerRoute(ctx, SETTINGS_SNAPSHOT_PATH, (req, res) =>
+    req.method === 'GET' ? handleSnapshot(host, res) : handleSave(host, req, res))
 }

@@ -1,3 +1,4 @@
 /harness/pstack/dsh/** text=auto eol=lf
+/pstack/** text=auto eol=lf
 /scripts/** text=auto eol=lf
 /README.md text eol=lf

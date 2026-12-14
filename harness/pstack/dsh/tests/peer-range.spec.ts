@@ -7,26 +7,32 @@ import semver from 'semver'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
-const HARNESS = '0.2.2-rc.4'
-const RANGE = '>=0.2.2-rc.4 <0.2.3'
-const ALPHAS = ['0.2.0-alpha.1', '0.2.1-alpha.1', '0.2.0-rc.2']
+const HARNESS = '0.3.0-rc.1'
 
-describe('DSH 0.2.2-rc.4 peers', () => {
-  it('accepts 0.2.2-rc.4 and rejects 0.2.1 alphas and the 0.2.0 series', async () => {
+describe('DSH compatibility', () => {
+  it('keeps the engine and peers on the supported 0.3.0 release line', async () => {
     const manifest = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')) as {
+      engines: { dsh: string }
       peerDependencies: Record<string, string>
       devDependencies: Record<string, string>
+    }
+    const engine = manifest.engines.dsh
+    for (const version of [HARNESS, '0.3.0-rc.2', '0.3.0']) {
+      assert.equal(semver.satisfies(version, engine), true, `must accept ${version}`)
+    }
+    for (const version of ['0.2.2-rc.5', '0.2.2', '0.3.0-rc.0', '0.3.1']) {
+      assert.equal(semver.satisfies(version, engine), false, `must reject ${version}`)
     }
     const peers = Object.entries(manifest.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
     assert.ok(peers.length > 0)
     for (const [name, range] of peers) {
-      assert.equal(range, name.endsWith('/dsh-client-ui-plugin-manager') ? HARNESS : RANGE, name)
-      assert.equal(semver.satisfies(HARNESS, range), true, `${name} must accept ${HARNESS}`)
-      assert.equal(semver.satisfies(HARNESS, '^0.1.2-rc.1'), false)
-      for (const alpha of ALPHAS) {
-        assert.equal(semver.satisfies(alpha, range), false, `${name} must reject ${alpha}`)
-      }
+      assert.equal(range, engine, name)
       assert.equal(manifest.devDependencies[name], HARNESS, name)
     }
+    assert.equal(manifest.peerDependencies['@deepseek-ai/cordis'], '~4.2.0')
+    assert.equal(manifest.devDependencies['@deepseek-ai/cordis'], '~4.2.0')
+    assert.equal(manifest.peerDependencies.react, '^19.3.1')
+    assert.equal(manifest.devDependencies.react, '^19.3.1')
+    assert.equal(manifest.devDependencies['@types/react'], '~19.3.0')
   })
 })

@@ -34,9 +34,8 @@ module.exports = __toCommonJS(index_exports);
 
 // harness/pstack/dsh/src/client/PotetoToggle.tsx
 var import_react = require("react");
-var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
 var import_jsx_runtime = require("react/jsx-runtime");
-var STYLE_ID = "pstack-poteto-row-style";
 var ROW_CSS = `
 .pstack-poteto-row {
   border-radius: var(--dsw-radius-md);
@@ -52,7 +51,7 @@ var ROW_CSS = `
   position: relative;
 }
 .pstack-poteto-label { align-items: center; gap: 4px; min-width: 0; display: inline-flex; }
-.pstack-poteto-info { z-index: 1; width: 20px; height: 20px; color: var(--dsw-alias-label-caption); flex: none; padding: 0; position: relative; }
+.pstack-poteto-info { z-index: 1; width: 24px; height: 24px; color: var(--dsw-alias-label-caption); flex: none; padding: 0; position: relative; }
 .pstack-poteto-row .pstack-poteto-switch { position: static; }
 .pstack-poteto-row .pstack-poteto-switch:after { content: ""; border-radius: var(--dsw-radius-md); position: absolute; inset: 0; }
 .pstack-poteto-row:has(.pstack-poteto-switch:focus-visible) { background: var(--dsw-alias-interactive-bg-hover); }
@@ -60,58 +59,55 @@ var ROW_CSS = `
   .pstack-poteto-row:has(.pstack-poteto-switch:not(:disabled)):hover { background: var(--dsw-alias-interactive-bg-hover); }
 }
 `;
-function ensureStyle() {
-  if (typeof document === "undefined" || document.getElementById(STYLE_ID) !== null) return;
-  const style = document.createElement("style");
-  style.id = STYLE_ID;
-  style.textContent = ROW_CSS;
-  document.head.append(style);
+function PotetoToggle(props) {
+  const addressedChild = props.useSession((snapshot) => snapshot.subagent !== null);
+  const listedChild = props.useSessions((state) => state.byId[props.sessionId]?.origin === "subagent");
+  if (addressedChild || listedChild) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RootPotetoToggle, { ...props }, props.sessionId);
 }
-function PotetoToggle({ sessionId, readMode, selectMode, t }) {
+function RootPotetoToggle({ locked, reportFailure, readMode, selectMode, t }) {
   const [enabled, setEnabled] = (0, import_react.useState)(void 0);
   const [pending, setPending] = (0, import_react.useState)(false);
-  const [failure, setFailure] = (0, import_react.useState)(null);
+  const reportReadFailure = (0, import_react.useEffectEvent)((error) => {
+    if (error instanceof Error && "status" in error && (error.status === 401 || error.status === 403)) return;
+    reportFailure(error instanceof Error ? error.message : t("requestFailed"));
+  });
   (0, import_react.useEffect)(() => {
-    let live = true;
-    ensureStyle();
+    const request = new AbortController();
     setEnabled(void 0);
-    setFailure(null);
-    readMode().then((value) => {
-      if (live) setEnabled(value);
-    }, () => {
-      if (live) setFailure(null);
-    });
-    return () => {
-      live = false;
-    };
-  }, [sessionId, readMode]);
-  if (enabled === void 0) return null;
-  const select = (next) => {
-    setPending(true);
-    setFailure(null);
-    selectMode(next).then(
-      (error) => {
-        if (error === null) setEnabled(next);
-        else setFailure(error);
+    readMode(request.signal).then(
+      (value) => {
+        if (!request.signal.aborted) setEnabled(value);
       },
       (error) => {
-        setFailure(error instanceof Error ? error.message : String(error));
+        if (!request.signal.aborted) reportReadFailure(error);
       }
-    ).finally(() => {
+    );
+    return () => request.abort();
+  }, [readMode]);
+  if (enabled === void 0) return null;
+  const select = async (next) => {
+    setPending(true);
+    try {
+      setEnabled(await selectMode(next));
+    } catch (error) {
+      reportFailure(error instanceof Error ? error.message : t("requestFailed"));
+    } finally {
       setPending(false);
-    });
+    }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "pstack-poteto-row", title: failure ?? void 0, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "pstack-poteto-row", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("style", { children: ROW_CSS }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "pstack-poteto-label", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("switchLabel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.Tooltip, { label: t("switchDescription"), side: "top", delayMs: 300, maxWidth: 300, portal: true, openOnClick: true, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.Button, { variant: "ghost", size: "sm", className: "pstack-poteto-info", "aria-label": t("switchInfoLabel"), children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.IconInfoOutlineRegular, { size: 11, "aria-hidden": "true" }) }) })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Tooltip, { label: t("switchDescription"), side: "top", delayMs: 300, maxWidth: 300, portal: true, openOnClick: true, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { role: "menuitem", variant: "ghost", size: "sm", className: "pstack-poteto-info", "aria-label": t("switchInfoLabel"), children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.IconInfoOutlineRegular, { size: 11, "aria-hidden": "true" }) }) })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-      import_dsh_client_ui_primitives.Switch,
+      import_client.Switch,
       {
         className: "pstack-poteto-switch",
         checked: enabled,
-        disabled: pending,
+        disabled: locked || pending,
         label: t("switchLabel"),
         onChange: select
       }
@@ -121,7 +117,7 @@ function PotetoToggle({ sessionId, readMode, selectMode, t }) {
 
 // harness/pstack/dsh/src/client/PstackSettings.tsx
 var import_react2 = require("react");
-var import_dsh_client_ui_primitives2 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_client2 = require("@deepseek-ai/dsh-client-ui-primitives/client");
 
 // harness/pstack/dsh/src/roles.ts
 var SCALAR_ROLES = [
@@ -281,7 +277,7 @@ async function jsonRequest(path, method, body, signal) {
   const value = await response.json().catch(() => void 0);
   if (!response.ok) {
     const message = typeof value === "object" && value !== null && "error" in value && typeof value.error === "string" ? value.error : `HTTP ${response.status}`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: response.status });
   }
   return value;
 }
@@ -294,11 +290,17 @@ function saveSettingsOverlay(overlay) {
 function saveSettingsDefault(potetoDefault) {
   return jsonRequest(SETTINGS_SAVE_PATH, "PUT", { potetoDefault });
 }
+function readEnabled(value) {
+  if (typeof value !== "object" || value === null || !("enabled" in value) || typeof value.enabled !== "boolean") {
+    throw new Error("Invalid poteto state");
+  }
+  return value.enabled;
+}
 function readPotetoState(sessionId, signal) {
-  return jsonRequest(`${POTETO_STATE_PATH}?session=${encodeURIComponent(sessionId)}`, "GET", void 0, signal);
+  return jsonRequest(`${POTETO_STATE_PATH}?session=${encodeURIComponent(sessionId)}`, "GET", void 0, signal).then(readEnabled);
 }
 function setPotetoState(sessionId, enabled) {
-  return jsonRequest(POTETO_STATE_PATH, "POST", { session: sessionId, enabled });
+  return jsonRequest(POTETO_STATE_PATH, "POST", { session: sessionId, enabled }).then(readEnabled);
 }
 
 // harness/pstack/dsh/src/client/PstackSettings.tsx
@@ -730,7 +732,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
           ] }),
           catalogError === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "pstack-note", role: "status", "aria-busy": "true", children: t("loading") }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "pstack-banner pstack-banner--error", role: "alert", children: catalogError }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "pstack-inline", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.Button, { variant: "outline", size: "sm", onClick: () => {
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "pstack-inline", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.Button, { variant: "outline", size: "sm", onClick: () => {
               void refresh();
             }, children: t("reload") }) })
           ] })
@@ -743,7 +745,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "pstack-default-desc", children: t("potetoDefaultDescription") })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-                import_dsh_client_ui_primitives2.Switch,
+                import_client2.Switch,
                 {
                   className: "pstack-default-switch",
                   checked: draftDefault ?? false,
@@ -822,7 +824,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ChevronDownIcon, {})
               ] }) : null,
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-                import_dsh_client_ui_primitives2.Button,
+                import_client2.Button,
                 {
                   variant: "outline",
                   size: "sm",
@@ -898,11 +900,11 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                         role,
                         descId: `pstack-desc-${controlId}`,
                         t,
-                        trailing: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.Tag, { tone: draft.inherit ? "quiet" : "neutral", children: draft.inherit ? t("inherit") : t("panelRoutes", { count: rows.length }) })
+                        trailing: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.Tag, { tone: draft.inherit ? "quiet" : "neutral", children: draft.inherit ? t("inherit") : t("panelRoutes", { count: rows.length }) })
                       }
                     ),
                     draft.inherit ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-                      import_dsh_client_ui_primitives2.Button,
+                      import_client2.Button,
                       {
                         variant: "outline",
                         size: "sm",
@@ -915,7 +917,7 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                         children: t("configureRoutes")
                       }
                     ) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-                      import_dsh_client_ui_primitives2.Button,
+                      import_client2.Button,
                       {
                         variant: "ghost",
                         size: "sm",
@@ -966,12 +968,12 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                         }
                       ),
                       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-                        import_dsh_client_ui_primitives2.Button,
+                        import_client2.Button,
                         {
                           variant: "ghost",
                           size: "sm",
                           className: "pstack-remove",
-                          icon: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.IconTrashOutlineRegular, { size: 14, "aria-hidden": "true" }),
+                          icon: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconTrashOutlineRegular, { size: 14, "aria-hidden": "true" }),
                           "aria-label": t("removeRoute"),
                           title: t("removeRoute"),
                           disabled: busy,
@@ -985,13 +987,13 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
                       )
                     ] }, `${role}-${index}`)),
                     /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-                      import_dsh_client_ui_primitives2.Button,
+                      import_client2.Button,
                       {
                         variant: "outline",
                         size: "sm",
                         className: "pstack-add",
                         title: t("addRouteHint"),
-                        icon: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.IconPlusOutlineRegular, { size: 14, "aria-hidden": "true" }),
+                        icon: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconPlusOutlineRegular, { size: 14, "aria-hidden": "true" }),
                         disabled: busy || empty,
                         onClick: () => {
                           const added = firstRoute(live);
@@ -1016,12 +1018,12 @@ function PstackSettings({ t, subscribeCatalogChanges }) {
             notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "pstack-banner pstack-banner--ok", role: "status", children: notice }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "pstack-foot-row", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "pstack-status", role: "status", "aria-live": "polite", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.StateDot, { state: dirty ? "warning" : "idle" }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.StateDot, { state: dirty ? "warning" : "idle" }),
                 /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "pstack-status-text", children: dirty ? t("dirty") : t("clean") })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "pstack-foot-actions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.Button, { variant: "ghost", size: "md", disabled: busy || !dirty, onClick: discard, children: t("discard") }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_dsh_client_ui_primitives2.Button, { variant: "primary", size: "md", disabled: busy || !dirty, onClick: () => {
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.Button, { variant: "ghost", size: "md", disabled: busy || !dirty, onClick: discard, children: t("discard") }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.Button, { variant: "primary", size: "md", disabled: busy || !dirty, onClick: () => {
                   void save();
                 }, children: busy ? t("saving") : t("save") })
               ] })
@@ -1149,13 +1151,12 @@ var inject = ["slots", "locale", "remote"];
 function apply(ctx) {
   const namespace = "settings.pstack";
   ctx.effect(() => ctx.locale.register(namespace, { zh, en }), "dsh-pstack: editor copy");
-  const t = ctx.locale.bind(namespace);
   const subscribeCatalogChanges = (listener) => listenForCatalogChanges(ctx, listener);
   ctx.slots.inject("plugins.bundle.config", () => ctx.slots.register({
     name: "plugins.bundle.config",
     key: PLUGIN_ID,
     locale: namespace,
-    inject: () => ({ t, subscribeCatalogChanges })
+    inject: () => ({ subscribeCatalogChanges })
   }, PstackSettings));
   const switchSlot = "conversation.input.model.options";
   ctx.slots.inject(switchSlot, () => ctx.slots.register({
@@ -1163,17 +1164,8 @@ function apply(ctx) {
     id: "pstack-poteto-switch",
     locale: namespace,
     inject: (sessionId) => ({
-      sessionId,
-      t,
-      readMode: async () => (await readPotetoState(sessionId)).enabled,
-      selectMode: async (enabled) => {
-        try {
-          await setPotetoState(sessionId, enabled);
-          return null;
-        } catch (error) {
-          return error instanceof Error ? error.message : "switch failed";
-        }
-      }
+      readMode: (signal) => readPotetoState(sessionId, signal),
+      selectMode: (enabled) => setPotetoState(sessionId, enabled)
     })
   }, PotetoToggle));
 }

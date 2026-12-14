@@ -82,9 +82,7 @@ it('applies the session switch surface through the built entry', async () => iso
   function boot(): Host {
     const denies: string[][] = []
     const sections: string[] = []
-    const names: string[] = [...PSTACK_TOOLS, ...NATIVE_DELEGATION_TOOLS]
     const tools = {
-      get: (name: string) => names.includes(name) ? { name } : undefined,
       restrict: (filter: { deny?: readonly string[] }) => {
         denies.push([...(filter.deny ?? [])])
         return () => {}

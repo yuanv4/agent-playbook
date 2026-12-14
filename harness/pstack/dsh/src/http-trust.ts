@@ -1,6 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-connection'
+import type {} from '@deepseek-ai/dsh-host-webserver'
 
-/** Same-origin fence. The connection layer owns authentication and Host trust; this only blocks cross-site reads. */
+/** Connection owns authentication and Host trust. This also checks the browser's origin. */
 export function trustedRequest(req: IncomingMessage): boolean {
   if (req.headers['sec-fetch-site'] === 'cross-site') return false
   const host = req.headers.host
@@ -8,10 +11,37 @@ export function trustedRequest(req: IncomingMessage): boolean {
   const origin = req.headers.origin
   if (origin === undefined) return true
   try {
-    return new URL(origin).host === new URL(`http://${host}`).host
+    const originUrl = new URL(origin)
+    if (originUrl.protocol !== 'https:' && originUrl.protocol !== 'http:') return false
+    return originUrl.host === new URL(`${originUrl.protocol}//${host}`).host
   } catch {
     return false
   }
+}
+
+const admissionErrors = { 401: 'unauthorized', 403: 'forbidden', 503: 'service unavailable' }
+
+export function registerOwnerRoute(
+  ctx: Context,
+  path: string,
+  handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
+): void {
+  const webServer = ctx.webServer
+  if (webServer === undefined) return
+  ctx.effect(() => webServer.register({
+    kind: 'exact',
+    path,
+    handler(req, res, peer) {
+      const admission = peer === undefined ? ctx.connection.admit(req) : { peer }
+      if ('rejection' in admission) {
+        return json(res, admission.rejection, { error: admissionErrors[admission.rejection] })
+      }
+      if (admission.peer?.principal?.kind !== 'owner' || !trustedRequest(req)) {
+        return json(res, 403, { error: 'forbidden' })
+      }
+      return handle(req, res)
+    },
+  }), `dsh-pstack: ${path}`)
 }
 
 export function json(res: ServerResponse, status: number, value: unknown): void {
