@@ -6,8 +6,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
-import { parseSkillMarkdown } from '../src/workflows.mjs';
-import { allSkills, manualSkills, ueSkills } from './fixtures/bundled-skills.mjs';
+import { parseSkillMarkdown } from '../skills/catalog.mjs';
+import { agentSkills as allSkills, manualSkills, agentUeSkills as ueSkills } from './fixtures/bundled-skills.mjs';
 
 const claude = process.argv[2];
 assert(process.argv.length === 3 && isAbsolute(claude), '用法 node tests/claude-host-verify.mjs (Get-Command claude.exe).Source');
@@ -48,7 +48,7 @@ try {
   };
   const options = { env, timeout: 15_000, windowsHide: true };
   stage = '导出技能';
-  await run(process.execPath, [join(import.meta.dirname, '../scripts/export-skills.mjs'), 'claude', project, 'all'], { ...options, cwd: root });
+  await run(process.execPath, [join(import.meta.dirname, '../skills/export.mjs'), 'claude', project, 'all'], { ...options, cwd: root });
   const skills = new Map(allSkills.map(name => {
     const skill = parseSkillMarkdown(readFileSync(join(project, '.claude/skills', name, 'SKILL.md'), 'utf8'));
     assert(skill?.content && skill.frontmatter.modelInvocable === ueSkills.includes(name), `${name} 正文或调用设置不符`);

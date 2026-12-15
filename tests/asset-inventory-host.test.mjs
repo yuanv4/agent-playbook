@@ -5,9 +5,9 @@ import { pathToFileURL } from 'node:url';
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { inventoryAssets } from 'dsh-playbook/asset-inventory';
-import { createUE427Service, renderToolResult, toolDefinitions } from 'dsh-playbook/core';
-import { apply } from '../src/adapters/dsh.js';
+import { inventoryAssets } from '../src/asset-inventory.mjs';
+import { createUE427Service, renderToolResult, toolDefinitions } from '../adapters/dsh/core.js';
+import { apply } from '../adapters/dsh/dsh.js';
 import { dataAsset } from './fixtures/receipts.mjs';
 
 const forbidden = () => assert.fail('offline inventory must not authorize or contact the Editor');

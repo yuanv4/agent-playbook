@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { queryReceipt, RECEIPT_QUERY_LIMITS } from '../src/receipt-query.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions } from 'dsh-playbook/core';
-import { apply } from '../src/adapters/dsh.js';
+import { createUE427Service, renderToolResult, toolDefinitions } from '../adapters/dsh/core.js';
+import { apply } from '../adapters/dsh/dsh.js';
 import { dataAsset, full } from './fixtures/receipts.mjs';
 
 const args = { domain: 'data', project: dataAsset.project, asset: dataAsset.asset, session: dataAsset.session, build: dataAsset.build_id, requestId: dataAsset.request_id, receiptPath: path.resolve('data-receipt.json'), propertyName: 'Speed' };

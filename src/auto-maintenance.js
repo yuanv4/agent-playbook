@@ -63,6 +63,6 @@ export function createAutoMaintenance({ manageBridge = defaultManager, editorReq
         return { ...result, report: { ...result.report, autoMaintenance: { disk: check.installed, pluginEnabled: true, live: 'verified', buildId: live.build_id, runtimeIdentity } } };
       }
     }
-    return wrap('explicit_maintenance_required', { check, ...(receipt ? { live: { buildId: receipt.report.build_id, capabilities: receipt.report.capabilities, session: receipt.report.session } } : {}) }, 'The read does not prepare or deploy the bridge. Use an existing compatible bridge, or invoke ue427_bridge_manage explicitly under a writable preset.');
+    return wrap('explicit_maintenance_required', { check, ...(receipt ? { live: { buildId: receipt.report.build_id, capabilities: receipt.report.capabilities, session: receipt.report.session } } : {}) }, 'The read does not prepare or deploy the bridge. Use an existing compatible bridge, or invoke ue427_bridge with action prepare or deploy after approval.');
   };
 }

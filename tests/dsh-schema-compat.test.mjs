@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { rawToolDefinitions, toolDefinitions } from '../src/core/tools.js';
-import { assertDshSupportedSchema, toDshSupportedSchema } from '../src/core/dsh-schema.mjs';
+import { rawToolDefinitions } from '../src/core/tools.js';
+import { toolDefinitions } from '../adapters/dsh/core.js';
+import { assertDshSupportedSchema, toDshSupportedSchema } from '../adapters/dsh/dsh-schema.mjs';
 
 test('all 8 ue427_* tool schemas satisfy DSH PTC JSON Schema subset', () => {
   assert.equal(toolDefinitions.length, 8);

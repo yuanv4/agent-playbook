@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
-import { apply, inject } from '../src/adapters/dsh.js';
-import { toolDefinitions } from '../src/core/tools.js';
+import { apply, inject } from '../adapters/dsh/dsh.js';
+import { toolDefinitions } from '../adapters/dsh/core.js';
 
 function fixture() {
   const directories = new Map();

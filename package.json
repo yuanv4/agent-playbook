@@ -1,44 +1,25 @@
 {
-  "name": "dsh-playbook",
-  "description": "Cross-agent workflows, a standalone UE4.27 CLI and a DeepSeek Harness adapter.",
+  "name": "playbook-workspace",
   "version": "1.0.0",
   "license": "MIT",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "files": [
-    "dist/",
-    "src/",
-    "cordis.patch.yml",
-    "locale/",
-    "icon.svg",
-    "README.md",
-    "LICENSE",
-    "docs/workflows/",
-    "docs/cli.md",
-    "workflows/",
-    "native/UE427EditorBridge/Source/",
-    "native/UE427EditorBridge/UE427EditorBridge.uplugin",
-    "native/QueryRecipes/",
-    "scripts/generate-query-module.mjs",
-    "scripts/export-skills.mjs"
-  ],
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./core": "./src/core/index.js",
-    "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg",
-    "./asset-inventory": "./src/asset-inventory.mjs",
-    "./performance-evidence": "./src/performance-evidence.mjs",
-    "./cordis.patch.yml": "./cordis.patch.yml",
-    "./package.json": "./package.json"
+  "private": true,
+  "homepage": "https://github.com/yuanv4/dsh-playbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuanv4/dsh-playbook.git"
   },
+  "engines": {
+    "node": "^22.19.0 || >=24"
+  },
+  "workspaces": [
+    "skills",
+    "mcp",
+    "adapters/*"
+  ],
   "scripts": {
     "test": "npm run test:ue",
-    "test:pack": "node --test --test-isolation=none tests/package/*.test.mjs",
+    "test:pack": "node scripts/test-runtime.mjs package",
     "test:performance": "node --test --test-isolation=none tests/performance-evidence.test.mjs",
     "check:read": "node scripts/check-read-coverage.mjs",
     "check:query": "node scripts/check-cpp-query.mjs",
@@ -49,58 +30,17 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:ue": "node scripts/test-runtime.mjs ue",
-    "check": "npm run typecheck && npm run build && npm run lint:invariants && npm test",
-    "check:package": "npm run build && npm run test:pack",
-    "export:skills": "node scripts/export-skills.mjs"
-  },
-  "engines": {
-    "node": "^22.19.0 || >=24",
-    "dsh": ">=0.3.0-rc.1 <0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/yuanv4/dsh-playbook.git"
-  },
-  "homepage": "https://github.com/yuanv4/dsh-playbook",
-  "keywords": [
-    "deepseek-harness",
-    "dsh",
-    "personal-workflows",
-    "playbook",
-    "skills",
-    "ue427"
-  ],
-  "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    }
-  },
-  "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-skill": ">=0.3.0-rc.1 <0.3.1",
-    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <0.3.1"
-  },
-  "peerDependenciesMeta": {
-    "@deepseek-ai/cordis": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-skill": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-tools": {
-      "optional": true
-    }
+    "check": "npm run typecheck && npm run lint:invariants && npm run check:read && npm test",
+    "check:package": "npm run test:pack",
+    "export:skills": "node skills/export.mjs",
+    "build:dsh": "node scripts/build.mjs dsh"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.0",
     "@deepseek-ai/dsh-skill": "0.3.0-rc.1",
     "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
     "@types/node": "^22.20.0",
-    "esbuild": "^0.27.3",
+    "esbuild": "0.27.7",
     "typescript": "^6.0.3"
-  },
-  "private": true,
-  "bin": {
-    "ue427": "src/cli/ue427.mjs"
   }
 }

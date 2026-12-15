@@ -3,21 +3,22 @@ import assert from 'node:assert/strict';
 import { accessSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildRoot } from './fixtures/build-paths.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const documents = manifest.files.flatMap(entry => entry.endsWith('/')
-  ? readdirSync(join(root, entry), { recursive: true }).map(file => join(entry, file))
-  : [entry]).filter(file => file.endsWith('.md'));
+const documents = [join(root, 'README.md'), ...['adapters/dsh/build', 'dist/skills', 'dist/mcp'].flatMap(relative => {
+  const dir = join(buildRoot, relative);
+  return readdirSync(dir, { recursive: true }).filter(file => file.endsWith('.md')).map(file => join(dir, file));
+})];
 
 test('packaged documentation local links resolve to files and headings', () => {
   for (const document of documents) {
-    const text = readFileSync(join(root, document), 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```/gm, '');
+    const text = readFileSync(document, 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```/gm, '');
     const links = [...text.matchAll(/\]\(<?([^)>]+)>?\)/g), ...text.matchAll(/^\[[^\]]+\]:\s*<?([^>\s]+)>?/gm)];
     for (const [, link] of links) {
       if (/^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
       const [path, fragment] = link.split('#');
-      const target = path ? resolve(root, dirname(document), decodeURIComponent(path)) : join(root, document);
+      const target = path ? resolve(dirname(document), decodeURIComponent(path)) : document;
       accessSync(target);
       if (!fragment || !target.endsWith('.md')) continue;
       const targetText = readFileSync(target, 'utf8');

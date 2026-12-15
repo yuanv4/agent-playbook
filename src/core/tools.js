@@ -10,7 +10,6 @@ import { runtimeInspectSchema } from '../runtime-inspect.mjs';
 import { playControlSchema } from '../play-control.mjs';
 import { pythonExecSchema } from '../python-exec.mjs';
 import { buildToolSchema } from '../build-runner.mjs';
-import { toDshSupportedSchema } from './dsh-schema.mjs';
 
 const project = { type: 'string', description: 'Absolute path to the active local .uproject.' };
 const reportOutput = {
@@ -98,7 +97,7 @@ export const rawToolDefinitions = [
   convergedReadDefinition,
   {
     name: 'ue427_inspect_runtime', effect: 'read',
-    description: 'Read bounded Editor log entries with an explicit sequence cursor and byte/entry limits (action=logs), read current Editor runtime state, dirty_packages summary, and existing in-memory Blueprint compile diagnostics (action=state), or capture an Editor/PIE PNG screenshot to an explicit absolute output_path and return the PNG image inline alongside the receipt (action=screenshot; disk write side effect, unavailable under -NullRHI). Never implicitly compiles Blueprints, loads assets, or starts PIE. Safe to call while PIE is active.',
+    description: 'Read bounded Editor log entries with an explicit sequence cursor and byte/entry limits (action=logs), read current Editor runtime state, dirty_packages summary, and existing in-memory Blueprint compile diagnostics (action=state), or capture an Editor/PIE PNG screenshot to an explicit absolute output_path and return its path in the receipt (action=screenshot; disk write side effect, unavailable under -NullRHI). Never implicitly compiles Blueprints, loads assets, or starts PIE. Safe to call while PIE is active.',
     parameters: {
       type: 'object',
       properties: {
@@ -188,9 +187,3 @@ export const rawToolDefinitions = [
     output: jsonOutput,
   },
 ];
-
-export const toolDefinitions = Object.freeze(rawToolDefinitions.map((def) => Object.freeze({
-  ...def,
-  parameters: toDshSupportedSchema(def.parameters),
-  output: def.output?.schema ? Object.freeze({ ...def.output, schema: toDshSupportedSchema(def.output.schema) }) : def.output,
-})));

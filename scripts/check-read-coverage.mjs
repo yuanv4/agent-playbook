@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { READ_ANALYSES } from '../src/read-analyses.mjs';
 import { contents, recipes, readCatalog, readArguments } from '../src/reading/registry.mjs';
-import { toolDefinitions } from '../src/core/tools.js';
+import { toolDefinitions } from '../adapters/dsh/core.js';
 import { prepareQuery, queryEnvelope } from '../tests/fixtures/query-envelope.mjs';
 import { planRead } from '../src/reading/reader.mjs';
 
@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const replaced = ['ue427_editor_inspect', 'ue427_niagara_inspect', 'ue427_receipt_query', 'ue427_widget_query', 'ue427_registry_discover', 'ue427_registry_cached_subpaths'];
 assert.equal(toolDefinitions.filter(tool => tool.name === 'ue427_read').length, 1);
 assert.ok(!toolDefinitions.some(tool => replaced.includes(tool.name)));
-const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(await readFile(new URL('../adapters/dsh/package.json', import.meta.url), 'utf8'));
 for (const [id, spec] of Object.entries(READ_ANALYSES)) {
   assert.equal(contents[id], spec);
   assert.equal(typeof spec.execute, 'function', id);
@@ -42,7 +42,7 @@ for (const file of await readdir(path.join(root, 'tests'))) if (file.endsWith('p
 
 async function replay(directory, legacy) {
   const url = name => pathToFileURL(path.join(directory, name)).href;
-  const { apply } = await import(url(legacy ? 'index.js' : 'src/adapters/dsh.js'));
+  const { apply } = await import(url(legacy ? 'index.js' : 'adapters/dsh/dsh.js'));
   const wire = await import(url('src/contract/wire.mjs'));
   const { parseReceipt } = await import(url('src/protocol.mjs'));
   const corpus = await import(url('tests/fixtures/receipts.mjs'));

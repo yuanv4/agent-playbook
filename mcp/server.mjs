@@ -1,0 +1,43 @@
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import Ajv from 'ajv/dist/2019.js';
+import { isAbsolute } from 'node:path';
+import { realpathSync, statSync } from 'node:fs';
+import { callTool, toolDefinitions } from './ue427/run.mjs';
+import manifest from './package.json' with { type: 'json' };
+
+const { UE427_ROOT, UE427_IPC, UE427_MANIFEST, UE427_ARTIFACT_ROOT } = process.env;
+if (!UE427_ROOT || !isAbsolute(UE427_ROOT) || !statSync(UE427_ROOT).isDirectory()) throw new Error('Set UE427_ROOT to an absolute workspace directory');
+const root = realpathSync(UE427_ROOT);
+const server = new Server({ name: 'ue427', version: manifest.version }, { capabilities: { tools: {} } });
+const tools = toolDefinitions.map(({ name, description, parameters }) => ({ name, description, inputSchema: parameters }));
+const ajv = new Ajv({ strict: false, ownProperties: true });
+const validators = new Map(tools.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
+
+server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
+server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, requestId }) => {
+  const validate = validators.get(params.name);
+  const args = params.arguments ?? {};
+  const result = (text, isError) => ({ content: [{ type: 'text', text }], isError });
+  if (!validate) return result('Unknown UE4.27 tool', true);
+  if (Buffer.byteLength(JSON.stringify(args)) > 1048576) return result('Tool input exceeds 1 MiB', true);
+  if (!validate(args)) return result(ajv.errorsText(validate.errors?.slice(0, 4)), true);
+  const { json, category } = await callTool(params.name, args, {
+    root, signal, ipc: UE427_IPC === '1', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
+    async confirm(scope, stepSignal) {
+      if (!server.getClientCapabilities()?.elicitation?.form) return false;
+      const display = JSON.stringify(scope).replace(/[\p{Cf}\u007f-\u009f\u2028\u2029]/gu, char =>
+        char.split('').map(unit => '\\u' + unit.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
+      const answer = await server.elicitInput({
+        mode: 'form', message: `Approve this UE4.27 step only? ${display}`,
+        requestedSchema: { type: 'object', properties: { approve: { type: 'boolean', title: 'Approve this step', default: false } }, required: ['approve'] },
+      }, { signal: stepSignal, relatedRequestId: requestId });
+      return answer.action === 'accept' && answer.content?.approve === true;
+    },
+  });
+  return result(json, category !== 'ok');
+});
+
+process.stdin.once('end', () => server.close());
+await server.connect(new StdioServerTransport());

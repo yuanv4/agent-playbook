@@ -5,7 +5,7 @@ import { mkdtemp, readdir, readFile, writeFile, rename, rm } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { editorRequest } from '../src/client.js';
 import { installTransport } from './support-v2-transport.mjs';
-import { apply } from '../src/adapters/dsh.js';
+import { apply } from '../adapters/dsh/dsh.js';
 import { inventoryAssets } from '../src/asset-inventory.mjs';
 import { createUE427Service } from '../src/core/index.js';
 import { createRequest } from '../src/request.mjs';

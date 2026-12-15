@@ -1,0 +1,20 @@
+{
+  "name": "playbook-agent-skills",
+  "description": "Portable skills for Codex, Claude Code, Antigravity and DSH.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "homepage": "https://github.com/yuanv4/dsh-playbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuanv4/dsh-playbook.git"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24"
+  },
+  "exports": "./catalog.mjs",
+  "scripts": {
+    "export": "node export.mjs"
+  }
+}

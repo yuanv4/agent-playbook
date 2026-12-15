@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { mkdtemp, mkdir, writeFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apply, inject } from '../src/adapters/dsh.js';
+import { apply, inject } from '../adapters/dsh/dsh.js';
 import { ready, CAPABILITIES } from './support.mjs';
 
 const installation = process.env.DSH_INSTALL_DIR;

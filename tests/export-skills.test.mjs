@@ -4,23 +4,24 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { allSkills, manualSkills, skillFile, ueSkills } from './fixtures/bundled-skills.mjs';
+import { agentSkills, agentUeSkills, allSkills, manualSkills, skillFile } from './fixtures/bundled-skills.mjs';
 import { runNode } from './subprocess.mjs';
 
-const script = 'scripts/export-skills.mjs';
+const script = 'skills/export.mjs';
 const root = resolve(import.meta.dirname, '..');
-const general = 'workflows/pstack';
-const ue = 'workflows/ue427';
+const general = 'skills/pstack';
+const ue = 'skills/ue427';
 const reference = 'docs/workflows/ue427-reference.md';
 const performance = 'src/performance-evidence.mjs';
-const guide = 'docs/cli.md';
+const guide = 'docs/mcp.md';
 const appendix = 'ue427-diagnose/references/performance.md';
 
+const mcpResources = ['skills/ue427-mcp', performance];
 function fixture(t, resources = [general, ue, guide, reference, performance]) {
   const cwd = mkdtempSync(join(tmpdir(), 'playbook-skills-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const pkg = join(cwd, '解包 目录');
-  for (const file of [script, 'src/workflows.mjs', 'package.json', 'LICENSE', ...resources]) {
+  for (const file of [script, 'skills/catalog.mjs', 'skills/package.json', 'LICENSE', ...resources]) {
     cpSync(join(root, file), join(pkg, file), { recursive: true });
   }
   const run = (...args) => runNode([join(pkg, script), ...args], { cwd, env: { ELECTRON_RUN_AS_NODE: '1' } });
@@ -42,16 +43,20 @@ function checkLinks(output) {
 }
 
 test('four isolated project exports preserve complete skills, UE backlinks and manual invocation', t => {
-  const { cwd, run } = fixture(t);
+  const { cwd, run } = fixture(t, [general, ue, guide, reference, ...mcpResources]);
   for (const host of ['codex', 'claude', 'antigravity', 'dsh']) {
     const dest = `工作流 ${host}`;
     const child = run(host, dest);
     assert.equal(child.status, 0, child.stderr);
     const output = join(cwd, dest);
     const skills = join(output, host === 'claude' ? '.claude' : '.agents', 'skills');
-    assert.deepEqual(readdirSync(skills).sort(), allSkills);
+    const expected = host === 'dsh' ? allSkills : agentSkills;
+    assert.deepEqual(readdirSync(skills).sort(), expected);
+    if (host !== 'dsh') {
+      assert.deepEqual(readdirSync(join(skills, 'ue427-mcp')), ['SKILL.md']);
+    }
     const entries = readdirSync(skills, { recursive: true }).filter(file => file.endsWith('SKILL.md'));
-    assert.equal(entries.length, allSkills.length);
+    assert.equal(entries.length, expected.length);
     for (const name of allSkills) {
       const source = join(root, skillFile(name));
       const skill = join(skills, name, 'SKILL.md');
@@ -64,8 +69,9 @@ test('four isolated project exports preserve complete skills, UE backlinks and m
       } else assert.ok(!existsSync(policy), policy);
     }
     assert.deepEqual(readFileSync(join(skills, appendix)), readFileSync(join(root, ue, appendix)));
-    const backlinks = ['ue427-develop', 'ue427-system-change', 'ue427-diagnose'].map(skillFile);
-    for (const file of ['LICENSE', guide, reference, performance, ...backlinks, join(ue, appendix)]) {
+    assert.ok(!existsSync(join(output, 'skills')), 'backlinks must point to discovered skills without extra copies');
+    assert.match(readFileSync(join(output, reference), 'utf8'), /skills\/ue427-develop\/SKILL.md/);
+    for (const file of ['LICENSE', guide, performance]) {
       assert.deepEqual(readFileSync(join(output, file)), readFileSync(join(root, file)));
     }
     assert.match(readFileSync(join(output, 'SOURCES.md'), 'utf8'), /backnotprop\/pstack\/tree\/[a-f0-9]{40}/);
@@ -74,13 +80,13 @@ test('four isolated project exports preserve complete skills, UE backlinks and m
 });
 
 test('a single group needs only its own sources and referenced files', t => {
-  for (const [group, resources, expected] of [['general', [general], manualSkills], ['ue427', [ue, guide, reference, performance], ueSkills]]) {
+  for (const [group, resources, expected] of [['general', [general], manualSkills], ['ue427', [ue, guide, reference, ...mcpResources], agentUeSkills]]) {
     const { cwd, run } = fixture(t, resources);
     const output = join(cwd, '导出');
     const child = run('codex', output, group);
     assert.equal(child.status, 0, child.stderr);
     assert.deepEqual(readdirSync(join(output, '.agents/skills')).sort(), expected);
-    for (const dir of ['docs', 'src', 'workflows']) assert.equal(existsSync(join(output, dir)), group === 'ue427');
+    for (const dir of ['docs', 'src']) assert.equal(existsSync(join(output, dir)), group === 'ue427');
     if (group === 'ue427') {
       const probe = runNode(['--input-type=module', '-e', `import { analyzePerformanceEvidence } from './${performance}'`],
         { cwd: output, env: { ELECTRON_RUN_AS_NODE: '1' } });
@@ -92,7 +98,7 @@ test('a single group needs only its own sources and referenced files', t => {
 
 test('bundled providers and standalone exports reject changes to the invocation policy', async t => {
   const { pkg, run } = fixture(t);
-  const adapter = 'src/adapters/dsh-skills.mjs';
+  const adapter = 'adapters/dsh/dsh-skills.mjs';
   cpSync(join(root, adapter), join(pkg, adapter));
   const { createWorkflowSkillProvider, createUe427SkillProvider } = await import(pathToFileURL(join(pkg, adapter)));
   const manual = createWorkflowSkillProvider();
@@ -152,7 +158,7 @@ test('reject incomplete or unsafe sources before writing anything', t => {
     writeFileSync(join(cwd, 'outside.md'), 'outside');
     mutate(pkg, cwd);
     const dest = join(cwd, 'export');
-    const child = run('codex', dest);
+    const child = run('dsh', dest);
     assert.notEqual(child.status, 0, mutate.toString());
     assert.ok(child.stderr.trim());
     assert.ok(!existsSync(dest));

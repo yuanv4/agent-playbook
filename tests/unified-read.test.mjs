@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { apply } from '../src/adapters/dsh.js';
+import { apply } from '../adapters/dsh/dsh.js';
 import { createUE427Service, renderToolResult, toolDefinitions, planRead } from '../src/core/index.js';
 import { readArguments, readCatalog, recipes } from '../src/reading/registry.mjs';
 import { BUILD_ID, HISTORICAL_BUILD_ID, BASE_CAPABILITIES, contractFor } from '../src/contract/wire.mjs';

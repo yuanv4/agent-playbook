@@ -5,14 +5,14 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { apply } from '../src/adapters/dsh.js';
+import { apply } from '../adapters/dsh/dsh.js';
 import { manualSkills, skillFile, ueSkills as expectedSkills } from './fixtures/bundled-skills.mjs';
 import {
   SKILL_PROVIDER_NAME,
   BUNDLED_SKILL_RANK,
   createUe427SkillProvider,
   createWorkflowSkillProvider,
-} from '../src/adapters/dsh-skills.mjs';
+} from '../adapters/dsh/dsh-skills.mjs';
 
 test('the manual provider serves only the seven general workflows', async () => {
   const provider = createWorkflowSkillProvider();
@@ -36,7 +36,7 @@ test('the manual provider serves only the seven general workflows', async () => 
   await assert.rejects(provider.get({name: 'how'}, {signal: AbortSignal.abort()}), {name: 'AbortError'});
 });
 
-test('bundled UE427 skill provider lists and loads all 5 skills from workflows/ue427/', async () => {
+test('bundled UE427 skill provider lists and loads all 5 skills from skills/ue427/', async () => {
   const provider = createUe427SkillProvider();
   assert.equal(provider.name, SKILL_PROVIDER_NAME);
   const items = await provider.list();

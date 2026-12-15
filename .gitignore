@@ -10,3 +10,6 @@ native/**/Intermediate/
 native/**/Saved/
 .vs/
 *.log
+/dist/
+.pnpm-store/
+/adapters/dsh/build/

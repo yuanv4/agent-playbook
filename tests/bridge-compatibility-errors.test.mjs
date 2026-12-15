@@ -60,7 +60,7 @@ test('a bridge advertising any disabled dangerous capability is incompatible for
 {
 /**
  * Compact bridge-manager fixture for the rejection vocabulary. The fixture
- * style matches tests/bridge-manager.test.mjs but only builds what each code
+ * style matches tests/mcp-bridge-manager.test.mjs but only builds what each code
  * path needs.
  */
 async function fixture(t, overrides = {}) {

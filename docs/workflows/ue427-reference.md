@@ -1,6 +1,6 @@
 # UE4.27 按需检查
 
-本页提供版本事实。日常资产与反射接口核对见 [ue427-develop](../../workflows/ue427/ue427-develop/SKILL.md)，依赖与系统边界变更见 [ue427-system-change](../../workflows/ue427/ue427-system-change/SKILL.md)，诊断见 [ue427-diagnose](../../workflows/ue427/ue427-diagnose/SKILL.md)。先核对目标 checkout 的引擎关联及 `Engine/Build/Build.version`。下列源码位置均相对于目标引擎根，不代表已检查本次工程。
+本页提供版本事实。日常资产与反射接口核对见 [ue427-develop](../../skills/ue427/ue427-develop/SKILL.md)，依赖与系统边界变更见 [ue427-system-change](../../skills/ue427/ue427-system-change/SKILL.md)，诊断见 [ue427-diagnose](../../skills/ue427/ue427-diagnose/SKILL.md)。先核对目标 checkout 的引擎关联及 `Engine/Build/Build.version`。下列源码位置均相对于目标引擎根，不代表已检查本次工程。
 
 ## 反射与对象寿命
 

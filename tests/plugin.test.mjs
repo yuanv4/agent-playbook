@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { apply, inject } from '../src/adapters/dsh.js';
+import { apply, inject } from '../adapters/dsh/dsh.js';
 import { BUILD_ID, CAPABILITIES, mountFixture as mount, tool, operationSchema, domainReport } from './support.mjs';
 
 const capabilities = [...CAPABILITIES, 'niagara_inspect_v1', 'niagara_selective_v1'];

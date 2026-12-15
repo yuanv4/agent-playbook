@@ -21,10 +21,7 @@ import { batchEffects, blueprintBatchCapabilities } from '../blueprint-batch.mjs
 import { planRead, executeRead } from '../reading/reader.mjs';
 export { readArguments, isOfflineRead, planRead } from '../reading/reader.mjs';
 
-export { toolDefinitions, renderToolResult } from './tools.js';
-
-const receiptTools = new Map([
-]);
+export { rawToolDefinitions as toolDefinitions, renderToolResult } from './tools.js';
 
 /** Offline lookup for one edit operation: fields, guidance and current availability. */
 export function editSchemaLookup(args) {
@@ -167,7 +164,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
           const runtime = await runtimePreflight(request, { editorRequest, signal });
           const live = runtime.receipt.report;
           const identity = assessRuntimeIdentity(live, { pluginPath: live.runtime_identity?.plugin_root });
-          if (!runtime.compatible || identity.state !== 'matched') throw Object.assign(new Error('Running bridge identity or Blueprint structure capability could not be verified; update the bridge through ue427_bridge_manage before retrying; read not published'), { code: 'runtime_identity_unverified' });
+          if (!runtime.compatible || identity.state !== 'matched') throw Object.assign(new Error('Running bridge identity or Blueprint structure capability could not be verified; update the bridge through ue427_bridge before retrying; read not published'), { code: 'runtime_identity_unverified' });
           signal?.throwIfAborted();
           return editorRequest(withSession(request, request.session ?? live.session), { signal });
         }
@@ -175,15 +172,6 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       } }, { signal });
     }
     if (toolName === 'ue427_asset_inventory') return inventoryAssets(args, { readReceipt, listDirectory }, { signal });
-    const offline = receiptTools.get(toolName);
-    if (offline) {
-      const input = offline.arguments(args);
-      signal?.throwIfAborted();
-      if (typeof readReceipt !== 'function') throw new TypeError('Host readReceipt is required for receipt queries');
-      const receipt = await readReceipt(input.receiptPath, { signal, maxInputBytes: offline.maxInputBytes });
-      signal?.throwIfAborted();
-      return offline.query(input, receipt);
-    }
     if (toolName === 'ue427_runtime_preflight') {
       const input = snapshot(args);
       if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !['project', 'session', 'expectedPluginPath'].includes(key))) throw new TypeError('invalid runtime preflight arguments');
@@ -317,7 +305,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       const reason = `Edit Blueprint ${request.asset} in one Undo group. Target and type dependencies may load and run PostLoad. ${effects.widgetCreationCallbacks ? 'Widget creation runs palette callbacks. ' : ''}Structural edits can compile implicitly${effects.explicitCompile ? ' and an explicit compile follows' : ''}. Compilation can reinstance objects and callbacks can modify state. The first failure stops later operations; dependency loading may have side effects even before any edit. Partial edits remain; Undo does not reverse loading or all compilation effects. No save and no automatic retry.`;
       await authorize({ toolName, request, signal, operation: request.operation, effects, denial: 'Blueprint batch not approved', reason });
       const live = (await editorRequest(statusRequest(request.project, request.session), { signal })).report;
-      if (!isCompatibleBridge(live) || live.session !== request.session || !blueprintBatchCapabilities(request.batch).every(capability => live.capabilities.includes(capability))) throw new Error('Editor session or Blueprint batch capability mismatch; update the bridge through ue427_bridge_manage before retrying; request not published');
+      if (!isCompatibleBridge(live) || live.session !== request.session || !blueprintBatchCapabilities(request.batch).every(capability => live.capabilities.includes(capability))) throw new Error('Editor session or Blueprint batch capability mismatch; update the bridge through ue427_bridge before retrying; request not published');
       if (signal?.aborted) throw Object.assign(new Error('Blueprint batch cancelled before publication'), { code: CODES.cancelled });
       return editorRequest(request, { signal });
     }
@@ -326,14 +314,14 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       const reason = `Create ${request.kind} ${request.asset} with parent ${request.parentClass}. The parent class and its dependencies may be loaded, running PostLoad. Creation performs a full compile, may reinstance objects, and runs engine and plugin callbacks. No save; Undo does not guarantee removal of the new asset. A failure may still modify state; do not replay an unknown result.`;
       await authorize({ toolName, request, signal, operation: request.operation, denial: 'Blueprint creation not approved', reason });
       const live = (await editorRequest(statusRequest(request.project, request.session), { signal })).report;
-      if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.create_blueprint)) throw new Error('Editor session or Blueprint creation capability mismatch; update the bridge through ue427_bridge_manage before retrying; request not published');
+      if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.create_blueprint)) throw new Error('Editor session or Blueprint creation capability mismatch; update the bridge through ue427_bridge before retrying; request not published');
       if (signal?.aborted) throw Object.assign(new Error('Blueprint creation cancelled before publication'), { code: CODES.cancelled });
       return editorRequest(request, { signal });
     }
     if (request.operation === 'discover_blueprint_graph') {
       await authorize({ toolName, request, signal, operation: request.operation, denial: 'Blueprint graph discovery not approved', reason: `Discover up to ${request.limit} nodes or functions in ${request.asset}, graph ${request.graph.name ?? request.graph.guid}, owner ${request.owner ?? 'self'}, matching ${request.query || 'all'}. The Blueprint, owner and dependencies may load and run PostLoad or compilation callbacks. No save or automatic retry.` });
       const live = (await editorRequest(statusRequest(request.project, request.session), { signal })).report;
-      if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.discover_blueprint_graph)) throw new Error('Editor session or graph discovery capability mismatch; update the bridge through ue427_bridge_manage before retrying; request not published');
+      if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.discover_blueprint_graph)) throw new Error('Editor session or graph discovery capability mismatch; update the bridge through ue427_bridge before retrying; request not published');
       if (signal?.aborted) throw Object.assign(new Error('Blueprint graph discovery cancelled before publication'), { code: CODES.cancelled });
       return editorRequest(request, { signal });
     }

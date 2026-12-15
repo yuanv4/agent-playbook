@@ -6,8 +6,9 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildRoot } from './fixtures/build-paths.mjs';
 
-const root = path.resolve(process.env.UE427_SKILL_PACKAGE_ROOT || fileURLToPath(new URL('../', import.meta.url)));
+const root = path.resolve(process.env.UE427_SKILL_PACKAGE_ROOT || path.join(buildRoot, 'adapters/dsh/build'));
 const install = process.env.DSH_INSTALL_DIR;
 assert(install, 'Set DSH_INSTALL_DIR to the installed DSH package root');
 const cwd = root;
@@ -43,7 +44,7 @@ const evidence = {
 };
 try {
   const session = await prepareHost(ctx, moduleOf, cwd);
-  const bundle = await import(pathToFileURL(path.join(root, 'dist', 'index.js')).href);
+  const bundle = await import(pathToFileURL(path.join(root, 'adapters/dsh/index.js')).href);
   const webRoutes = [];
   ctx.provide('connection', { admit: () => ({ rejection: 401 }) });
   ctx.provide('webServer', { register({ path }) { webRoutes.push(path); return () => {}; } });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createUE427Service, editSchemaLookup, renderToolResult } from 'dsh-playbook/core';
+import { createUE427Service, editSchemaLookup, renderToolResult } from '../src/core/index.js';
 import { prepareQuery } from './fixtures/query-envelope.mjs';
 import { project, ready, CAPABILITIES, domainReport } from './support.mjs';
 

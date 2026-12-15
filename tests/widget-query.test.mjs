@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { queryWidgetReceipt, WIDGET_QUERY_LIMITS } from '../src/widget-query.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions } from 'dsh-playbook/core';
+import { createUE427Service, renderToolResult, toolDefinitions } from '../adapters/dsh/core.js';
 import { HISTORICAL_BUILD_ID } from '../src/contract/wire.mjs';
 import { full } from './fixtures/receipts.mjs';
-import { apply } from '../src/adapters/dsh.js';
+import { apply } from '../adapters/dsh/dsh.js';
 
 function fixture() {
   return { ...structuredClone(full), capabilities: [...full.capabilities, 'blueprint_widget_cached_text_v1', 'blueprint_widget_stored_visibility_v1', 'blueprint_widget_stored_enabled_v1'], umg_applicable: true, tree_available: true, root_widget: 'Root', widgets: [

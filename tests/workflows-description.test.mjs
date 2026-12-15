@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../src/workflows.mjs';
+import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
 
 test('skill discovery rejects empty descriptions without stripping quoted text or inline hashes', () => {
   const skill = raw => `---\r\nname: how\r\ndescription: ${raw}\r\ndisable-model-invocation: true\r\n---\r\nbody`;

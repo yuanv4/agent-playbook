@@ -6,8 +6,8 @@ import { runNode } from './subprocess.mjs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseSkillMarkdown } from '../src/workflows.mjs';
-import { allSkills, skillFile, skillRoots, ueSkills } from './fixtures/bundled-skills.mjs';
+import { parseSkillMarkdown } from '../skills/catalog.mjs';
+import { agentSkills, allSkills, skillFile, skillRoots, ueSkills } from './fixtures/bundled-skills.mjs';
 
 const root = new URL('../', import.meta.url);
 
@@ -124,10 +124,10 @@ test('parseSkillMarkdown handles frontmatter flags and rejects invalid metadata'
 });
 
 test('portable skills have discoverable metadata and resolvable bundled references', async () => {
-  const files = await filesUnder(root, 'workflows/');
+  const files = await filesUnder(root, 'skills/');
   const entries = files.filter(file => file.endsWith('/SKILL.md'));
-  assert.deepEqual(entries.sort(), allSkills.map(skillFile).sort());
-  await Promise.all(allSkills.map(validateSkill));
+  assert.deepEqual(entries.sort(), agentSkills.map(skillFile).sort());
+  await Promise.all(agentSkills.map(validateSkill));
 });
 
 test('trigger examples cover each skill with valid contrasting targets', async () => {
@@ -168,7 +168,7 @@ test('installed DSH loads exported project skills outside the repository', { ski
   const dir = await mkdtemp(join(tmpdir(), 'ue427-dsh-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const cwd = join(dir, '示例 project');
-  const result = runNode([fileURLToPath(new URL('scripts/export-skills.mjs', root)), 'dsh', cwd], { cwd: dir });
+  const result = runNode([fileURLToPath(new URL('skills/export.mjs', root)), 'dsh', cwd], { cwd: dir });
   assert.equal(result.status, 0, result.stderr);
   await verifyRoots(cwd, [join(cwd, '.agents', 'skills')]);
 });

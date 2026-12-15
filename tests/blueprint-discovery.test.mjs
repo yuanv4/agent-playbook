@@ -96,7 +96,7 @@ test('older load receipt capabilities are rejected before publication', async t 
     ['ue427_search', { action: 'graph', project, session, asset, graph: { name: 'EventGraph' }, query: '', limit: 5 }],
   ];
   for (const [tool, args] of cases) {
-    await assert.rejects(service.execute(tool, args), /ue427_bridge_manage.*request not published/);
+    await assert.rejects(service.execute(tool, args), /ue427_bridge\b.*request not published/);
     assert.deepEqual(await readdir(root), []);
   }
   assert.deepEqual(calls, ['status', 'status', 'status', 'status', 'status']);
@@ -160,7 +160,7 @@ test('fixed reads check live module identity without a disk maintenance check', 
   const service = createUE427Service({ policy: { assertWritable: () => true, authorize: () => { approvals++; return true; } }, manageBridge: () => { maintenance++; throw Error('unexpected disk check'); }, editorRequest: async request => { calls.push(request.operation); return request.operation === 'status' ? { report: live } : { report: receipt, receiptPath: 'receipt.json' }; } });
   const result = await service.execute('ue427_read', args); assert.equal(result.status, 'ok'); assert.deepEqual(calls, ['status', 'read_blueprint_structure']); assert.equal(approvals, 1); assert.equal(maintenance, 0);
   live.capabilities = ['runtime_identity_v1', 'blueprint_structure_v1']; calls.length = 0;
-  const old = await service.execute('ue427_read', args); assert.equal(old.error.code, 'runtime_identity_unverified'); assert.match(old.error.message, /ue427_bridge_manage.*not published/); assert.deepEqual(calls, ['status']);
+  const old = await service.execute('ue427_read', args); assert.equal(old.error.code, 'runtime_identity_unverified'); assert.match(old.error.message, /ue427_bridge\b.*not published/); assert.deepEqual(calls, ['status']);
   live.capabilities = ['runtime_identity_v1', OPERATION_CAPABILITIES.read_blueprint_structure];
   live.runtime_identity.module_manager_path = root + '/other.dll'; calls.length = 0;
   const rejected = await service.execute('ue427_read', args); assert.equal(rejected.error.code, 'runtime_identity_unverified'); assert.deepEqual(calls, ['status']); assert.equal(maintenance, 0);

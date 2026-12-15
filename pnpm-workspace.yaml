@@ -1,0 +1,5 @@
+packages:
+  - 'adapters/*'
+  - 'skills'
+  - 'mcp'
+autoInstallPeers: true

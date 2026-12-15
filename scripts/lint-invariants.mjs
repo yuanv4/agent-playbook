@@ -2,9 +2,9 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModuleBoundaries } from './module-boundaries.mjs';
-import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../src/workflows.mjs';
-import { toolDefinitions } from '../src/core/tools.js';
-import { assertDshSupportedSchema } from '../src/core/dsh-schema.mjs';
+import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
+import { toolDefinitions } from '../adapters/dsh/core.js';
+import { assertDshSupportedSchema } from '../adapters/dsh/dsh-schema.mjs';
 import { contents, recipes, readCatalog } from '../src/reading/registry.mjs';
 import { BUILD_ID } from '../src/contract/wire.mjs';
 import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../src/ue427-static-check.mjs';
@@ -16,7 +16,7 @@ const check = (cond, msg) => { if (!cond) errors.push(msg); };
 function walk(dir, pred, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue;
+    if (entry.name === 'node_modules' || entry.name === '.git' || ['dist', '.pnpm-store', 'build'].includes(entry.name)) continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) walk(full, pred, out);
     else if (pred(full)) out.push(full);
@@ -37,8 +37,8 @@ for (const issue of modCheck.issues) check(false, issue.message);
 const modules = directory => walk(join(root, directory), p => /\.[cm]?[jt]s$/.test(p))
   .map(file => relative(root, file).replaceAll('\\', '/'));
 errors.push(...checkModuleBoundaries({
-  standalone: [...modules('src/core'), ...modules('src/cli'), 'src/workflows.mjs', 'scripts/export-skills.mjs'],
-  offline: [...modules('src/reading'), 'src/performance-evidence.mjs', 'src/asset-inventory.mjs', 'src/cli/offline.mjs'],
+  standalone: [...modules('src/core'), 'mcp/server.mjs', 'skills/catalog.mjs', 'skills/export.mjs'],
+  offline: [...modules('src/reading'), 'src/performance-evidence.mjs', 'src/asset-inventory.mjs', 'mcp/ue427/offline.mjs'],
 }, file => readFileSync(join(root, file), 'utf8')));
 
 // 4. Tool schema & fail-closed boundaries (single source of truth in src/core/tools.js & registry.mjs)
@@ -95,14 +95,15 @@ check(Object.keys(catalog.recipes ?? recipes).length >= Object.keys(recipes).len
 const bridgeUplugin = JSON.parse(readFileSync(join(root, 'native/UE427EditorBridge/UE427EditorBridge.uplugin'), 'utf8'));
 check(BUILD_ID.includes(bridgeUplugin.VersionName), `BUILD_ID (${BUILD_ID}) must include UE427EditorBridge VersionName (${bridgeUplugin.VersionName})`);
 
-// 6. package.json files entries must exist on disk
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-for (const entry of pkg.files ?? []) {
-  check(existsSync(join(root, entry)), `package.json files entry missing on disk: ${entry}`);
+// 6. Standalone packages must not require DSH.
+const manifest = dir => JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
+for (const dir of ['.', 'skills', 'mcp']) {
+  const pkg = manifest(dir);
+  check(!pkg.dsh && !pkg.engines?.dsh && !Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }).some(name => name.startsWith('@deepseek-ai/')), `${dir} requires DSH`);
 }
 
 // 7. Remaining Markdown docs: no broken local links, no nonexistent npm scripts, no raw JSON parsing anti-patterns
-const pkgScripts = new Set(Object.keys(pkg.scripts ?? {}));
+const scripts = manifest('.').scripts;
 const mdFiles = walk(root, p => p.endsWith('.md'));
 for (const mdFile of mdFiles) {
   const rel = relative(root, mdFile).replace(/\\/g, '/');
@@ -115,7 +116,8 @@ for (const mdFile of mdFiles) {
     check(existsSync(resolved), `${rel}: broken markdown link -> ${rawTarget}`);
   }
   for (const [, scriptName] of text.matchAll(/\bnpm run ([a-zA-Z0-9:_-]+)/g)) {
-    check(pkgScripts.has(scriptName), `${rel}: references unknown npm script "${scriptName}"`);
+    const local = rel.startsWith('skills/') ? manifest('skills').scripts : scripts;
+    check(Object.hasOwn(local ?? {}, scriptName), `${rel}: references unknown npm script "${scriptName}"`);
   }
   check(!/ConvertFrom-Json|JSON\.parse\(await readFile/.test(text), `${rel}: contains forbidden raw receipt parsing anti-pattern`);
 }
@@ -131,9 +133,10 @@ for (const skillFile of skillFiles) {
   const bytes = statSync(skillFile).size;
   check(bytes <= 4500, `${rel}: exceeds 4500 byte conciseness cap (${bytes} bytes)`);
   const text = readFileSync(skillFile, 'utf8');
-  const [, directory, name] = rel.split('/');
-  const group = Object.values(workflowGroups).find(g => g.directory === directory && g.names.includes(name));
-  const parsed = rel.startsWith('workflows/') ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
+  const name = rel.split('/').at(-2);
+  const directory = rel.split('/')[1];
+  const group = name === 'ue427-mcp' ? workflowGroups.ue427 : Object.values(workflowGroups).find(g => g.directory === directory && g.names.includes(name));
+  const parsed = rel.startsWith('skills/') ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
   check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);
   if (parsed) check(parsed.frontmatter.description.length <= 500, `${rel}: description exceeds 500 chars`);
   check(!/^whenToUse\s*:/m.test(text.split(/^---\s*$/m)[1] ?? ''), `${rel}: deprecated whenToUse frontmatter key`);

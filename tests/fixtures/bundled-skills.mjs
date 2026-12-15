@@ -19,9 +19,13 @@ export const manualSkills = [
 
 export const allSkills = [...ueSkills, ...manualSkills].sort();
 
+export const agentUeSkills = [...ueSkills, 'ue427-mcp'].sort();
+export const agentSkills = [...manualSkills, ...agentUeSkills].sort();
+
 export function skillRoot(name) {
-  if (ueSkills.includes(name)) return 'workflows/ue427';
-  return 'workflows/pstack';
+  if (name === 'ue427-mcp') return 'skills';
+  if (ueSkills.includes(name)) return 'skills/ue427';
+  return 'skills/pstack';
 }
 
 export const skillRoots = [...new Set(allSkills.map(skillRoot))];

@@ -31,7 +31,7 @@ test('module boundaries follow re-exports, cycles, literal imports and require w
 
 test('offline imports and workflow metadata pass the context audit probes in a fresh process', () => {
   for (const task of ['offline', 'skills']) {
-    const result = runNode(['audit/context/probe.mjs', task], { cwd: root });
+    const result = runNode(['tests/fixtures/context-probe.mjs', task], { cwd: root });
     assert.equal(result.status, 0, result.stderr);
     const checks = JSON.parse(result.stdout);
     assert.equal(checks.length, task === 'offline' ? 5 : 6);

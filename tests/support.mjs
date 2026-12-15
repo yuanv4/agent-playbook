@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
-import { apply } from '../src/adapters/dsh.js';
+import { apply } from '../adapters/dsh/dsh.js';
 import { createUE427Service, editSchemaLookup, renderToolResult } from '../src/core/index.js';
-import { createDshPolicy } from '../src/adapters/dsh.js';
+import { createDshPolicy } from '../adapters/dsh/dsh.js';
 import { BUNDLED_BUILD_ID } from '../src/bridge-compatibility.js';
 import { createRequest } from '../src/request.mjs';
 import { parseReceipt } from '../src/protocol.mjs';

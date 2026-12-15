@@ -35,7 +35,7 @@ export function checkModuleBoundaries({ standalone, offline }, read = file => re
         const local = spec.startsWith('.');
         const target = local ? posix.join(posix.dirname(file), spec.split(/[?#]/, 1)[0]) : spec;
         const chain = [...path, target];
-        if (target.startsWith('@deepseek-ai/') || target.startsWith('src/adapters/dsh')) {
+        if (target.startsWith('@deepseek-ai/') || target.startsWith('adapters/dsh/')) {
           errors.push(`DSH dependency: ${chain.join(' -> ')}`);
         } else if (isolated && editor.has(target)) {
           errors.push(`Editor/process dependency: ${chain.join(' -> ')}`);
