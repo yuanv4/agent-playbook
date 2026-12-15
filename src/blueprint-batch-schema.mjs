@@ -26,7 +26,7 @@ const unluaModule = { type: 'string', minLength: 1, maxLength: UNLUA_MODULE_MAX_
 export const batchSchema = object({
   expectedDirty: { type: 'boolean' }, compileAfter: { type: 'boolean', default: true },
   operations: { type: 'array', minItems: 1, maxItems: 64, items: { oneOf: [
-    object({ ...common('unlua_bind'), expectedModule: { anyOf: [{ type: 'string', enum: [''] }, unluaModule], description: 'Current module. Use an empty string for an unbound Blueprint.' }, module: { ...unluaModule, description: 'New UnLua module name, distinct from expectedModule. Use dot-separated ASCII identifiers, up to 256 characters. Changes the Blueprint binding without generating a Lua file or loading the module.' } }, ['opId', 'op', 'expectedModule', 'module']),
+    object({ ...common('unlua_bind'), expectedModule: { anyOf: [{ type: 'string', enum: [''] }, unluaModule], description: 'Current module. Use an empty string for a missing interface or an empty literal.' }, module: { ...unluaModule, description: 'New UnLua module name, distinct from expectedModule. Use dot-separated ASCII identifiers, up to 256 characters. Changes the Blueprint binding without generating a Lua file or loading the module.' } }, ['opId', 'op', 'expectedModule', 'module']),
     object({ ...common('add_variable'), name: creationName, type: variableType }, ['opId', 'op', 'name', 'type']),
     object({ ...common('add_function'), name: creationName }, ['opId', 'op', 'name']),
     object({ ...common('add_getter'), ...placed, variable: selector('variable') }, ['opId', 'op', 'graph', 'variable', 'x', 'y']),

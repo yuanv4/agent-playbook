@@ -147,8 +147,7 @@ bool UnLuaBind(FBatchContext& Context, const FBatchUnLuaBind& Edit, FOperationRe
     const EBinding State = ReadBinding(BP, Signature, Pin);
     if (State == EBinding::Unsupported) { Error = TEXT("unlua_binding_unsupported"); return false; }
     const bool bUnbound = State == EBinding::Unbound;
-    if (Edit.ExpectedModule.IsEmpty() != bUnbound
-        || (!bUnbound && !Pin->DefaultValue.Equals(Edit.ExpectedModule, ESearchCase::CaseSensitive)))
+    if (bUnbound ? !Edit.ExpectedModule.IsEmpty() : !Pin->DefaultValue.Equals(Edit.ExpectedModule, ESearchCase::CaseSensitive))
     { Error = TEXT("unlua_expected_module_mismatch"); return false; }
 
     // UE4.27 resolves the toolbar helper's interface parameter by short name.
