@@ -1,0 +1,71 @@
+[
+  {
+    "name": "ue427-develop",
+    "trigger": [
+      "帮我查一下 BP_PlayerHUD 的控件结构，给按钮加一个点击事件并用 PIE 和日志验证",
+      "把 DataTable DT_Weapons 的一行伤害参数改掉并在编辑器里跑一下 Automation 回归"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "Android Shipping 打包时报 UBT 找不到 UnrealEd 头文件",
+        "expectedSkill": "ue427-build-package"
+      },
+      {
+        "prompt": "编辑器桥接提示版本不匹配，需要检查并部署新版本插件",
+        "expectedSkill": "ue427-bridge"
+      }
+    ]
+  },
+  {
+    "name": "ue427-system-change",
+    "trigger": [
+      "把移动组件里的技能冷却权威从客户端迁移到服务端 RPC，并拆分一个独立的 Runtime 模块",
+      "调整多人回放的状态流与公开 UFUNCTION 签名，顺便评估对现有蓝图和网络消费者的影响"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "只需要微调 BP_Character 里的跳跃高度默认值并进 PIE 看看",
+        "expectedSkill": "ue427-develop"
+      }
+    ]
+  },
+  {
+    "name": "ue427-diagnose",
+    "trigger": [
+      "切关卡后偶发空指针 Crash，这里有调用栈和运行日志，请定位根因",
+      "核验这两份 A/B 性能 CSV 证据，确认优化是否真实降低主线程帧耗"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "RunUAT 打包在 Cook 阶段直接退出失败，请从日志找首个错误",
+        "expectedSkill": "ue427-build-package"
+      }
+    ]
+  },
+  {
+    "name": "ue427-build-package",
+    "trigger": [
+      "Build.bat 编译 Win64 Development 失败，这是完整 UBT 日志，请定位首错并给最小复验命令",
+      "Android Shipping 打包在 Gradle 阶段报错，请核对 Build.cs 和环境路径"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "包已经打出来了，但真机运行切地图后闪退，附上 Crash 日志",
+        "expectedSkill": "ue427-diagnose"
+      }
+    ]
+  },
+  {
+    "name": "ue427-bridge",
+    "trigger": [
+      "UE4.27 原生桥接提示版本不匹配，请先 check 安装状态再按授权准备和部署",
+      "项目 Plugins 下存在旧版 UE427EditorBridge 副本冲突，请排查并完成 live_verified 握手"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "桥接已经正常在线，帮我读取 BP_Hero 的图节点并新增一个变量",
+        "expectedSkill": "ue427-develop"
+      }
+    ]
+  }
+]

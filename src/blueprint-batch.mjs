@@ -1,0 +1,107 @@
+import { snapshot } from './edit-operations.mjs';
+
+const identifier = value => typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(value);
+const name = value => typeof value === 'string' && value.length > 0 && value.length <= 256 && value.trim() === value && !/[\x00-\x1f\x7f-\x9f]/.test(value);
+const guid = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value) && /[1-9a-f]/i.test(value);
+const exact = (value, required, optional = []) => value && typeof value === 'object' && !Array.isArray(value) && required.every(key => Object.hasOwn(value, key)) && Object.keys(value).every(key => required.includes(key) || optional.includes(key));
+const position = value => Number.isInteger(value) && Math.abs(value) <= 1000000;
+const fail = message => { throw new TypeError(message); };
+
+const exportsByOperation = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component' });
+
+function selector(value, kind, previous) {
+  if (!exact(value, [], kind === 'widget' ? ['name', 'path', '$ref'] : ['name', 'guid', '$ref'])) return false;
+  const keys = Object.keys(value);
+  if (keys.length !== 1) return false;
+  if (keys[0] === 'name') return name(value.name);
+  if (keys[0] === 'guid') return guid(value.guid);
+  if (keys[0] === 'path') return kind === 'widget' && typeof value.path === 'string' && value.path.length <= 1024 && value.path.trim() === value.path && !/[\x00-\x1f\x7f-\x9f]/.test(value.path) && value.path.startsWith('/Game/') && value.path.includes(':');
+  return exact(value.$ref, ['opId', 'field']) && identifier(value.$ref.opId) && value.$ref.field === kind && previous.get(value.$ref.opId) === kind;
+}
+export function parseGraphSelector(input) {
+  const value = snapshot(input);
+  if (!selector(value, 'graph', new Map())) fail('invalid graph selector');
+  return value;
+}
+function terminal(value) {
+  if (value?.subcategory && (value.subcategory !== 'self' || !['object', 'softobject'].includes(value.category) || value.object)) return false;
+  if (value?.object && ['bool', 'int', 'int64', 'float', 'name', 'string', 'text'].includes(value.category)) return false;
+  return exact(value, ['category'], ['subcategory', 'object', 'isConst', 'isWeakPointer', 'isUObjectWrapper']) && name(value.category) && (value.subcategory === undefined || typeof value.subcategory === 'string' && value.subcategory.length <= 1024) && (value.object === undefined || typeof value.object === 'string' && value.object.length <= 1024 && value.object.startsWith('/') && value.object.trim() === value.object && !/[\x00-\x1f\x7f-\x9f]/.test(value.object)) && ['isConst', 'isWeakPointer', 'isUObjectWrapper'].every(key => value[key] === undefined || value[key] === false);
+}
+function variableType(value) {
+  if (!exact(value, ['category', 'container'], ['subcategory', 'object', 'valueType', 'isConst', 'isWeakPointer', 'isReference', 'isUObjectWrapper', 'member'])) return false;
+  const main = Object.fromEntries(Object.entries(value).filter(([key]) => ['category', 'subcategory', 'object', 'isConst', 'isWeakPointer'].includes(key)));
+  const member = value.member;
+  if (['set', 'map'].includes(value.container) && value.category === 'bool') return false;
+  return terminal(main) && ['none', 'array', 'set', 'map'].includes(value.container) && (value.container === 'map' ? terminal(value.valueType) : value.valueType === undefined) && ['isReference', 'isUObjectWrapper'].every(key => value[key] === undefined || value[key] === false) && member === undefined;
+}
+function functionSelector(value, previous) {
+  if (exact(value, ['local'])) return selector(value.local, 'graph', previous);
+  if (!exact(value, ['external']) || !exact(value.external, ['owner', 'name'])) return false;
+  return name(value.external.owner) && value.external.owner.startsWith('/') && name(value.external.name);
+}
+function pin(value, previous) {
+  return exact(value, ['node', 'name', 'direction']) && selector(value.node, 'node', previous) && name(value.name) && ['input', 'output'].includes(value.direction);
+}
+const margin = value => exact(value, ['left', 'top', 'right', 'bottom']) && Object.values(value).every(n => typeof n === 'number' && Number.isFinite(n) && Number.isFinite(Math.fround(n)));
+export function componentScalar(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (value.type === 'enum') return exact(value, ['type', 'enumPath', 'value']) && typeof value.enumPath === 'string' && value.enumPath.length > 0 && value.enumPath.length <= 1024 && value.enumPath.trim() === value.enumPath && !/[\x00-\x1f\x7f-\x9f]/.test(value.enumPath) && value.enumPath.startsWith('/') && name(value.value);
+  if (!exact(value, ['type', 'value'])) return false;
+  if (value.type === 'bool') return typeof value.value === 'boolean';
+  if (value.type === 'int') return Number.isInteger(value.value) && value.value >= -2147483648 && value.value <= 2147483647;
+  if (value.type === 'float') return typeof value.value === 'number' && Number.isFinite(value.value) && Number.isFinite(Math.fround(value.value));
+  if (value.type === 'name' || value.type === 'string') return typeof value.value === 'string' && value.value.length <= 1024 && !/[\x00-\x1f\x7f-\x9f]/.test(value.value);
+  return false;
+}
+const cases = {
+  add_variable: (item) => exact(item, ['opId', 'op', 'name', 'type']) && name(item.name) && item.name.length <= 100 && variableType(item.type),
+  add_function: (item) => exact(item, ['opId', 'op', 'name']) && name(item.name) && item.name.length <= 100,
+  add_getter: (item, previous) => exact(item, ['opId', 'op', 'graph', 'variable', 'x', 'y']) && selector(item.graph, 'graph', previous) && selector(item.variable, 'variable', previous) && position(item.x) && position(item.y),
+  add_call: (item, previous) => exact(item, ['opId', 'op', 'graph', 'function', 'x', 'y']) && selector(item.graph, 'graph', previous) && functionSelector(item.function, previous) && position(item.x) && position(item.y),
+  connect: (item, previous) => exact(item, ['opId', 'op', 'graph', 'a', 'b']) && selector(item.graph, 'graph', previous) && pin(item.a, previous) && pin(item.b, previous),
+  widget_add: (item, previous) => exact(item, ['opId', 'op', 'name', 'class'], ['parent', 'index']) && name(item.name) && item.name.length <= 100 && typeof item.class === 'string' && item.class.length > 0 && item.class.length <= 1024 && item.class.trim() === item.class && !/[\x00-\x1f\x7f-\x9f]/.test(item.class) && item.class.startsWith('/') && (item.parent === undefined ? item.index === undefined : selector(item.parent, 'widget', previous) && Number.isInteger(item.index) && item.index >= 0 && item.index <= 1024),
+  widget_detach: (item, previous) => exact(item, ['opId', 'op', 'widget'], ['expectedParent']) && selector(item.widget, 'widget', previous) && (item.expectedParent === undefined || selector(item.expectedParent, 'widget', previous)),
+  widget_slot_add: (item, previous) => exact(item, ['opId', 'op', 'host', 'slot', 'name', 'class'], ['expectedContent']) && selector(item.host, 'widget', previous) && name(item.slot) && name(item.name) && item.name.length <= 100 && typeof item.class === 'string' && item.class.length > 0 && item.class.length <= 1024 && item.class.trim() === item.class && !/[\x00-\x1f\x7f-\x9f]/.test(item.class) && item.class.startsWith('/') && (item.expectedContent === undefined || selector(item.expectedContent, 'widget', previous)),
+  widget_slot_clear: (item, previous) => exact(item, ['opId', 'op', 'host', 'slot', 'expectedContent']) && selector(item.host, 'widget', previous) && name(item.slot) && selector(item.expectedContent, 'widget', previous),
+  component_set: (item, previous) => exact(item, ['opId', 'op', 'component', 'property', 'expected', 'value']) && selector(item.component, 'component', previous) && !Object.hasOwn(item.component, 'name') && name(item.property) && componentScalar(item.expected) && componentScalar(item.value) && item.expected.type === item.value.type && item.expected.enumPath === item.value.enumPath,
+  component_add: (item, previous) => exact(item, ['opId', 'op', 'name', 'class'], ['parent']) && name(item.name) && item.name.length <= 100 && typeof item.class === 'string' && item.class.length > 0 && item.class.length <= 1024 && item.class.trim() === item.class && !/[\x00-\x1f\x7f-\x9f]/.test(item.class) && item.class.startsWith('/') && (item.parent === undefined || selector(item.parent, 'component', previous) && !Object.hasOwn(item.parent, 'name')),
+  widget_slot_padding: (item, previous) => exact(item, ['opId', 'op', 'widget', 'expectedParent', 'expected', 'value']) && selector(item.widget, 'widget', previous) && selector(item.expectedParent, 'widget', previous) && margin(item.expected) && margin(item.value),
+  widget_move: (item, previous) => exact(item, ['opId', 'op', 'widget', 'expectedParent', 'parent', 'index']) && selector(item.widget, 'widget', previous) && selector(item.expectedParent, 'widget', previous) && selector(item.parent, 'widget', previous) && Number.isInteger(item.index) && item.index >= 0 && item.index <= 1024,
+};
+
+export function preflightBatchInput(input) {
+  const operations = input && typeof input === 'object' ? Object.getOwnPropertyDescriptor(input, 'operations')?.value : undefined;
+  if (Array.isArray(operations) && operations.length > 64) fail('invalid edit batch');
+  const seen = new WeakSet(); let remaining = 4096;
+  function visit(value, allowArray = false) {
+    if (--remaining < 0) fail('invalid edit batch size');
+    if (typeof value === 'string' && value.length > 2048) fail('invalid edit batch size');
+    if (!value || typeof value !== 'object') return;
+    if (seen.has(value)) fail('invalid edit batch data'); seen.add(value);
+    if (Array.isArray(value) && (!allowArray || value.length > 64)) fail('invalid edit batch data');
+    const descriptors = Object.getOwnPropertyDescriptors(value), keys = Reflect.ownKeys(descriptors);
+    if (!Array.isArray(value) && keys.length > 16) fail('invalid edit batch data');
+    for (const key of keys) { if (key === 'length' && Array.isArray(value)) continue; const descriptor = descriptors[key]; if (!Object.hasOwn(descriptor, 'value')) fail('invalid edit batch data'); visit(descriptor.value, value === input && key === 'operations'); }
+    seen.delete(value);
+  }
+  visit(input);
+}
+
+export function parseEditBatch(input) {
+  preflightBatchInput(input);
+  const operations = input && typeof input === 'object' ? Object.getOwnPropertyDescriptor(input, 'operations')?.value : undefined;
+  if (Array.isArray(operations) && operations.length > 64) fail('invalid edit batch');
+  const batch = snapshot(input, 0, 'batch', 12);
+  if (!exact(batch, ['expectedDirty', 'operations'], ['compileAfter']) || typeof batch.expectedDirty !== 'boolean' || (batch.compileAfter !== undefined && typeof batch.compileAfter !== 'boolean') || !Array.isArray(batch.operations) || batch.operations.length < 1 || batch.operations.length > 64) fail('invalid edit batch');
+  const previous = new Map();
+  for (const item of batch.operations) {
+    if (!item || !identifier(item.opId) || previous.has(item.opId) || !Object.hasOwn(cases, item.op) || !cases[item.op](item, previous) || (batch.compileAfter === false && (item.op === 'widget_slot_add' || item.op === 'widget_slot_clear'))) fail('invalid edit operation or reference');
+    previous.set(item.opId, exportsByOperation[item.op]);
+  }
+  return Object.freeze({ expectedDirty: batch.expectedDirty, compileAfter: batch.compileAfter ?? true, operations: batch.operations });
+}
+
+export function batchEffects(batch) {
+  return Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, widgetCreationCallbacks: batch.operations.some(item => item.op === 'widget_add' || item.op === 'widget_slot_add'), implicitStructuralCompile: batch.operations.some(item => item.op === 'add_variable' || item.op === 'add_function' || item.op === 'widget_add' || item.op === 'widget_detach' || item.op === 'widget_slot_add' || item.op === 'widget_slot_clear' || item.op === 'widget_move' || item.op === 'component_add'), explicitCompile: batch.compileAfter, save: false });
+}

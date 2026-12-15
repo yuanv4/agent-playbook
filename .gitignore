@@ -5,3 +5,8 @@ node_modules
 coverage/
 .DS_Store
 lib/*.cjs
+native/**/Binaries/
+native/**/Intermediate/
+native/**/Saved/
+.vs/
+*.log

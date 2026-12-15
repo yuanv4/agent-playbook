@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "Version": 16,
+  "VersionName": "0.12.1",
+  "FriendlyName": "UE427 Editor Bridge",
+  "Description": "Approved C ABI query modules and explicitly requested Blueprint edits through a local JSON mailbox; no automatic save.",
+  "Category": "Editor",
+  "CanContainContent": false,
+  "IsBetaVersion": true,
+  "Installed": true,
+  "EnabledByDefault": true,
+  "Modules": [{ "Name": "UE427EditorBridge", "Type": "Editor", "LoadingPhase": "PostEngineInit" }]
+}

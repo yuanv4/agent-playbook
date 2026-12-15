@@ -1,34 +1,57 @@
 {
   "name": "dsh-pstack",
-  "description": "DeepSeek Harness adaptation of poteto's pstack. Skills and agents are generated from cursor/plugins; only the harness call layer is this repo's own code.",
-  "version": "0.3.0",
+  "description": "Game development workflows for DSH, with configurable role routing, workflow skills and a UE4.27 Editor bridge.",
+  "version": "1.0.0",
   "license": "MIT",
   "type": "module",
-  "main": "harness/pstack/dsh/dist/index.js",
-  "types": "harness/pstack/dsh/dist/index.d.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "files": [
-    "harness/pstack/dsh/dist",
-    "harness/pstack/dsh/generated",
+    "dist/",
+    "src/",
     "cordis.patch.yml",
+    "locale/",
+    "icon.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "docs/workflows/",
+    "skills/",
+    "native/UE427EditorBridge/Source/",
+    "native/UE427EditorBridge/UE427EditorBridge.uplugin",
+    "native/QueryRecipes/",
+    "scripts/generate-query-module.mjs"
   ],
   "exports": {
     ".": {
-      "types": "./harness/pstack/dsh/dist/index.d.ts",
-      "default": "./harness/pstack/dsh/dist/index.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
-    "./client": "./harness/pstack/dsh/dist/client.js",
+    "./core": "./src/core/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./asset-inventory": "./src/asset-inventory.mjs",
+    "./performance-evidence": "./src/performance-evidence.mjs",
+    "./client": "./dist/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "scripts": {
+    "test": "npm run test:router && npm run test:ue",
+    "test:pack": "node --test --test-isolation=none tests/package/*.test.mjs",
+    "test:performance": "node --test --test-isolation=none tests/performance-evidence.test.mjs",
+    "check:read": "node scripts/check-read-coverage.mjs",
+    "check:query": "node scripts/check-cpp-query.mjs",
+    "check:analysis-recipes": "node scripts/check-analysis-recipes.mjs --test",
+    "lint:invariants": "node scripts/lint-invariants.mjs",
+    "test:skills:host": "node scripts/test-runtime.mjs skills",
+    "test:skills:package": "npm run test:pack",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
-    "sync:skills": "node scripts/fetch-upstream.mjs && node scripts/generate-pstack-harness-trees.mjs",
-    "test": "npm run build && node --experimental-strip-types --test harness/pstack/dsh/tests/*.spec.ts",
-    "check": "node scripts/generate-pstack-harness-trees.mjs --check && npm run typecheck && npm run test",
-    "check:package": "node scripts/generate-pstack-harness-trees.mjs --check && npm run build && node scripts/smoke-package.mjs"
+    "test:ue": "node scripts/test-runtime.mjs ue",
+    "test:router": "node --experimental-strip-types --test --test-isolation=none tests/*.spec.ts",
+    "check": "npm run typecheck && npm run build && npm run lint:invariants && npm test",
+    "check:package": "npm run build && npm run test:pack",
+    "benchmark": "node --experimental-strip-types scripts/benchmark.mjs"
   },
   "engines": {
     "node": "^22.19.0 || >=24",
@@ -42,8 +65,9 @@
   "keywords": [
     "deepseek-harness",
     "dsh",
-    "pstack",
-    "poteto-mode"
+    "game-development",
+    "ue427",
+    "agent-routing"
   ],
   "dsh": {
     "bundle": {
@@ -51,12 +75,9 @@
     },
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-renderer",
-        "@deepseek-ai/dsh-client-ui-primitives",
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-ui-renderer"
       ],
       "platform": "web"
     }
@@ -64,18 +85,14 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.0",
     "@deepseek-ai/dsh-agent": ">=0.3.0-rc.1 <0.3.1",
-    "@deepseek-ai/dsh-api-remotes": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-atomic-write": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.1 <0.3.1",
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-client-ui-renderer": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-client-ui-slots": ">=0.3.0-rc.1 <0.3.1",
-    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-host-webserver": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1 <0.3.1",
-    "@deepseek-ai/dsh-settings": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-skill": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-subagent": ">=0.3.0-rc.1 <0.3.1",
     "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <0.3.1",
@@ -92,13 +109,7 @@
     "@deepseek-ai/dsh-client-connection": {
       "optional": true
     },
-    "@deepseek-ai/dsh-credentials": {
-      "optional": true
-    },
     "@deepseek-ai/dsh-llm": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-settings": {
       "optional": true
     },
     "@deepseek-ai/dsh-subagent": {
@@ -111,35 +122,24 @@
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.0",
     "@deepseek-ai/dsh-agent": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-api-remotes": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-api-session-controller": "0.3.0-rc.1",
     "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.1",
     "@deepseek-ai/dsh-client-locale": "0.3.0-rc.1",
     "@deepseek-ai/dsh-client-connection": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-client-store": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-model-selection": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.1",
     "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.1",
     "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.1",
     "@deepseek-ai/dsh-client-ui-session": "0.3.0-rc.1",
     "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-credentials": "0.3.0-rc.1",
     "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.1",
     "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-settings": "0.3.0-rc.1",
     "@deepseek-ai/dsh-skill": "0.3.0-rc.1",
     "@deepseek-ai/dsh-subagent": "0.3.0-rc.1",
     "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
     "@deepseek-ai/dsh-util-values": "0.3.0-rc.1",
     "@types/node": "^22.20.0",
-    "@types/semver": "^7.7.0",
     "@types/react": "~19.3.0",
     "react": "^19.3.1",
     "esbuild": "^0.27.3",
-    "semver": "^7.7.2",
-    "typescript": "^6.0.3",
-    "@deepseek-ai/dsh-scope": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.1",
-    "yaml": "^2.9.1"
-  }
+    "typescript": "^6.0.3"
+  },
+  "private": true
 }

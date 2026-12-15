@@ -1,0 +1,157 @@
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { toolDefinitions } from '../src/core/tools.js';
+import { assertDshSupportedSchema } from '../src/core/dsh-schema.mjs';
+import { contents, recipes, readCatalog } from '../src/reading/registry.mjs';
+import { BUILD_ID } from '../src/contract/wire.mjs';
+import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../src/ue427-static-check.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const errors = [];
+const check = (cond, msg) => { if (!cond) errors.push(msg); };
+
+function walk(dir, pred, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git') continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, pred, out);
+    else if (pred(full)) out.push(full);
+  }
+  return out;
+}
+
+// 1. UE4.27 C++ invariants: *.generated.h last #include, no UE5-only APIs, FGCObject implements AddReferencedObjects
+const cppCheck = checkUe427CppDirectory(join(root, 'native'), { baseDir: root });
+check(cppCheck.checkedFiles > 0, 'native/ must contain C++ source files');
+for (const issue of cppCheck.issues) check(false, issue.message);
+
+// 2. Runtime .uplugin module must not depend on Editor-only modules in .Build.cs
+const modCheck = checkUe427ModuleBoundaries(join(root, 'native'), { baseDir: root, allowEditorGuards: false });
+for (const issue of modCheck.issues) check(false, issue.message);
+
+// 3. Core / Offline layering isolation (core & reading never import DSH adapter; offline recipes never import client/bridge)
+const coreReadingFiles = [
+  ...walk(join(root, 'src/core'), p => /\.m?js$/.test(p)),
+  ...walk(join(root, 'src/reading'), p => /\.m?js$/.test(p)),
+];
+for (const file of coreReadingFiles) {
+  const rel = relative(root, file).replace(/\\/g, '/');
+  const text = readFileSync(file, 'utf8');
+  check(!/(?:from|import)\s+['"][^'"]*(?:adapters\/dsh|@deepseek-ai\/)/.test(text), `${rel}: core/reading layer must not depend on DSH adapter`);
+}
+const offlineFiles = [
+  join(root, 'src/performance-evidence.mjs'),
+  ...walk(join(root, 'src/reading/recipes/offline'), p => /\.m?js$/.test(p)),
+].filter(existsSync);
+for (const file of offlineFiles) {
+  const rel = relative(root, file).replace(/\\/g, '/');
+  const text = readFileSync(file, 'utf8');
+  check(!/(?:from|import)\s+['"][^'"]*(?:client\.js|bridge-manager\.js)['"]/.test(text), `${rel}: offline module must not import live editor client or bridge-manager`);
+}
+
+// 4. Tool schema & fail-closed boundaries (single source of truth in src/core/tools.js & registry.mjs)
+const expectedTools = [
+  ['ue427_search', 'read'],
+  ['ue427_read', 'read'],
+  ['ue427_inspect_runtime', 'read'],
+  ['ue427_edit', 'write'],
+  ['ue427_play', 'write'],
+  ['ue427_python', 'write'],
+  ['ue427_bridge', 'write'],
+  ['ue427_build', 'write'],
+];
+check(toolDefinitions.length === expectedTools.length, `expected ${expectedTools.length} tools, got ${toolDefinitions.length}`);
+for (const [name, effect] of expectedTools) {
+  const def = toolDefinitions.find(t => t.name === name);
+  check(Boolean(def), `missing tool definition: ${name}`);
+  if (def) {
+    check(def.effect === effect, `${name}: expected effect=${effect}, got ${def.effect}`);
+    check(def.parameters?.additionalProperties === false, `${name}: parameters.additionalProperties must be false`);
+  }
+}
+const bridgeDef = toolDefinitions.find(t => t.name === 'ue427_bridge');
+const expectedBridgeActions = ['status', 'preflight', 'check', 'verify', 'prepare', 'deploy'];
+const actualBridgeActions = bridgeDef?.parameters?.properties?.action?.enum ?? [];
+const buildDef = toolDefinitions.find(t => t.name === 'ue427_build');
+const expectedBuildActions = ['plan', 'check', 'compile', 'diagnose_log'];
+const actualBuildActions = buildDef?.parameters?.properties?.action?.enum ?? [];
+check(
+  expectedBuildActions.length === actualBuildActions.length && expectedBuildActions.every(a => actualBuildActions.includes(a)),
+  `ue427_build action enum mismatch: ${JSON.stringify(actualBuildActions)}`
+);
+check(
+  expectedBridgeActions.length === actualBridgeActions.length && expectedBridgeActions.every(a => actualBridgeActions.includes(a)),
+  `ue427_bridge action enum mismatch: ${JSON.stringify(actualBridgeActions)}`
+);
+for (const disabledId of ['registry', 'registry.discovery', 'registry.subpaths', 'static_mesh']) {
+  check(typeof contents[disabledId]?.disabled === 'string' && contents[disabledId].disabled.length > 0, `${disabledId} must remain fail-closed disabled`);
+}
+const editDef = toolDefinitions.find(t => t.name === 'ue427_edit');
+check(/binary32/i.test(editDef?.description ?? '') && /compil/i.test(editDef?.description ?? ''), 'ue427_edit description must document compile-before-CDO and exact raw binary32 float CAS rule');
+for (const def of toolDefinitions) {
+  try {
+    assertDshSupportedSchema(def.parameters, `${def.name}.parameters`);
+    if (def.output?.schema) assertDshSupportedSchema(def.output.schema, `${def.name}.output.schema`);
+  } catch (err) {
+    errors.push(err instanceof Error ? err.message : String(err));
+  }
+}
+const catalog = readCatalog();
+check(Object.keys(catalog.recipes ?? recipes).length >= Object.keys(recipes).length, 'readCatalog must expose all recipes');
+
+// 5. Native plugin version parity with wire BUILD_ID
+const bridgeUplugin = JSON.parse(readFileSync(join(root, 'native/UE427EditorBridge/UE427EditorBridge.uplugin'), 'utf8'));
+check(BUILD_ID.includes(bridgeUplugin.VersionName), `BUILD_ID (${BUILD_ID}) must include UE427EditorBridge VersionName (${bridgeUplugin.VersionName})`);
+
+// 6. package.json files entries must exist on disk
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+for (const entry of pkg.files ?? []) {
+  check(existsSync(join(root, entry)), `package.json files entry missing on disk: ${entry}`);
+}
+
+// 7. Remaining Markdown docs: no broken local links, no nonexistent npm scripts, no raw JSON parsing anti-patterns
+const pkgScripts = new Set(Object.keys(pkg.scripts ?? {}));
+const mdFiles = walk(root, p => p.endsWith('.md'));
+for (const mdFile of mdFiles) {
+  const rel = relative(root, mdFile).replace(/\\/g, '/');
+  const text = readFileSync(mdFile, 'utf8');
+  const withoutCodeBlocks = text.replace(/\`\`\`[\s\S]*?\`\`\`/g, '');
+  for (const [, rawTarget] of withoutCodeBlocks.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
+    const target = rawTarget.trim().replace(/^<|>$/g, '').split('#')[0].trim();
+    if (!target || /^(?:https?:|mailto:)/i.test(target)) continue;
+    const resolved = resolve(dirname(mdFile), target);
+    check(existsSync(resolved), `${rel}: broken markdown link -> ${rawTarget}`);
+  }
+  for (const [, scriptName] of text.matchAll(/\bnpm run ([a-zA-Z0-9:_-]+)/g)) {
+    check(pkgScripts.has(scriptName), `${rel}: references unknown npm script "${scriptName}"`);
+  }
+  check(!/ConvertFrom-Json|JSON\.parse\(await readFile/.test(text), `${rel}: contains forbidden raw receipt parsing anti-pattern`);
+}
+
+// 8. Performance evidence must retain aggregate floating-point overflow guard
+const perfSrc = readFileSync(join(root, 'src/performance-evidence.mjs'), 'utf8');
+check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-evidence.mjs: missing Number.isFinite(duration) overflow guard');
+
+// 9. Existing skills must stay concise (<= 4500 bytes) with valid frontmatter
+const skillFiles = walk(join(root, 'skills'), p => p.endsWith('SKILL.md'));
+for (const skillFile of skillFiles) {
+  const rel = relative(root, skillFile).replace(/\\/g, '/');
+  const bytes = statSync(skillFile).size;
+  check(bytes <= 4500, `${rel}: exceeds 4500 byte conciseness cap (${bytes} bytes)`);
+  const text = readFileSync(skillFile, 'utf8');
+  const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
+  check(Boolean(fm), `${rel}: missing YAML frontmatter`);
+  if (fm) {
+    const desc = fm.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? '';
+    check(desc.length > 0 && desc.length <= 500, `${rel}: description must be 1..500 chars`);
+    check(!/^whenToUse\s*:/m.test(fm), `${rel}: deprecated whenToUse frontmatter key`);
+  }
+}
+
+if (errors.length > 0) {
+  console.error('Invariant lint failed:\n' + errors.map(e => '  - ' + e).join('\n'));
+  process.exit(1);
+}
+console.log(`PASS: lint-invariants (${cppCheck.checkedFiles} C++ files, ${toolDefinitions.length} tools, ${mdFiles.length} docs, ${skillFiles.length} skills checked)`);

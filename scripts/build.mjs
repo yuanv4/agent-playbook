@@ -1,9 +1,5 @@
-/**
- * Build `harness/pstack/dsh/dist/`. DSH loads `harness/pstack/dsh/dist/index.js` for the Host and `harness/pstack/dsh/dist/client.js` for the
- * browser. Both are single-file bundles; `@deepseek-ai/*` stays external because
- * the running Harness provides those packages.
- */
-import { build } from 'esbuild'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const configPath = ts.findConfigFile('.', ts.sys.fileExists, 'tsconfig.json')
@@ -11,14 +7,14 @@ if (!configPath) throw new Error('tsconfig.json not found')
 const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
 if (configFile.error) throw new Error(ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n'))
 const config = ts.parseJsonConfigFileContent(configFile.config, ts.sys, '.')
-const declarationEntries = ['harness/pstack/dsh/src/index.ts', 'harness/pstack/dsh/src/plugin-config.ts']
+const declarationEntries = ['src/index.ts', 'src/plugin-config.ts']
 const program = ts.createProgram(declarationEntries, {
   ...config.options,
   noEmit: false,
   declaration: true,
   emitDeclarationOnly: true,
-  outDir: 'harness/pstack/dsh/dist',
-  rootDir: 'harness/pstack/dsh/src',
+  outDir: 'dist',
+  rootDir: 'src',
 })
 for (const entry of declarationEntries) {
   const sourceFile = program.getSourceFile(entry)
@@ -33,35 +29,26 @@ for (const entry of declarationEntries) {
   }
 }
 
-await build({
-  entryPoints: ['harness/pstack/dsh/src/index.ts'],
-  outfile: 'harness/pstack/dsh/dist/index.js',
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
-  external: ['@deepseek-ai/*'],
-  logLevel: 'warning',
-})
+// Use inherited stdio so builds work in hosts that disallow child-process pipes.
+const cli = fileURLToPath(import.meta.resolve('esbuild/bin/esbuild'))
+function bundle(...args) {
+  const options = ['--bundle', '--log-level=warning', ...args]
+  if (process.platform === 'win32') execFileSync(process.execPath, [cli, ...options], { stdio: 'inherit' })
+  else execFileSync(cli, options, { stdio: 'inherit' })
+}
 
-await build({
-  entryPoints: ['harness/pstack/dsh/src/client/index.tsx'],
-  outfile: 'harness/pstack/dsh/dist/client.js',
-  bundle: true,
-  platform: 'browser',
-  format: 'cjs',
-  jsx: 'automatic',
-  external: ['react', '@deepseek-ai/dsh-client-ui-primitives'],
-  banner: { js: `window.__ModuleLoader__.load({
+bundle('src/index.ts', '--outfile=dist/index.js', '--platform=node', '--format=esm',
+  '--external:@deepseek-ai/*', '--external:../src/adapters/*')
+bundle('src/client/index.tsx', '--outfile=dist/client.js', '--platform=browser', '--format=cjs',
+  '--jsx=automatic', '--external:react',
+  `--banner:js=window.__ModuleLoader__.load({
 	id: "dsh-pstack",
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
-		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });` },
-  footer: { js: `
+		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });`,
+  `--footer:js=
 		return module.exports;
 	}
-});` },
-  logLevel: 'warning',
-})
-console.log('built harness/pstack/dsh/dist/index.js and harness/pstack/dsh/dist/client.js')
+});`)
+console.log('built dist/index.js and dist/client.js')

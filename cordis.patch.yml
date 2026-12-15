@@ -1,4 +1,3 @@
-# Bundle layer for `dsh plugin add`. Package name, not a machine path.
 - insert:
     - id: dsh-pstack
       name: dsh-pstack

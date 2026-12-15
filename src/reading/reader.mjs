@@ -1,0 +1,367 @@
+import { createRequest } from '../request.mjs';
+import { queryIdentity, validateQuerySpec } from '../query/index.mjs';
+import { QUERY_VERSION, QUERY_POLICY, queryDigest } from './query-contract.mjs';
+import { parseOfflineReceipt } from '../protocol.mjs';
+import { runReadAnalysis } from '../read-analyses.mjs';
+import { projectFacts, projectionHints } from '../read-projection.mjs';
+import { queryWidgetReceipt } from '../widget-query.mjs';
+import { queryReceipt } from '../receipt-query.mjs';
+import { contents, recipes, readArguments, readCatalog, isOfflineRead, receiptKey, queryGapGuidance } from './registry.mjs';
+
+export { readArguments, isOfflineRead } from './registry.mjs';
+const bytes = value => Buffer.byteLength(JSON.stringify(value), 'utf8');
+const MAX_INPUT = 16 * 1024 * 1024;
+const TRUST = 'Receipt references are unauthenticated historical observations. Identity agreement does not prove origin, freshness, current residency or edit safety.';
+const nativeKeys = ['query', 'parameters', 'target', 'propertyNames', 'rowNames', 'sections', 'objectPaths', 'discover', 'readBudget', 'fieldSets', 'packagePath', 'recursive', 'assetClass', 'tagNames'];
+function nativeSelection(request) { return Object.fromEntries(nativeKeys.filter(k => request[k] !== undefined).map(k => [k, request[k]])); }
+export function planRead(input) {
+  const args = readArguments(input);
+  if (isOfflineRead(args)) return { args, offline: true };
+  const spec = contents[args.content];
+  if (spec.native) return { args, offline: false, native: true, request: createRequest({ operation: spec.operation, project: args.project, asset: args.target, session: args.session }) };
+  if (args.content === 'cpp.query') {
+    const ir = validateQuerySpec(args.query);
+    return { args, offline: false, request: { operation: 'cpp', view: 'query', project: args.project, asset: args.target, session: args.session }, queryPlan: { version: QUERY_VERSION, recipeId: 'cpp.query', queryHash: ir.queryHash ?? queryIdentity(args.query), spec: args.query } };
+  }
+  const wire = { operation: spec.operation, view: spec.view, project: args.project, asset: args.target, session: args.session };
+  if (spec.operation === 'read') {
+    const s = args.subject ?? { kind: 'object' };
+    wire.target = { kind: s.kind, ...(s.objectPath === undefined ? {} : { object_path: s.objectPath }), ...(s.expectedClass === undefined ? {} : { expected_class: s.expectedClass }), ...(s.rowName === undefined ? {} : { row_name: s.rowName }) };
+    wire.propertyNames = args.fields;
+    wire.discover = args.action === 'discover';
+    wire.readBudget = { max_depth: args.budget?.maxDepth ?? 8, max_elements: args.budget?.maxElements ?? 2048, max_bytes: args.budget?.maxBytes ?? 262144 };
+  } else {
+    if (spec.fields) wire.propertyNames = args.fields;
+    if (spec.rows) wire.rowNames = args.rows;
+    if (spec.fieldSets) wire.fieldSets = recipes[args.recipe]?.fieldSets ?? spec.fieldSets;
+    if (spec.operation === 'inspect_niagara') { wire.sections = args.selector?.sections; wire.objectPaths = args.selector?.objectPaths; }
+  }
+  const recipeId = args.recipe ?? args.content;
+  return { args, offline: false, request: createRequest(wire), queryPlan: { version: QUERY_VERSION, recipeId, queryHash: queryDigest({ version: QUERY_VERSION, recipeId, policy: QUERY_POLICY }) } };
+}
+const contentByKind = Object.freeze({ data_asset: 'data.asset', data_table: 'data.rows', material: 'material.graph', material_instance: 'material.overrides' });
+function sourceArguments(args, report) {
+  if (report.operation === 'query') report = report.result;
+  if (!args.inferContent || !contentByKind[report.asset_kind]) return args;
+  const content = contentByKind[report.asset_kind];
+  if (content === 'data.asset' && args.rows !== undefined) throw new TypeError('DataAsset does not accept rows');
+  if (args.cursor && args.cursor.content !== content) throw new TypeError('Cursor content does not match source asset kind');
+  return { ...args, content };
+}
+function reference(report, receiptPath, request) {
+  return { receiptPath, project: report.project, asset: report.asset, session: report.session, build: report.build_id, requestId: report.request_id, operation: request.operation, view: request.view, selection: nativeSelection(request) };
+}
+const blueprintCollections = ['graphs', 'widgets', 'animations', 'widget_animation_structure', 'generated_functions', 'contract_members', 'variables', 'authored_variables', 'authored_function_graphs'];
+function selectedReport(report, selected) {
+  return Object.fromEntries(Object.entries(report).map(([key, value]) => [key, blueprintCollections.includes(key) && !selected.includes(key) ? { state: 'not_selected' } : value]));
+}
+function rawFacts(report, content) {
+  switch (content) {
+    case 'cpp.query': return report.result;
+    case 'properties': return report.read;
+    case 'blueprint.defaults': return report.defaults;
+    case 'data.asset': case 'data.rows': return report.data;
+    case 'material.graph': case 'material.overrides': return report.material;
+    case 'niagara.structure': return report.niagara;
+    case 'world.actors': return report.world;
+    case 'registry.discovery': return report.discovery;
+    case 'registry.subpaths': return report.cached_subpaths;
+    case 'blueprint.graphs': return selectedReport(report, ['graphs']);
+    case 'blueprint.variables': return selectedReport(report, ['authored_variables', 'variables', 'contract_members']);
+    case 'blueprint.functions': return selectedReport(report, ['generated_functions', 'contract_members', 'authored_function_graphs']);
+    case 'widget.tree': return selectedReport(report, ['widgets']);
+    case 'widget.animations': return selectedReport(report, ['animations', 'widget_animation_structure']);
+    default: return report;
+  }
+}
+function choose(records, key, value) {
+  if (!Array.isArray(records)) return { status: 'unavailable', records: [] };
+  const matches = records.filter(r => r?.[key] === value);
+  return { status: matches.length === 1 ? 'found' : matches.length ? 'ambiguous' : 'unmatched', records: matches.length === 1 ? matches : [] };
+}
+function absentSelection(name, report, kind, matches = value => value === name) {
+  if (report[`unmatched_${kind}_names`]?.some(matches)) return { name, state: 'missing', reason: 'provider_unmatched' };
+  if (report[`unexamined_${kind}_names`]?.some(matches)) return { name, state: 'unexamined', reason: 'provider_unexamined' };
+  const requested = report[`requested_${kind}_names`];
+  if (Array.isArray(requested) && requested.length && !requested.some(matches)) return { name, state: 'not_selected', reason: 'not_in_source_selection' };
+  return { name, state: 'unavailable', reason: 'not_recorded_by_provider' };
+}
+// Data and Blueprint defaults use case-insensitive names. Exact property reads do not.
+function selectRecords(records, names, report, kind = 'property') {
+  if (!Array.isArray(records)) return names.map(name => ({ name, state: 'unavailable', reason: 'provider_collection_unavailable' }));
+  const byName = new Map();
+  for (const record of records) {
+    if (typeof record?.name !== 'string') continue;
+    const key = record.name.toLowerCase();
+    byName.set(key, byName.has(key) ? null : record);
+  }
+  return names.map(name => {
+    const key = name.toLowerCase();
+    const match = byName.get(key);
+    if (match === null) return { name, state: 'ambiguous', reason: `duplicate_${kind}_identity` };
+    return match ?? absentSelection(name, report, kind, value => value.toLowerCase() === key);
+  });
+}
+function selectFacts(args, report, raw, text, source, historical) {
+  const q = args.selector;
+  const common = { project: source.project, asset: source.asset, session: source.session, build: source.build, requestId: source.requestId, receiptPath: source.receiptPath, maxOutputBytes: args.maxOutputBytes };
+  if (args.content === 'widget.tree' && q?.widgetPath) {
+    const query = queryWidgetReceipt({ ...common, widgetPath: q.widgetPath }, text);
+    return { ...raw, widgets: query.status === 'found' ? raw.widgets.filter(w => w?.path === q.widgetPath) : [], selection: query };
+  }
+  if (args.content === 'blueprint.graphs' && q?.graphPath) {
+    const query = queryReceipt({ ...common, domain: 'graph', ...q }, text);
+    const graph = choose(raw.graphs, 'path', q.graphPath);
+    let records = graph.records;
+    if (q.nodePath && records.length) {
+      const node = choose(records[0].nodes, 'path', q.nodePath);
+      const pinKey = id => typeof id === 'string' ? id.replaceAll('-', '').toLowerCase() : id;
+      const nodes = q.pinId && node.records.length ? [{ ...node.records[0], pins: query.status === 'found' ? node.records[0].pins.filter(pin => pin && pinKey(pin.id) === pinKey(q.pinId)) : [] }] : node.records;
+      records = [{ ...records[0], nodes }];
+    }
+    return { ...raw, graphs: records, selection: query };
+  }
+  if (args.content === 'properties' && raw) {
+    const wanted = args.fields;
+    const records = Array.isArray(raw.fields) ? raw.fields : [];
+    return { ...raw, fields: wanted ? wanted.map(name => records.find(f => f.name === name) ?? absentSelection(name, { requested_property_names: raw.requested_fields, unexamined_property_names: raw.budget_exhausted ? raw.requested_fields : [] }, 'property')) : records };
+  }
+  if (args.content === 'niagara.structure' && q && raw && historical) {
+    const selected = { ...raw };
+    const sections = q.sections ?? report.requested_sections ?? ['system', 'emitters', 'renderers'];
+    const acquired = report.requested_sections ?? ['system', 'emitters', 'renderers'];
+    const keys = ['emitters', 'renderers', 'scripts', 'graphs'];
+    const requested = new Set(report.requested_object_paths.map(path => path.toLowerCase()));
+    const unmatched = new Set(report.unmatched_object_paths.map(path => path.toLowerCase()));
+    const records = q.objectPaths && keys.flatMap(key => Array.isArray(raw[key]) ? raw[key] : []);
+    const reachable = q.objectPaths?.map(path => {
+      const key = path.toLowerCase();
+      const matches = records.filter(record => record?.path?.toLowerCase() === key);
+      // A standalone script or emitter also appears in its own detail array.
+      if (raw.path?.toLowerCase() === key && !matches.some(record => record.class === raw.class)) matches.push(raw);
+      let state;
+      if (matches.length > 1) state = 'ambiguous';
+      else if (unmatched.has(key)) state = 'unmatched';
+      else if (matches.length || requested.has(key)) state = 'found';
+      else state = requested.size ? 'not_acquired' : 'unmatched';
+      const includeChildren = matches[0]?.class === '/Script/Niagara.NiagaraEmitter' || (!matches.length && requested.has(key));
+      return { path, key, state, includeChildren };
+    });
+    // A native emitter filter can include child scripts without emitting the parent.
+    const replay = reachable && requested.size > 0 && [...requested].every(key =>
+      unmatched.has(key) || reachable.some(item => item.key === key && item.state === 'found'));
+    for (const key of keys) {
+      if (!sections.includes(key)) selected[key] = { state: 'not_selected' };
+      else if (!acquired.includes(key)) selected[key] = { state: 'not_acquired', reason: 'not_in_source_selection' };
+      else if (reachable && !replay && Array.isArray(raw[key])) selected[key] = raw[key].filter(record => {
+        const path = record?.path?.toLowerCase();
+        return reachable.some(item => item.state === 'found' && (path === item.key || item.includeChildren && (path?.startsWith(`${item.key}.`) || path?.startsWith(`${item.key}:`))));
+      });
+    }
+    const systemKeys = [...new Set([...contents['niagara.structure'].fieldSets.system, ...(report.requested_field_sets?.system ?? []), 'emitter_handles', 'emitter_handles_available'])];
+    if (!sections.includes('system')) {
+      for (const key of systemKeys) if (Object.hasOwn(selected, key)) selected[key] = { state: 'not_selected' };
+    } else if (!acquired.includes('system')) {
+      for (const key of systemKeys) selected[key] = { state: 'not_acquired', reason: 'not_in_source_selection' };
+    }
+    selected.selection = { sections, ...(reachable ? { objectPaths: reachable.map(({ path, state }) => ({ path, state })) } : {}) };
+    return selected;
+  }
+  if (args.content === 'data.rows' && raw && (args.rows || args.fields)) {
+    const rows = args.rows ? selectRecords(raw.rows, args.rows, report, 'row') : raw.rows;
+    return { ...raw, rows: rows?.map(row => args.fields && Array.isArray(row?.properties) ? { ...row, properties: selectRecords(row.properties, args.fields, report) } : row) };
+  }
+  if (args.content === 'data.asset' && raw && args.fields) return { ...raw, properties: selectRecords(raw.properties, args.fields, report) };
+  if (args.content === 'blueprint.defaults' && raw && args.fields && (historical || args.projection)) {
+    const selected = object => object && { ...object, properties: selectRecords(object.properties, args.fields, report) };
+    return { ...raw, cdo: selected(raw.cdo), components: raw.components?.map(c => ({ ...c, effective_template: selected(c.effective_template) })) };
+  }
+  if (args.content === 'blueprint.variables' && historical) return { ...raw, graphs: { state: 'not_selected' }, generated_functions: { state: 'not_selected' } };
+  if (args.content === 'widget.animations' && q?.animationPath) {
+    const structure = report.widget_animation_structure;
+    const authored = structure?.authored ?? [], generated = structure?.generated ?? [];
+    const structural = [...authored, ...generated].filter(a => a.path === q.animationPath);
+    const legacy = (report.animations ?? []).filter(a => a.movie_scene_path === q.animationPath);
+    const count = structural.length || legacy.length;
+    const status = count === 1 ? 'found' : count ? 'ambiguous' : 'unmatched';
+    return { ...raw, animations: status === 'found' ? legacy : [], ...(structure ? { widget_animation_structure: { ...structure, authored: status === 'found' ? authored.filter(a => a.path === q.animationPath) : [], generated: status === 'found' ? generated.filter(a => a.path === q.animationPath) : [] } } : {}), selection: { status } };
+  }
+  if (args.content === 'world.actors' && q) {
+    const levels = q.levelPath ? choose(raw?.levels, 'object_path', q.levelPath) : { status: 'found', records: raw?.levels ?? [] };
+    let status = levels.status;
+    let selected = levels.records;
+    if (q.actorPath) {
+      const actor = choose(selected.flatMap(l => l.actors ?? []), 'object_path', q.actorPath);
+      status = actor.status;
+      selected = selected.filter(l => l.actors?.some(a => a.object_path === q.actorPath)).map(l => ({ ...l, actors: actor.records }));
+      if (q.componentPath && actor.records.length) {
+        const component = choose(actor.records[0].components, 'object_path', q.componentPath);
+        status = component.status;
+        selected = selected.map(l => ({ ...l, actors: l.actors.map(a => ({ ...a, components: component.records })) }));
+      }
+    }
+    return { ...raw, levels: selected, selection: { status } };
+  }
+  return raw;
+}
+function outputHints(payload, original, args) {
+  const projected = args.projection;
+  const hints = [];
+  for (const hint of projectionHints(projected ? payload.value : original)) {
+    let pointer = hint.pointer;
+    const window = projected && payload.selection?.window;
+    if (window?.unit === 'items' && pointer.startsWith('/')) {
+      const tokens = pointer.slice(1).split('/');
+      tokens[0] = String(Number(tokens[0]) + window.offset);
+      pointer = `/${tokens.join('/')}`;
+    }
+    const entry = { ...hint, pointer: (projected?.pointer ?? '') + pointer, ...(hint.pointer === '' && window ? { length: window.total } : {}) };
+    if (bytes([...hints, entry]) > 1024) break;
+    hints.push(entry);
+  }
+  return hints;
+}
+function pageResult(result, args, original) {
+  const payload = result.facts[args.content];
+  const preferred = ({ properties: 'fields', 'data.rows': 'rows', 'data.asset': 'properties', blueprint: 'graphs', 'blueprint.graphs': 'graphs', 'blueprint.variables': 'authored_variables', 'blueprint.functions': 'generated_functions', 'widget.tree': 'widgets', 'widget.animations': 'animations', 'world.actors': 'levels', 'material.graph': 'expressions', 'niagara.structure': 'emitters', 'registry.discovery': 'assets', 'registry.subpaths': 'paths' })[args.content];
+  const key = Array.isArray(payload) ? null : Array.isArray(payload?.[preferred]) ? preferred : undefined;
+  const records = key === null ? payload : key === undefined ? undefined : payload[key];
+  if (!records) {
+    if (args.cursor) throw new TypeError('This content has no pageable collection');
+    if (bytes(result) > args.maxOutputBytes) {
+      result.facts[args.content] = { state: 'omitted', reason: 'output_budget', sourceAvailable: true };
+      result.output.omissions.push({ content: args.content, reason: 'output_budget' });
+    }
+  } else if (bytes(result) > args.maxOutputBytes || args.cursor) {
+    const start = args.cursor?.offset ?? 0;
+    if (start > records.length) throw new TypeError('cursor offset exceeds source collection');
+    const selected = [];
+    const omitted = [];
+    result.facts[args.content] = key === null ? selected : { ...payload, [key]: selected };
+    result.output.page = { collection: key, offset: start, returned: 0, total: records.length };
+    let index = start;
+    for (; index < records.length; index++) {
+      selected.push(records[index]);
+      result.output.page.returned = selected.length;
+      if (bytes(result) + 768 > args.maxOutputBytes) {
+        selected.pop(); result.output.page.returned = selected.length;
+        if (selected.length === 0) { omitted.push({ index, reason: 'record_exceeds_output_budget' }); index++; }
+        break;
+      }
+    }
+    if (index < records.length) result.nextCursor = { content: args.content, offset: index, requestId: result.source.requestId, receiptKey: receiptKey({ ...args, source: result.source }) };
+    result.output.omissions.push(...omitted, ...(index < records.length ? [{ content: args.content, collection: key, reason: 'page_remaining', remaining: records.length - index }] : []));
+    if (bytes(result) > args.maxOutputBytes) {
+      result.facts[args.content] = { state: 'omitted', reason: 'output_budget', sourceAvailable: true };
+      result.output.omissions.push({ content: args.content, reason: 'metadata_exceeds_output_budget' });
+      delete result.nextCursor;
+    }
+  }
+  result.output.complete = result.output.omissions.length === 0;
+  if (!result.output.complete) {
+    delete result.nextProjection;
+    result.recovery = contents[args.content].analysis
+      ? { automaticRetry: false, nextAction: 'Pass source and relatedSources unchanged with smaller selector algorithm budgets or a higher maxOutputBytes. Analysis results are atomic and do not support cursors.' }
+      : result.nextCursor
+        ? { automaticRetry: false, nextAction: 'Pass source unchanged with nextCursor and preserve content and selections. Use projection for records marked oversized.' }
+        : { automaticRetry: false, nextAction: 'Pass source unchanged. Choose an exact projection from availableProjections; use offset and limit for strings or arrays. Retain the same offset and reduce limit if that window is omitted. Preserve content and selections. maxOutputBytes accepts up to 65536.', availableProjections: outputHints(payload, original, args) };
+    while (bytes(result) > args.maxOutputBytes && result.recovery.availableProjections?.length) result.recovery.availableProjections.pop();
+  } else if (result.nextProjection) result.recovery = { automaticRetry: false, nextAction: 'Pass source unchanged with the same content and selections, using nextProjection as projection for the next window.' };
+  if (bytes(result) > args.maxOutputBytes) throw new RangeError('Read identity and source metadata exceed maxOutputBytes; narrow the original acquisition or increase maxOutputBytes');
+  return result;
+}
+export function projectRead(args, report, source, text = JSON.stringify(report), historical = false, payloadOverride) {
+  if (report.operation === 'query' && args.content !== 'cpp.query') {
+    report = { ...report.result, query: report.query, ...(report.autoMaintenance ? { autoMaintenance: report.autoMaintenance } : {}) };
+    text = JSON.stringify(report);
+  }
+  if (['data.asset', 'data.rows', 'material.graph', 'material.overrides'].includes(args.content) && contentByKind[report.asset_kind] !== args.content) return boundedFailure({ content: args.content, status: 'not_applicable', identity: { project: report.project, asset: report.asset, session: report.session, build: report.build_id, requestId: report.request_id }, source, freshness: historical ? 'historical' : 'observed_during_request', facts: { [args.content]: { state: 'not_applicable', observedAssetKind: report.asset_kind } }, recovery: { automaticRetry: false, nextContent: contentByKind[report.asset_kind], nextAction: 'Pass source unchanged and set content to nextContent.' } }, args);
+  const payload = contents[args.content].analysis ? payloadOverride : rawFacts(report, args.content);
+  const selected = payload === undefined ? { state: 'unavailable', reason: 'provider_payload_absent' } : contents[args.content].analysis ? payload : selectFacts(args, report, payload, text, source, historical);
+  const projected = args.projection ? projectFacts(selected, args.projection) : undefined;
+  const result = {
+    identity: { project: report.project, asset: report.asset ?? source.asset, session: report.session, build: report.build_id, requestId: report.request_id },
+    action: args.action, content: args.content,
+    selection: { fields: args.fields, rows: args.rows, subject: args.subject, selector: args.selector, projection: args.projection },
+    facts: { [args.content]: projected?.facts ?? selected },
+    ...(projected?.nextProjection ? { nextProjection: projected.nextProjection } : {}),
+    source,
+    ...(args.relatedSources ? { relatedSources: args.relatedSources } : {}),
+    observation: Object.fromEntries(Object.entries(report).filter(([key]) => !['project', 'asset', 'session', 'build_id', 'request_id', 'scope', 'report_version', 'complete_for_scope', 'limitations', 'result', 'read', 'data', 'defaults', 'material', 'niagara', 'world', 'registry', 'static_mesh', 'discovery', 'cached_subpaths', 'graphs', 'widgets', 'animations', 'widget_animation_structure', 'generated_functions', 'contract_members', 'variables', 'authored_variables', 'authored_function_graphs'].includes(key))),
+    coverage: { scope: report.scope, reportVersion: report.report_version, completeForScope: report.complete_for_scope, partial: report.partial ?? report.read?.partial ?? payload?.partial, unordered: report.read?.unordered, budgetExhausted: report.read?.budget_exhausted, omissions: report.omissions, notSelected: Object.keys(contents).filter(id => id !== args.content && !contents[id].analysis), analyses: contents[args.content].analysis ? 'only_selected_analysis_requested' : 'not_selected', acquisitionBudget: report.read?.budget, outputSelectionReducesAcquisition: false },
+    freshness: historical ? 'historical' : 'observed_during_request',
+    limitations: [TRUST, ...(Array.isArray(report.limitations) ? report.limitations : [])],
+    output: { maxBytes: args.maxOutputBytes, complete: true, omissions: [] },
+  };
+  if (args.content === 'properties' && payload?.fields?.some(field => field.state === 'missing' || field.state === 'omitted' || field.state === 'unexamined')) result.recovery = { automaticRetry: false, nextAction: 'Discover the resident target schema and choose available fields explicitly.', suggestedCall: { action: 'discover', project: args.project, target: args.target, content: 'properties', ...(args.subject ? { subject: args.subject } : {}) }, ...(payload.fields.some(field => field.state === 'missing') ? queryGapGuidance : {}) };
+  return pageResult(result, args, selected);
+}
+function boundedFailure(result, args) {
+  if (bytes(result) <= args.maxOutputBytes) return result;
+  return { content: args.content, status: 'failed', error: { code: 'output_budget', message: 'Failure identity, source or diagnostic exceeds maxOutputBytes.' }, output: { complete: false, omissions: [{ state: 'omitted', reason: 'output_budget', fields: ['diagnostic', 'source'] }] }, recovery: { automaticRetry: false, nextAction: 'Increase maxOutputBytes and pass the unchanged original arguments explicitly.' } };
+}
+function recovery(args, error) {
+  const nextAction = args.source
+    ? 'Check the unchanged source reference and expected identity, or acquire a new receipt explicitly.'
+    : error.nativeError === 'level_not_resident'
+      ? 'The target is a .umap level that is not currently open/resident in the Editor. Open the map in the Editor first, then retry ue427_read with content="blueprint.structure" and the map long package path.'
+      : error.nativeError === 'level_script_blueprint_absent'
+        ? 'The resident .umap level has no LevelScriptBlueprint authored on its PersistentLevel.'
+        : args.content === 'blueprint.structure'
+          ? 'Inspect the result and bridge status before explicitly requesting another read; loading can have side effects.'
+          : 'Check discovery and bridge status. If the asset is not resident, open it explicitly in the Editor before a new read.';
+  return { content: args.content, status: 'failed', error: Object.fromEntries(Object.entries({ code: error.code ?? 'read_failed', diagnostic: error.diagnostic, message: error.message, requestId: error.requestId, session: error.session, receiptPath: error.receiptPath, nativeError: error.nativeError, report: error.report, recovery: error.recovery }).filter(([, value]) => value !== undefined)), recovery: { automaticRetry: false, ...(args.content === 'blueprint.structure' ? {} : queryGapGuidance), nextAction, ...(args.content === 'properties' && !args.source ? { suggestedCall: { project: args.project, target: args.target, action: 'discover', ...(args.subject ? { subject: args.subject } : {}) } } : {}) }, ...(args.source ? { source: args.source, freshness: 'historical' } : {}) };
+}
+export async function executeRead(plan, { acquire, readReceipt, prepareQuery }, { signal } = {}) {
+  const { args } = plan;
+  signal?.throwIfAborted();
+  if (args.action === 'discover' && !args.target && !args.source) {
+    const catalog = readCatalog(args.catalogContent);
+    if (bytes(catalog) <= args.maxOutputBytes) return catalog;
+    return { action: 'discover', freshness: 'offline_catalog', contents: catalog.contents.map(({ id, availability }) => ({ id, availability })), recipes: Object.keys(catalog.recipes), output: { complete: false, omissions: [{ state: 'omitted', reason: 'output_budget', fields: ['parameter_schemas', 'examples', 'recipe_fields'] }] }, recovery: { automaticRetry: false, nextAction: 'Discover with a specific content and maxOutputBytes:65536 for its complete parameter schema and examples.' } };
+  }
+  try {
+    if (args.source) {
+      if (typeof readReceipt !== 'function') throw new TypeError('Host readReceipt is required');
+      const source = args.source;
+      const allowed = new Set(nativeKeys);
+      if (Object.keys(source.selection).some(key => !allowed.has(key))) throw new TypeError('Invalid original native selection');
+      const request = { ...source.selection, operation: source.operation, view: source.view, project: source.project, asset: ['read', 'query'].includes(source.operation) ? source.asset.split('.')[0] : source.asset, session: source.session, ...(source.operation === 'read' ? { loadIfNeeded: false } : {}) };
+      const text = await readReceipt(source.receiptPath, { signal, maxInputBytes: MAX_INPUT });
+      signal?.throwIfAborted();
+      if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > MAX_INPUT) throw new RangeError('Source receipt exceeds the UTF-8 input budget');
+      const report = parseOfflineReceipt(text, { request, requestId: source.requestId, build: source.build });
+      const resolved = sourceArguments(args, report);
+      if (contents[resolved.content].analysis) {
+        const payload = await runReadAnalysis(resolved, { readReceipt, signal, primary: { text, report } });
+        signal?.throwIfAborted();
+        return projectRead(resolved, report, source, text, true, payload);
+      }
+      return projectRead(resolved, report, source, text, true);
+    }
+    if (plan.native) {
+      const acquired = await acquire(plan.request, { signal }); signal?.throwIfAborted();
+      if (acquired.report?.status !== 'ok') return boundedFailure({ content: args.content, status: acquired.report?.status ?? 'failed', diagnostic: acquired.report, receiptPath: acquired.receiptPath, recovery: { automaticRetry: false, nextAction: 'Check the bridge and resident target before requesting a new read.' } }, args);
+      const report = acquired.report;
+      const result = { content: args.content, status: 'ok', freshness: 'live', identity: { project: report.project, asset: report.asset, session: report.session, build: report.build_id, requestId: report.request_id }, facts: { [args.content]: { scope: report.scope, asset_kind: report.asset_kind, ...(report.blueprint_object_path !== undefined ? { blueprint_object_path: report.blueprint_object_path } : {}), widget_tree: report.widget_tree, component_templates: report.component_templates, parent_class: report.parent_class, dirty: report.dirty, target_was_resident: report.target_was_resident, target_load_attempted: report.target_load_attempted, target_loaded_by_request: report.target_loaded_by_request, dependency_load_side_effects_possible: report.dependency_load_side_effects_possible, saved: report.saved, variables: report.variables, graphs: report.graphs, truncated: report.truncated, complete_for_scope: report.complete_for_scope } }, receiptPath: acquired.receiptPath, output: { maxBytes: args.maxOutputBytes, complete: report.complete_for_scope, omissions: report.truncated ? [{ state: 'omitted', reason: 'native_structure_limit' }] : [] } };
+      if (bytes(result) > args.maxOutputBytes) return boundedFailure({ content: args.content, status: 'failed', error: { code: 'output_budget', message: 'Structure exceeds maxOutputBytes; inspect the retained receipt or increase maxOutputBytes.' }, receiptPath: acquired.receiptPath, output: { complete: false, omissions: [{ state: 'omitted', reason: 'output_budget', fields: ['facts'] }] } }, args);
+      return result;
+    }
+    if (typeof prepareQuery !== 'function') throw Object.assign(new Error('An approved query artifact resolver is required. No legacy acquisition was attempted.'), { code: 'query_artifact_unavailable' });
+    const artifact = await prepareQuery(plan.queryPlan, { signal });
+    signal?.throwIfAborted();
+    for (const [key, value] of Object.entries(args.query?.expectedRuntime ?? {})) {
+      if (key !== 'session' && artifact[key] !== value) throw Object.assign(new Error(`Query expected runtime ${key} mismatch`), { code: 'query_runtime_mismatch' });
+    }
+    const parameters = Object.fromEntries(Object.entries(plan.request).filter(([key, value]) => !['project', 'asset', 'session'].includes(key) && value !== undefined));
+    if (args.query) Object.assign(parameters, { querySpec: args.query });
+    const request = createRequest({ operation: 'query', view: 'query', project: args.project, asset: args.target, session: args.session ?? args.query?.expectedRuntime?.session, query: { version: QUERY_VERSION, recipeId: plan.queryPlan.recipeId, queryHash: plan.queryPlan.queryHash, artifact }, parameters });
+    const acquired = await acquire(request, { signal });
+    signal?.throwIfAborted();
+    if (acquired.report?.status !== 'ok') return boundedFailure({ content: args.content, status: acquired.report?.status ?? 'failed', facts: { [args.content]: { state: 'unavailable' } }, diagnostic: acquired.report, receiptPath: acquired.receiptPath, recovery: { automaticRetry: false, ...queryGapGuidance, nextAction: acquired.report?.nextAction ?? 'Check bridge status and resolve the reported failure before explicitly requesting a new read.' } }, args);
+    return projectRead(args, acquired.report, reference(acquired.report, acquired.receiptPath, request));
+  } catch (error) {
+    if (signal?.aborted || error.code === 'cancelled') throw error;
+    return boundedFailure(recovery(args, error), args);
+  }
+}

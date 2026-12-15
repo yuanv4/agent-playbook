@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const historicalAnalysisPaths = ['graph-link-index', 'widget-tree-index', 'widget-event-index', 'widget-first-hop', 'widget-animation-index', 'blueprint-variable-index', 'blueprint-variable-diff', 'widget-tree-diff', 'data-asset-field-index', 'data-table-field-index', 'niagara-structure-index', 'material-parent-evidence', 'world-relationships', 'world-collision-index', 'world-collision-diff', 'world-render-diff', 'world-scene-visibility-diff', 'world-relative-transform-diff', 'world-dependencies', 'registry-consistency', 'registry-metadata-diff', 'impact-graph'];
+
+const name = 'dsh-pstack';
+const independent = {
+  'asset-inventory': 'inventoryAssets',
+  'performance-evidence': 'analyzePerformanceEvidence',
+};
+
+test('package exposes unified reading and retains independent filesystem and edit APIs', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
+  assert.ok(manifest.files.includes('src/'));
+  assert.equal(typeof (await import(name)).apply, 'function');
+  const core = await import(`${name}/core`);
+  assert.equal(typeof core.createUE427Service, 'function');
+  assert.equal(typeof core.planRead, 'function');
+  for (const [path, symbol] of Object.entries(independent)) {
+    const module = await import(`${name}/${path}`);
+    assert.equal(typeof module[symbol], 'function', `${path}: ${symbol}`);
+  }
+  for (const old of ['receipt-query', 'widget-query', 'widget-add-preview', 'blueprint-default-preview', 'blueprint-graph-preview', 'blueprint-link-preview', 'blueprint-edit-draft', ...historicalAnalysisPaths]) {
+    await assert.rejects(import(`${name}/${old}`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+    assert.equal(Object.hasOwn(manifest.exports, `./${old}`), false);
+  }
+  assert.match(await readFile(new URL(import.meta.resolve(`${name}/icon`)), 'utf8'), /<svg\b/);
+  for (const locale of ['en', 'zh']) {
+    const module = await import(`${name}/locale/${locale}.json`, { with: { type: 'json' } });
+    assert.equal(typeof module.default, 'object');
+  }
+  await assert.rejects(import(`${name}/src/protocol.mjs`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+});
