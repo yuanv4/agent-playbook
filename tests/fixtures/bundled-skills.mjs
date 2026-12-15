@@ -11,7 +11,6 @@ export const manualSkills = [
   'architect',
   'benchmark-checklist',
   'how',
-  'playbook',
   'swarm',
   'tdd',
   'typescript-best-practices',
@@ -22,7 +21,7 @@ export const allSkills = [...ueSkills, ...manualSkills].sort();
 
 export function skillRoot(name) {
   if (ueSkills.includes(name)) return 'workflows/ue427';
-  return name === 'playbook' ? 'skills' : 'workflows/pstack';
+  return 'workflows/pstack';
 }
 
 export const skillRoots = [...new Set(allSkills.map(skillRoot))];

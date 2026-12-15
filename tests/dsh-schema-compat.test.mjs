@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { toolDefinitions } from '../src/core/tools.js';
+import { rawToolDefinitions, toolDefinitions } from '../src/core/tools.js';
 import { assertDshSupportedSchema, toDshSupportedSchema } from '../src/core/dsh-schema.mjs';
 
 test('all 8 ue427_* tool schemas satisfy DSH PTC JSON Schema subset', () => {
   assert.equal(toolDefinitions.length, 8);
+  assert.deepEqual(toolDefinitions.map(d => d.name), rawToolDefinitions.map(d => d.name));
+  for (const [i, def] of rawToolDefinitions.entries()) {
+    assert.equal(toolDefinitions[i].description, def.description);
+    assert.deepEqual(toolDefinitions[i].parameters, toDshSupportedSchema(def.parameters));
+  }
   for (const def of toolDefinitions) {
     assert.doesNotThrow(
       () => assertDshSupportedSchema(def.parameters, `${def.name}.parameters`),

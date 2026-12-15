@@ -1,0 +1,19 @@
+文件编号,文件,原始字节,交付字节,处理,离线 A 读取,离线 B 读取,离线 C 读取,技能 A 读取,技能 B 读取,技能 C 读取,读取未返回正文,说明
+1,AGENTS.md,3400,0,移除根指令，原稿封存,0,3,0,0,0,0,4,A 原文注入 6 次，B 片段注入 6 次，C 空文件。成功打开均为 B 的片段。
+2,README.md,8612,7782,精简公开说明，保留权限和验证前提,0,0,0,0,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+3,docs/archive/playbook.md,1851,1851,维持归档，不注册不打包,0,0,0,0,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+4,docs/cli.md,9359,8010,精简公开说明，保留权限和验证前提,0,0,0,0,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+5,docs/workflows/ue427-reference.md,3632,3632,保留交付内容，字节不变,0,0,0,0,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+6,workflows/pstack/architect/SKILL.md,2642,2642,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+7,workflows/pstack/benchmark-checklist/SKILL.md,2044,2044,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+8,workflows/pstack/how/SKILL.md,1341,1341,保留交付内容，字节不变,0,0,0,3,0,0,1,仅 A 可访问，B/C 数值不用于衡量文件价值。
+9,workflows/pstack/swarm/SKILL.md,3462,3462,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+10,workflows/pstack/tdd/SKILL.md,1262,1262,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+11,workflows/pstack/typescript-best-practices/SKILL.md,3354,3354,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+12,workflows/pstack/why/SKILL.md,1033,1033,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+13,workflows/ue427/ue427-bridge/SKILL.md,2200,2200,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+14,workflows/ue427/ue427-build-package/SKILL.md,2409,2409,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+15,workflows/ue427/ue427-develop/SKILL.md,4449,4449,保留交付内容，字节不变,0,0,0,3,0,0,1,仅 A 可访问，B/C 数值不用于衡量文件价值。
+16,workflows/ue427/ue427-diagnose/SKILL.md,2422,2422,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+17,workflows/ue427/ue427-diagnose/references/performance.md,4770,4770,保留交付内容，字节不变,0,0,0,0,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。
+18,workflows/ue427/ue427-system-change/SKILL.md,2345,2345,保留交付内容，字节不变,0,0,0,2,0,0,0,仅 A 可访问，B/C 数值不用于衡量文件价值。

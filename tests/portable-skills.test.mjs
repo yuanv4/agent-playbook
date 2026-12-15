@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir, access } from 'node:fs/promises';
+import { readFile, readdir, access, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { runNode } from './subprocess.mjs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseSkillMarkdown } from '../src/workflows.mjs';
 import { allSkills, skillFile, skillRoots, ueSkills } from './fixtures/bundled-skills.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -94,8 +97,34 @@ async function validateSkill(folder) {
   return name;
 }
 
+test('parseSkillMarkdown handles frontmatter flags and rejects invalid metadata', () => {
+  const parsed = parseSkillMarkdown(
+    '---\nname: demo-skill\ndescription: "Demo desc"\nwhenToUse: When testing\ndisable-model-invocation: true\nuser-invocable: false\n---\n\n# Body\n',
+    'fallback'
+  );
+  assert.deepEqual(parsed, {
+    frontmatter: {
+      name: 'demo-skill',
+      description: 'Demo desc',
+      whenToUse: 'When testing',
+      modelInvocable: false,
+      userInvocable: false,
+    },
+    content: '# Body',
+  });
+  assert.equal(parseSkillMarkdown('no frontmatter', 'fallback'), undefined);
+  assert.equal(parseSkillMarkdown('---\nname: Bad_Name\ndescription: x\n---\nbody', 'fallback'), undefined);
+  const header = '---\nname: how\ndescription: Test\n';
+  const duplicate = header + 'disable-model-invocation: false\ndisable-model-invocation: true\n---\nbody';
+  assert.equal(parseSkillMarkdown(duplicate), undefined);
+  const nested = header + 'metadata:\n  name: example\n  disable-model-invocation: true\n---\nbody';
+  const { frontmatter } = parseSkillMarkdown(nested);
+  assert.equal(frontmatter.name, 'how');
+  assert.equal(frontmatter.modelInvocable, true);
+});
+
 test('portable skills have discoverable metadata and resolvable bundled references', async () => {
-  const files = [...await filesUnder(root, 'skills/'), ...await filesUnder(root, 'workflows/')];
+  const files = await filesUnder(root, 'workflows/');
   const entries = files.filter(file => file.endsWith('/SKILL.md'));
   assert.deepEqual(entries.sort(), allSkills.map(skillFile).sort());
   await Promise.all(allSkills.map(validateSkill));
@@ -132,6 +161,19 @@ test('skill contract rejects invalid metadata and trigger examples', () => {
 const installation = process.env.DSH_INSTALL_DIR;
 
 test('installed DSH discovers and loads portable skills from the configured skill roots', { skip: !installation }, async () => {
+  await verifyRoots(fileURLToPath(root), skillRoots.map(dir => fileURLToPath(new URL(dir, root))));
+});
+
+test('installed DSH loads exported project skills outside the repository', { skip: !installation }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ue427-dsh-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const cwd = join(dir, '示例 project');
+  const result = runNode([fileURLToPath(new URL('scripts/export-skills.mjs', root)), 'dsh', cwd], { cwd: dir });
+  assert.equal(result.status, 0, result.stderr);
+  await verifyRoots(cwd, [join(cwd, '.agents', 'skills')]);
+});
+
+async function verifyRoots(cwd, customSkillDirs) {
   const requireInstalled = createRequire(join(installation, 'package.json'));
   const { Context } = await import(pathToFileURL(requireInstalled.resolve('@deepseek-ai/cordis')));
   const { FileSystemSkillProvider } = await import(pathToFileURL(requireInstalled.resolve('@deepseek-ai/dsh-skill-filesystem')));
@@ -139,11 +181,11 @@ test('installed DSH discovers and loads portable skills from the configured skil
   const controller = new AbortController();
   const provider = new FileSystemSkillProvider(ctx, { signal: controller.signal, invalidate() {} }, {
     includeDefaultRoots: false,
-    customSkillDirs: skillRoots.map(dir => fileURLToPath(new URL(dir, root))),
+    customSkillDirs,
     watch: false,
   });
   try {
-    const options = { cwd: fileURLToPath(root), signal: controller.signal };
+    const options = { cwd, signal: controller.signal };
     const observation = await provider.list(options);
     const candidates = Array.isArray(observation) ? observation : observation.candidates;
     if (!Array.isArray(observation)) assert.equal(observation.complete, true);
@@ -167,4 +209,4 @@ test('installed DSH discovers and loads portable skills from the configured skil
     await provider.dispose();
     await ctx.fiber.dispose();
   }
-});
+}

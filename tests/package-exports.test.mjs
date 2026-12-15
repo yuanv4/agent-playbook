@@ -16,7 +16,12 @@ test('package exposes unified reading and retains independent filesystem and edi
   const patch = await readFile(new URL(import.meta.resolve(`${name}/cordis.patch.yml`)), 'utf8');
   assert.match(patch, /- id: dsh-playbook\s+name: dsh-playbook\s*$/);
   assert.ok(manifest.files.includes('src/'));
-  assert.equal(typeof (await import(name)).apply, 'function');
+  const plugin = await import(name);
+  assert.equal(typeof plugin.apply, 'function');
+  assert.equal(plugin.Config, undefined);
+  assert.equal(manifest.dsh.client, undefined);
+  assert.equal(manifest.exports['./client'], undefined);
+  assert.doesNotMatch(Object.keys({ ...manifest.devDependencies, ...manifest.peerDependencies }).join(' '), /react|dsh-client-|dsh-subagent|dsh-host-webserver/);
   const core = await import(`${name}/core`);
   assert.equal(typeof core.createUE427Service, 'function');
   assert.equal(typeof core.planRead, 'function');
@@ -32,7 +37,8 @@ test('package exposes unified reading and retains independent filesystem and edi
   for (const locale of ['en', 'zh']) {
     const module = await import(`${name}/locale/${locale}.json`, { with: { type: 'json' } });
     assert.equal(module.default.meta.title, locale === 'zh' ? '个人工作手册' : 'Personal playbook');
-    assert.match(module.default.meta.description, /\/playbook\b/);
+    assert.match(module.default.meta.description, /UE4\.27/);
+    assert.doesNotMatch(module.default.meta.description, /\/playbook\b|角色|\broles?\b/i);
   }
   await assert.rejects(import(`${name}/src/protocol.mjs`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
 });

@@ -8,10 +8,7 @@
     "declaration": true,
     "noEmit": true,
     "rootDir": ".",
-    "types": ["node"],
-    "allowImportingTsExtensions": true,
-    "rewriteRelativeImportExtensions": true
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["src/client", "dist"]
+  "include": ["src/index.ts"]
 }

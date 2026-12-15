@@ -1,14 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import manifest from '../package.json' with { type: 'json' }
 
 const configPath = ts.findConfigFile('.', ts.sys.fileExists, 'tsconfig.json')
 if (!configPath) throw new Error('tsconfig.json not found')
 const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
 if (configFile.error) throw new Error(ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n'))
 const config = ts.parseJsonConfigFileContent(configFile.config, ts.sys, '.')
-const declarationEntries = ['src/index.ts', 'src/plugin-config.ts']
+const declarationEntries = ['src/index.ts']
 const program = ts.createProgram(declarationEntries, {
   ...config.options,
   noEmit: false,
@@ -40,16 +39,4 @@ function bundle(...args) {
 
 bundle('src/index.ts', '--outfile=dist/index.js', '--platform=node', '--format=esm',
   '--external:@deepseek-ai/*', '--external:../src/adapters/*')
-bundle('src/client/index.tsx', '--outfile=dist/client.js', '--platform=browser', '--format=cjs',
-  '--jsx=automatic', '--external:react',
-  `--banner:js=window.__ModuleLoader__.load({
-	id: ${JSON.stringify(manifest.name)},
-	factory: (require) => {
-		var module = { exports: {} };
-		var exports = module.exports;
-		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });`,
-  `--footer:js=
-		return module.exports;
-	}
-});`)
-console.log('built dist/index.js and dist/client.js')
+console.log('built dist/index.js')

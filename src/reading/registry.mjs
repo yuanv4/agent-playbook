@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { publicQuerySchema, validateQuerySpec } from '../query/index.mjs';
+import { publicQuerySchema, validateQuerySpec } from '../query/policy.mjs';
 import { queryRequestData, logicalQueryRequest } from './query-contract.mjs';
 import { createHash } from 'node:crypto';
 import { snapshot } from '../edit-operations.mjs';

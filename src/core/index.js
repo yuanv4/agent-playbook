@@ -46,7 +46,7 @@ export function editSchemaLookup(args) {
 }
 
 /** Policy callbacks must return true to approve communication or writes. */
-export function createUE427Service({ editorRequest = defaultEditorRequest, manageBridge = defaultManageBridge, readReceipt, listDirectory, policy, prepareQuery, queryManifestPath } = {}) {
+export function createUE427Service({ editorRequest = defaultEditorRequest, manageBridge = defaultManageBridge, readReceipt, listDirectory, policy, prepareQuery, queryManifestPath, buildDependencies } = {}) {
   if (typeof editorRequest !== 'function') throw new TypeError('editorRequest is required');
   if (typeof manageBridge !== 'function') throw new TypeError('manageBridge is required');
   if (!policy || typeof policy.authorize !== 'function' || typeof policy.assertWritable !== 'function') {
@@ -114,7 +114,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
           : `Compile UE4.27 project ${parsed.project} (target=${parsed.target ?? 'auto'}, platform=${parsed.platform}, config=${parsed.configuration}).` +
             (parsed.closeEditor ? ` Request a normal Editor exit before UBT${parsed.reopenEditor ? ' and reopen after success' : ''}.` : ''),
       });
-      return runBuildTool(parsed, { editorRequest }, { signal });
+      return runBuildTool(parsed, { ...buildDependencies, editorRequest }, { signal });
     }
     if (toolName === 'ue427_bridge') {
       const input = snapshot(args);

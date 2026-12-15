@@ -9,6 +9,7 @@ import { snapshot } from './edit-operations.mjs';
 import { CODES } from './errors.mjs';
 import { checkUe427Project } from './ue427-static-check.mjs';
 import { diagnoseBuildLogFile } from './build-diagnostics.mjs';
+import { withBuildLock } from './build-lock.mjs';
 import { OPERATION_CAPABILITIES } from './contract/wire.mjs';
 import { createRequest, statusRequest } from './request.mjs';
 import { isCompatibleBridge } from './bridge-compatibility.js';
@@ -19,7 +20,6 @@ const ACTIONS = Object.freeze(['plan', 'check', 'compile', 'diagnose_log']);
 const PLATFORMS = Object.freeze(['Win64', 'Android']);
 const CONFIGURATIONS = Object.freeze(['Development', 'DebugGame', 'Shipping']);
 const MODES = Object.freeze(['auto', 'ubt', 'live_coding']);
-const activeBuilds = new Set();
 
 export const BUILD_READ_ACTIONS = Object.freeze(['plan', 'check', 'diagnose_log']);
 
@@ -79,6 +79,7 @@ export function parseBuildParams(input) {
   if (!PLATFORMS.includes(platform)) throw new TypeError('invalid build platform');
   if (!CONFIGURATIONS.includes(configuration)) throw new TypeError('invalid build configuration');
   if (!MODES.includes(mode)) throw new TypeError('invalid build mode');
+  if (mode === 'live_coding' && value.headerChanged === true) throw new TypeError('Reflected header changes require UBT. Choose the build mode explicitly.');
 
   if (value.target !== undefined && (!isSafeString(value.target, 128) || !/^[A-Za-z0-9_]+$/.test(value.target))) {
     throw new TypeError('invalid build target');
@@ -158,32 +159,34 @@ async function defaultCloseEditor(pids, signal) {
   await exec('powershell.exe', encoded(script), { windowsHide: true, timeout: 20000, signal });
 }
 
-async function defaultRunProcess(command, args, { cwd, timeoutMs, signal, logPath }) {
-  const script = `$ErrorActionPreference='Stop'; & ${[command, ...args].map(psQuote).join(' ')}; exit $LASTEXITCODE`;
+async function defaultRunProcess(lock, command, args, { cwd, timeoutMs, signal, logPath }) {
+  // On Windows a killed PowerShell wrapper can exit with code 1 while UBT is still running.
+  const finished = path.join(lock.owner, 'finished');
+  const build = `$ErrorActionPreference='Stop'; & ${[command, ...args].map(psQuote).join(' ')}; exit $LASTEXITCODE`;
+  // Start-Process -Wait covers the whole tree, including work that outlives Build.bat.
+  const script = `$ErrorActionPreference='Stop'; $job = Start-Process -Wait -PassThru -NoNewWindow ` +
+    `-FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '${encoded(build).join(' ')}'; ` +
+    `[IO.File]::Open(${psQuote(finished)}, 'CreateNew').Close(); exit $job.ExitCode`;
   const log = await fs.open(logPath, 'wx');
   try {
     signal?.throwIfAborted();
-    return await new Promise((resolve, reject) => {
+    const result = await new Promise((resolve, reject) => {
       const child = spawn('powershell.exe', encoded(script), { cwd, signal, windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
+      lock.pending = Boolean(child.pid);
       let timedOut = false;
       const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
-      child.once('error', reject);
+      child.once('error', error => { clearTimeout(timer); reject(error); });
       child.once('close', code => {
         clearTimeout(timer);
-        resolve({ exitCode: timedOut ? 124 : (code ?? 1), timedOut });
+        resolve({ exitCode: timedOut ? 124 : code, timedOut });
       });
     });
+    result.confirmed = await fs.unlink(finished).then(() => true, () => false);
+    return result;
   } finally { await log.close(); }
 }
 
-export function assertLiveCodingReceipt(value, request) {
-  if (!value || typeof value !== 'object') throw new Error('invalid live coding receipt');
-  if (value.action !== request.liveCoding?.action) throw new Error('live coding action mismatch');
-  if (typeof value.available !== 'boolean' || typeof value.enabled_for_session !== 'boolean' || typeof value.has_started !== 'boolean' ||
-      (Object.hasOwn(value, 'compile_supported') && typeof value.compile_supported !== 'boolean')) {
-    throw new Error('invalid live coding status fields');
-  }
-}
+export { assertLiveCodingReceipt } from './live-coding-receipt.mjs';
 
 export async function runBuildTool(rawArgs, deps = {}, { signal } = {}) {
   const args = parseBuildParams(rawArgs);
@@ -196,12 +199,21 @@ export async function runBuildTool(rawArgs, deps = {}, { signal } = {}) {
     return { action: 'check', ...checkUe427Project(args.project) };
   }
 
+  if (args.action === 'plan') return runBuild(args, deps, signal);
+  signal?.throwIfAborted();
+  args.project = await fs.realpath(args.project);
+  if (path.extname(args.project).toLowerCase() !== '.uproject') throw new TypeError('Expected a real .uproject file');
+  return withBuildLock(args.project, lock => runBuild(args, deps, signal, lock));
+}
+
+async function runBuild(args, deps, signal, lock) {
+  signal?.throwIfAborted();
   const ops = {
     registryEngine: deps.registryEngine ?? defaultRegistryEngine,
     findEditorPids: deps.findEditorPids ?? defaultFindEditorPids,
     closeEditor: deps.closeEditor ?? defaultCloseEditor,
     reopenEditor: deps.reopenEditor ?? ((engineRoot, project) => reopen({ engineRoot, project })),
-    runProcess: deps.runProcess ?? defaultRunProcess,
+    runProcess: deps.runProcess ?? defaultRunProcess.bind(null, lock),
     editorRequest: deps.editorRequest,
     logDir: deps.logDir ?? path.join(os.tmpdir(), 'ue427-build-logs'),
   };
@@ -233,22 +245,25 @@ export async function runBuildTool(rawArgs, deps = {}, { signal } = {}) {
 
   const liveRequest = action => createRequest({ operation: 'live_coding', project: args.project, session: args.session, liveCoding: { action } });
   let liveCodingStatus = null;
-  if (editorRunning && isEditorTarget && args.session && typeof ops.editorRequest === 'function') {
-    try {
-      const live = (await ops.editorRequest(statusRequest(args.project, args.session), { signal })).report;
-      if (isCompatibleBridge(live) && live.session === args.session && live.capabilities.includes(OPERATION_CAPABILITIES.live_coding)) {
-        liveCodingStatus = (await ops.editorRequest(liveRequest('status'), { signal })).report;
-      }
-    } catch {
-      signal?.throwIfAborted();
-      liveCodingStatus = null;
+  if (editorRunning && isEditorTarget && args.session) {
+    // An explicitly selected session must still match before we can close its Editor.
+    const live = (await ops.editorRequest?.(statusRequest(args.project, args.session), { signal }))?.report;
+    if (!isCompatibleBridge(live) || live.session !== args.session) {
+      return { action: args.action, ok: false, stage: 'preflight', route: 'blocked', errorCode: 'runtime_mismatch',
+        message: 'Cannot verify the selected Editor session. No close or build was requested.' };
+    }
+    if (live.capabilities.includes(OPERATION_CAPABILITIES.live_coding)) {
+      liveCodingStatus = (await ops.editorRequest(liveRequest('status'), { signal })).report;
     }
   }
 
   let route = 'ubt';
   let blockedReason = null;
   if (isEditorTarget && editorRunning) {
-    if (args.mode === 'ubt') {
+    if (liveCodingStatus?.compiling) {
+      route = 'blocked';
+      blockedReason = 'live_coding_in_progress';
+    } else if (args.mode === 'ubt') {
       route = args.closeEditor ? 'ubt_after_close_editor' : 'blocked';
       if (!args.closeEditor) blockedReason = 'editor_running_requires_ubt';
     } else if (args.headerChanged) {
@@ -299,13 +314,8 @@ export async function runBuildTool(rawArgs, deps = {}, { signal } = {}) {
     return { action: 'plan', ...plan };
   }
 
-  const lockKey = path.resolve(args.project).toLowerCase();
-  if (activeBuilds.has(lockKey)) {
-    return { action: 'compile', ok: false, errorCode: 'build_in_progress', message: 'A build is already running for this project.', plan };
-  }
-
-  activeBuilds.add(lockKey);
   try {
+    signal?.throwIfAborted();
     if (!args.skipStaticCheck) {
       const staticCheck = checkUe427Project(args.project);
       if (!staticCheck.ok) {
@@ -327,24 +337,31 @@ export async function runBuildTool(rawArgs, deps = {}, { signal } = {}) {
         stage: 'preflight',
         errorCode: blockedReason,
         hotReloadFallback: false,
-        message: blockedReason === 'live_coding_result_unavailable'
-          ? 'This bridge cannot report the Live Coding result. Close Editor and run UBT, or explicitly select UBT with closeEditor: true.'
-          : 'Refused to run unsafe build while Editor is active. Enable Live Coding for .cpp edits or close Editor (or pass closeEditor: true) for UBT.',
+        message: {
+          live_coding_in_progress: 'Live Coding is still compiling. Check the original result before starting another build.',
+          live_coding_result_unavailable: 'This bridge cannot report the Live Coding result. Close Editor and run UBT, or explicitly select UBT with closeEditor: true.',
+        }[blockedReason] ?? 'Refused to run unsafe build while Editor is active. Enable Live Coding for .cpp edits or close Editor (or pass closeEditor: true) for UBT.',
         plan,
       };
     }
 
     if (route === 'live_coding') {
-      const lcRes = await ops.editorRequest(liveRequest('compile'), { signal });
-      const ok = lcRes.report?.status === 'ok';
+      const request = liveRequest('compile');
+      lock.pending = true;
+      const { report, receiptPath } = await ops.editorRequest(request, { signal });
+      const complete = report?.action === 'compile' && report.compiling === false && report.invoked === true &&
+        report.compile_supported !== false && ['success', 'failed'].includes(report.compile_result);
+      const ok = complete && report.status === 'ok' && report.compile_result === 'success';
+      lock.pending = !complete && report?.invoked !== false;
       return {
         action: 'compile',
         ok,
+        ...(lock.pending && { errorCode: 'build_result_unknown' }),
         route: 'live_coding',
         stage: ok ? 'succeeded' : 'live_coding',
         hotReloadFallback: false,
-        report: lcRes.report,
-        receiptPath: lcRes.receiptPath,
+        report,
+        receiptPath,
         plan,
       };
     }
@@ -377,10 +394,24 @@ export async function runBuildTool(rawArgs, deps = {}, { signal } = {}) {
     await fs.mkdir(ops.logDir, { recursive: true });
     const logPath = path.join(ops.logDir, `ue427-build-${randomUUID()}.log`);
     signal?.throwIfAborted();
+    // Only the built-in launcher can tell a failed spawn from an interrupted wait.
+    lock.pending = Boolean(deps.runProcess);
     const proc = await ops.runProcess(buildBat, ubtArgs, { cwd: path.dirname(args.project), timeoutMs: args.timeoutMs, signal, logPath });
+    signal?.throwIfAborted();
+    lock.pending = !!proc.timedOut || !Number.isInteger(proc.exitCode) || proc.confirmed === false;
     if (proc.output !== undefined) await fs.writeFile(logPath, proc.output, 'utf8');
     signal?.throwIfAborted();
-    const parsed = diagnoseBuildLogFile(logPath, { exitCode: proc.exitCode });
+    let parsed;
+    try { parsed = diagnoseBuildLogFile(logPath, { exitCode: proc.exitCode }); }
+    catch (error) {
+      if (!lock.pending || error.code !== 'ENOENT') throw error;
+      parsed = { logPath, exitCode: proc.exitCode };
+    }
+    if (lock.pending) {
+      parsed.succeeded = false;
+      parsed.stage = parsed.firstCausalError?.stage ?? 'unknown';
+      parsed.errorCode = proc.timedOut ? CODES.timeout : 'build_result_unknown';
+    }
     let reopenedEditor = false;
     if (parsed.succeeded && closedEditor && args.reopenEditor) {
       await ops.reopenEditor(engineRoot, args.project);
@@ -397,7 +428,12 @@ export async function runBuildTool(rawArgs, deps = {}, { signal } = {}) {
       ...parsed,
       plan,
     };
-  } finally {
-    activeBuilds.delete(lockKey);
+  } catch (error) {
+    if (route === 'live_coding') {
+      const recovery = error?.recovery;
+      if (error?.report?.invoked === false || recovery?.publication === 'not_published' ||
+          (recovery?.outcome === 'rejected' && recovery.mayHaveModifiedAsset === false)) lock.pending = false;
+    }
+    throw error;
   }
 }

@@ -29,7 +29,7 @@ const { createUserMessage } = await moduleOf('@deepseek-ai/dsh-llm');
 const ctx = new Context();
 const evidence = {
   schemaVersion: 1, timestamp: new Date().toISOString(), installation: install, version: manifest.version,
-  cwd: process.cwd(), skillRoot: path.join(root, 'skills'), skillRoots,
+  cwd: process.cwd(), skillRoots,
   classification: {
     hostIntegration: 'real installed Cordis services, bundled plugin skill provider, registry, tool definition and pre-step listeners',
     agentFixture: 'structural Agent fixture backed by a real in-memory Session; no Agent loop, no delegated Agent',
@@ -44,6 +44,9 @@ const evidence = {
 try {
   const session = await prepareHost(ctx, moduleOf, cwd);
   const bundle = await import(pathToFileURL(path.join(root, 'dist', 'index.js')).href);
+  const webRoutes = [];
+  ctx.provide('connection', { admit: () => ({ rejection: 401 }) });
+  ctx.provide('webServer', { register({ path }) { webRoutes.push(path); return () => {}; } });
   const registration = ctx.plugin(bundle, {});
   await registration.await();
   const agent = {ctx, session, inject() { throw new Error('Unexpected fixture injection'); }};
@@ -140,17 +143,20 @@ try {
     assert.equal(negative.messages.filter(m => m.source.kind === 'skill-invocation').length, 0);
     evidence.checks.onlyDirectUserInputInvokes = 'passed';
   }
-  for (const name of ['role_list', 'role_spawn', 'role_interrupt']) assert(ctx.tools.get(name, agent), name);
-  assert.equal(typeof ctx.tools.get('ue427_search')?.execute, 'function');
+  function checkRegistration() {
+    for (const name of ['role_list', 'role_spawn', 'role_interrupt']) assert.equal(ctx.tools.get(name, agent), undefined, name);
+    assert.deepEqual(webRoutes, []);
+    assert.equal(typeof ctx.tools.get('ue427_search')?.execute, 'function');
+  }
+  checkRegistration();
   await registration.dispose();
   assert.equal(ctx.tools.get('role_spawn', agent), undefined);
   assert.equal(ctx.tools.get('ue427_search'), undefined);
   assert.equal(await ctx.skills.get('how', {scope: agent, cwd, signal}), undefined);
-  const {checkRouter} = await import('./installed-router.mjs');
-  await checkRouter(ctx, bundle, agent, signal);
-  evidence.checks.routerHttpAndDelegation = 'passed';
+  assert.equal(await ctx.skills.get('ue427-develop', {scope: agent, cwd, signal}), undefined);
   await ctx.plugin(bundle, {}).await();
-  assert(ctx.tools.get('role_spawn', agent));
+  checkRegistration();
+  evidence.checks.noRoleToolsOrRoutes = 'passed';
   assert(await ctx.skills.get('how', {scope: agent, cwd, signal}));
   evidence.checks.unloadReload = 'passed';
   evidence.status = 'passed';

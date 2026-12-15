@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 // A real local HTTP endpoint that waits for test-provided receipts.
-export async function installTransport(t, project, session = 'session-A') {
+export async function installTransport(t, project, session = 'session-A', respond) {
   const mailbox = resolve(project, '..', 'Saved', 'UE427EditorBridge');
   await mkdir(resolve(mailbox, 'requests'), { recursive: true }); await mkdir(resolve(mailbox, 'receipts'), { recursive: true });
   const token = 'a'.repeat(64);
@@ -16,6 +16,11 @@ export async function installTransport(t, project, session = 'session-A') {
     const snapshot = { schema: 'ue427.execution.v2', project: body.project, session: body.session, request_id: body.request_id, state: 'accepted' };
     if (req.url === '/request') {
       await writeFile(resolve(mailbox, 'requests', body.request_id + '.json'), JSON.stringify(input));
+      const result = respond?.(body);
+      if (result) {
+        snapshot.receipt = { schema: 'ue427-editor-receipt-v1', project: body.project, session: body.session, request_id: body.request_id, ...result };
+        snapshot.state = 'completed';
+      }
     } else if (req.url === '/lookup') {
       try { snapshot.receipt = JSON.parse(await readFile(resolve(mailbox, 'receipts', body.request_id + '.json'), 'utf8')); snapshot.state = 'completed'; } catch (error) { if (error.code !== 'ENOENT') { res.writeHead(500).end(); return; } }
     } else { res.writeHead(404).end(); return; }

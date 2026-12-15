@@ -9,7 +9,7 @@ import { assertActorBatchReceipt } from './actor-batch-receipt.mjs';
 import { assertRuntimeInspectReceipt } from './runtime-inspect.mjs';
 import { assertPlayControlReceipt } from './play-control.mjs';
 import { assertPythonExecReceipt } from './python-exec.mjs';
-import { assertLiveCodingReceipt } from './build-runner.mjs';
+import { assertLiveCodingReceipt } from './live-coding-receipt.mjs';
 import { assertSavePackagesReceipt } from './asset-save.mjs';
 import { assertDataStructureReceipt } from './data-structure-receipt.mjs';
 import { assertBatchReceipt } from './blueprint-batch-receipt.mjs';

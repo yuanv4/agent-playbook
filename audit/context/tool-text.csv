@@ -1,0 +1,9 @@
+下游工具,说明拼接位置,效果,说明字节,句数,按句序分类,核对范围,运行时说明 SHA256
+ue427_search,src/core/tools.js:72,read,328,1,D,索引、图节点和离线盘点对应不同动作。,9891969a2c207db0837f31d691053af48573df985aa8c3cf4274662acd676c80
+ue427_read,src/core/tools.js:53 + src/reading/registry.mjs:82,read,1357,15,DDJMDMMMJJJJJMD,注册表内容与缺口处理分开核对，真实依赖加载和授权影响由消费工程验证。,442ef34a4b3ef6538b345dd4c98561abf9e7c91b34b40b307fd7200a46e7c95f
+ue427_inspect_runtime,src/core/tools.js:101,read,533,3,DMM,日志、状态、截图分别有输入契约和运行条件。,033643bde675d661a3f31cb539f77f3517f1830e7ddc6280e40c3da2ea73b4cd
+ue427_edit,src/core/tools.js:116,write,992,4,DMJM,显式保存、浮点 CAS 与编译顺序有测试，回调及回滚影响要在项目中判断。,97a910a384074984dc6973503878ee4c22a7c03ee1e6f9fea039885300637cd1
+ue427_play,src/core/tools.js:136,write,460,4,DMMM,所有权、请求中和实际结束的区分可用状态测试检查。,57a3ba966daea3573ce8d1aec3567cb70f28e46722d22dc7dedfc8e1d87b58d8
+ue427_python,src/core/tools.js:151,write,533,6,DMJJMJ,插件存在性和运行状态可查，脚本影响和超时后的实际状态需人工核实。,6acec87f3984d8ede407edbe112a2e96417e255622107a002c08e7863a6fffc3
+ue427_bridge,src/core/tools.js:166,write,436,2,DM,动作清单来自契约，部署另行授权。,6dd95215e5c553ee4204351c8d4d87ee1c414b1cecdee0f13897e600900c205b
+ue427_build,src/core/tools.js:186,write,520,1,M,构建动作、显式授权及互斥可测。,cb877cccf0c1f03c27b1f0d40fb3b152094cd1f41232d2eb3c2d2ff30d16978a

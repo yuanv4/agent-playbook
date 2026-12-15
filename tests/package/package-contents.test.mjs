@@ -25,7 +25,7 @@ test('npm archive includes public modules, Skills, offline performance and worki
   const files = new Set(pack.files.map(file => file.path));
   const exported = Object.values(manifest.exports).flatMap(path => typeof path === 'string' ? [path] : Object.values(path)).filter(path => !path.includes('*')).map(path => path.slice(2));
   const required = [
-    'README.md',
+    'README.md', 'LICENSE', 'scripts/export-skills.mjs', 'docs/cli.md', 'src/cli/ue427.mjs',
     'native/UE427EditorBridge/UE427EditorBridge.uplugin',
     'docs/workflows/ue427-reference.md',
     'workflows/ue427/ue427-diagnose/references/performance.md',
@@ -36,7 +36,10 @@ test('npm archive includes public modules, Skills, offline performance and worki
   for (const path of required) assert.ok(files.has(path), `missing ${path}`);
   assert.deepEqual([...files].filter(file => file.endsWith('/SKILL.md')).sort(), allSkills.map(skillFile).sort());
   for (const name of ['receipt-query', 'receipt-extraction', 'data-table', 'material-instance', 'niagara-emitter', 'niagara-script']) assert.equal(files.has(`docs/reading/${name}.md`), false, `obsolete guide ${name}`);
-  for (const path of files) assert.ok(!['.audit/', '.agents/', 'tests/', 'native/DSHImpactFixture/'].some(prefix => path.startsWith(prefix)), `unexpected ${path}`);
+  for (const path of files) {
+    assert.ok(!['.audit/', 'audit/', '.agents/', '.cursor/', 'tests/', 'docs/archive/', 'native/DSHImpactFixture/'].some(prefix => path.startsWith(prefix)), `unexpected ${path}`);
+    assert.doesNotMatch(path, /(^|\/)(?:AGENTS|CLAUDE)\.md$/i);
+  }
   for (const obsolete of ['docs/read-design.md', 'docs/read-refactor-decisions.tsv', 'docs/read-capability-migration.md', 'docs/workflows/roadmap-progress.md', 'docs/workflows/native-local-acquisition.md', 'docs/workflows/runtime-preflight-plan.md']) assert.equal(files.has(obsolete), false, `obsolete document ${obsolete}`);
   for (const name of ['RegistryInspection', 'RegistryDiscovery', 'StaticMeshInspection']) for (const extension of ['cpp', 'h']) assert.equal(files.has(`native/QueryRecipes/Source/${name}.${extension}`), false, `obsolete collector ${name}.${extension}`);
   const tar = gunzipSync(readFileSync(archive));
@@ -55,6 +58,10 @@ test('npm archive includes public modules, Skills, offline performance and worki
     else { assert.equal(type, '5'); mkdirSync(destination, { recursive: true }); }
     offset += 512 + Math.ceil(length / 512) * 512;
   }
+  const exportedRoot = join(output, 'portable');
+  const exportResult = runNode([join(extracted, 'package/scripts/export-skills.mjs'), 'codex', exportedRoot], { cwd: output });
+  assert.equal(exportResult.status, 0, exportResult.stderr);
+  for (const name of allSkills) assert(statSync(join(exportedRoot, '.agents/skills', name, 'SKILL.md')).isFile());
   verifyPackedHost(extracted, files);
   const performance = await import(pathToFileURL(join(extracted, 'package', manifest.exports['./performance-evidence'])).href);
   const sample = performanceFixture();

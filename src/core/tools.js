@@ -66,7 +66,7 @@ const convergedReadDefinition = Object.freeze({
   },
 });
 
-const rawToolDefinitions = [
+export const rawToolDefinitions = [
   {
     name: 'ue427_search', effect: 'read',
     description: 'Search the bounded AssetRegistry disk index (action=assets), discover callable functions and getter nodes for a Blueprint graph (action=graph; may load target/owner/dependencies), or enumerate offline .uasset/.umap inventory under explicit content roots with optional receipt matching (action=inventory; offline, no Editor IPC).',

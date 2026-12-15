@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createBridgeManager } from '../src/bridge-manager.js';
+import { run } from '../src/cli/run.mjs';
 
 async function fixture(t, overrides = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bridge-manager-test-'));
@@ -510,4 +511,40 @@ test('tree refuses nested junctions in owned source', async t => {
   await fs.symlink(path.dirname(f.project), link, process.platform === 'win32' ? 'junction' : 'dir');
   try { assert.equal((await f.manage(f.args)).errorCode, 'unsafe_path'); }
   finally { if (process.platform === 'win32') await fs.rmdir(link); else await fs.unlink(link); }
+});
+
+test('CLI gets independent permission for cache, shared deployment, project override and reopen', async t => {
+  const f = await fixture(t);
+  const original = { EngineAssociation: '4.27', DisableEnginePluginsByDefault: true, Keep: 'untouched' };
+  await f.put(f.project, original);
+  const prompts = [];
+  const invoke = async (action, denyAt, expected, ...extra) => {
+    prompts.length = 0;
+    const argv = ['bridge', action, '--project', f.project, '--cache-root', f.cacheRoot, '--confirm', ...extra];
+    const { exitCode, json } = await run(argv, { manageBridge: f.manage, editorRequest: () => assert.fail('Unexpected IPC'),
+      confirm: ({ reason }) => prompts.push(reason) !== denyAt });
+    assert.equal(exitCode, expected, json.slice(0, 500));
+    return JSON.parse(json).result;
+  };
+  await invoke('deploy', 0, 2, '--close-editor', 'true');
+  assert.equal(prompts.length, 0);
+  const refused = await invoke('prepare', 1, 3);
+  assert.equal(f.counters.builds, 0);
+  await assert.rejects(fs.access(f.cacheRoot), { code: 'ENOENT' });
+  assert.equal((await invoke('prepare', 0, 0)).outcome, 'prepared');
+  assert.match(prompts[0], /Prepare native bridge/);
+  await invoke('deploy', 1, 3);
+  await invoke('deploy', 2, 3);
+  assert.match(prompts[0], /ALL projects/);
+  assert.match(prompts[1], /explicit project override/);
+  await assert.rejects(fs.access(refused.pluginPath), { code: 'ENOENT' });
+  assert.deepEqual(JSON.parse(await fs.readFile(f.project)), original);
+  const committed = await invoke('deploy', 3, 3, '--reopen-editor', 'true');
+  assert.match(prompts[2], /Launch/);
+  assert.equal(committed.outcome, 'deployed');
+  assert.equal(committed.reopen.errorCode, 'approval_denied');
+  assert.equal(committed.liveVerified, false);
+  assert.ok(committed.backupPath);
+  assert.equal(f.counters.reopens, 0);
+  assert.equal(f.counters.builds, 1);
 });

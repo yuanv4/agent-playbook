@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkModuleBoundaries } from './module-boundaries.mjs';
+import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../src/workflows.mjs';
 import { toolDefinitions } from '../src/core/tools.js';
 import { assertDshSupportedSchema } from '../src/core/dsh-schema.mjs';
 import { contents, recipes, readCatalog } from '../src/reading/registry.mjs';
@@ -31,25 +33,13 @@ for (const issue of cppCheck.issues) check(false, issue.message);
 const modCheck = checkUe427ModuleBoundaries(join(root, 'native'), { baseDir: root, allowEditorGuards: false });
 for (const issue of modCheck.issues) check(false, issue.message);
 
-// 3. Core / Offline layering isolation (core & reading never import DSH adapter; offline recipes never import client/bridge)
-const coreReadingFiles = [
-  ...walk(join(root, 'src/core'), p => /\.m?js$/.test(p)),
-  ...walk(join(root, 'src/reading'), p => /\.m?js$/.test(p)),
-];
-for (const file of coreReadingFiles) {
-  const rel = relative(root, file).replace(/\\/g, '/');
-  const text = readFileSync(file, 'utf8');
-  check(!/(?:from|import)\s+['"][^'"]*(?:adapters\/dsh|@deepseek-ai\/)/.test(text), `${rel}: core/reading layer must not depend on DSH adapter`);
-}
-const offlineFiles = [
-  join(root, 'src/performance-evidence.mjs'),
-  ...walk(join(root, 'src/reading/recipes/offline'), p => /\.m?js$/.test(p)),
-].filter(existsSync);
-for (const file of offlineFiles) {
-  const rel = relative(root, file).replace(/\\/g, '/');
-  const text = readFileSync(file, 'utf8');
-  check(!/(?:from|import)\s+['"][^'"]*(?:client\.js|bridge-manager\.js)['"]/.test(text), `${rel}: offline module must not import live editor client or bridge-manager`);
-}
+// 3. Standalone entry points must work without DSH. Offline recipes also exclude the Editor.
+const modules = directory => walk(join(root, directory), p => /\.[cm]?[jt]s$/.test(p))
+  .map(file => relative(root, file).replaceAll('\\', '/'));
+errors.push(...checkModuleBoundaries({
+  standalone: [...modules('src/core'), ...modules('src/cli'), 'src/workflows.mjs', 'scripts/export-skills.mjs'],
+  offline: [...modules('src/reading'), 'src/performance-evidence.mjs', 'src/asset-inventory.mjs', 'src/cli/offline.mjs'],
+}, file => readFileSync(join(root, file), 'utf8')));
 
 // 4. Tool schema & fail-closed boundaries (single source of truth in src/core/tools.js & registry.mjs)
 const expectedTools = [
@@ -141,13 +131,12 @@ for (const skillFile of skillFiles) {
   const bytes = statSync(skillFile).size;
   check(bytes <= 4500, `${rel}: exceeds 4500 byte conciseness cap (${bytes} bytes)`);
   const text = readFileSync(skillFile, 'utf8');
-  const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
-  check(Boolean(fm), `${rel}: missing YAML frontmatter`);
-  if (fm) {
-    const desc = fm.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? '';
-    check(desc.length > 0 && desc.length <= 500, `${rel}: description must be 1..500 chars`);
-    check(!/^whenToUse\s*:/m.test(fm), `${rel}: deprecated whenToUse frontmatter key`);
-  }
+  const [, directory, name] = rel.split('/');
+  const group = Object.values(workflowGroups).find(g => g.directory === directory && g.names.includes(name));
+  const parsed = rel.startsWith('workflows/') ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
+  check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);
+  if (parsed) check(parsed.frontmatter.description.length <= 500, `${rel}: description exceeds 500 chars`);
+  check(!/^whenToUse\s*:/m.test(text.split(/^---\s*$/m)[1] ?? ''), `${rel}: deprecated whenToUse frontmatter key`);
 }
 
 if (errors.length > 0) {

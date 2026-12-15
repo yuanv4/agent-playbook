@@ -1,0 +1,307 @@
+文件编号,行或范围,按原文顺序的分类,主题定位
+1,3,DD,本包维护跨宿主的通用工作流和 UE4.27 专项工具。
+1,5,MMM,DSH 入口 注册 workflows/pstack/ 下的七项
+1,6,MJ,宿主适配层不得向离线读取核心引入 DSH 或 Editor 依赖
+1,7,JM,使用宿主工具查询工作区历史。
+1,8,MMJ,变更后运行 npm run check、npm run chec
+1,12,D,下游产品交付物：workflows/ue427/ 下的 5 个
+1,13,M,可执行护栏：UE4.27 C++ 规则、模块分层、工具契约与文档
+1,17,J,新增、扩写或重构 workflows/ue427/ue427-、
+1,19,J,抽样真实任务：从 D:\witisports-lfs\ 及其子
+1,20,J,蓝图/UMG/数据/材质读取、CAS 批量编辑或工具边界判断
+1,21,J,离线性能证据核验与结论归因
+1,22,J,UHT/UBT/Cook/Android Shipping 打包
+1,23,M,隔离副本：将抽样所需的最小任务上下文复制到独立临时目录（禁止修改
+1,24,M,预登记精简规则：运行前先书面锁定门槛（默认：较大文本集的中位数得
+1,25,M,三条件 × 3 次隔离复现：在仅文本集不同的干净隔离目录中各跑
+1,26,M,A：候选完整文本集（改动后的 Skills 与参考文档）
+1,27,M,B：精简对照集（改动前基线或仅核心领域 Skills + ue4
+1,28,M,C：零 Skill 基线（仅工具 Schema + 最简概览）
+1,29,M,泄露审计与双盲评分。
+1,30,M,审计全部子会话事件流，核实无跨工作区或系统提示词泄露，并统计实际
+1,31,M,剥离分支名、SHA、路径后随机打乱顺序，使用自动化探测测试与独立
+1,32,MJ,结果收敛：未达预登记门槛的文本一律删除；
+2,3,DDDJ,七项通用工作流用于调查、设计、
+2,7,MJ,仓库和解包目录可直接用 Nod
+2,10,M,node src/cli/ue
+2,11,M,node src/cli/ue
+2,12,M,node src/cli/ue
+2,13,M,node src/cli/ue
+2,16,MM,需要 Windows 命令入口
+2,19,M,npm install --o
+2,20,M,.\node_modules\
+2,21,M,.\node_modules\
+2,24,DDM,CLI 使用指南 列出 8 个
+2,28,DMM,在仓库或解包目录运行以下命令。
+2,31,M,node scripts/ex
+2,32,M,node scripts/ex
+2,35,DDMM,最后一个参数可选 genera
+2,39,J,dsh | .agents/s
+2,40,M,codex | .agents
+2,41,M,claude | .claud
+2,42,J,antigravity | .
+2,44,DMM,DSH 插件和导出脚本共用工作
+2,48,MDM,使用 Node.js 22.1
+2,50,DDD,本次升级移除了角色路由、模型配
+2,54,D,在聊天中直接输入命令和任务，例
+2,58,D,/swarm | 分头调查多份
+2,59,D,/how | 追踪一次操作背后
+2,60,D,/why | 从历史记录还原决
+2,61,D,/architect | 比较
+2,62,D,/tdd | 用失败的行为测试
+2,63,D,/benchmark-chec
+2,64,D,/typescript-bes
+2,66,JM,七项命令改编自 backnot
+2,70,DMJM,以下技能可由宿主按任务匹配。
+2,72,D,ue427-develop 用
+2,73,D,ue427-system-ch
+2,74,D,ue427-diagnose
+2,75,D,ue427-build-pac
+2,76,D,ue427-bridge 用于
+2,77,D,ue427-reference
+2,81,MMM,四种宿主的隔离目录均核对了 1
+2,85,MM,DSH Desktop 0.3
+2,86,MMJ,Claude Code 2.1
+2,87,M,Codex | 已验证项目目录
+2,88,J,Antigravity Des
+2,90,MMJJM,Windows 纯 Node
+2,94,D,npm run check 检
+2,95,DDD,npm run check:p
+2,96,D,npm run test:sk
+2,97,D,node tests/clau
+2,98,D,npm run check:r
+2,100,D,UE 工具、读取配方、查询白名
+3,2,M,name: playbook
+3,3,JJ,description: 从一
+3,4,M,disable-model-i
+3,9,JJJ,根据用户指定的任务、当前对话和
+3,11,JJJJ,说清当时遇到了什么、采取了什么
+3,12,JJJ,把一次性的人名、日期、客户信息
+3,13,JJJJ,用用户的语言给出一段可直接复制
+3,15,J,例如，整理会议纪要时曾把口头建
+3,17,JJJ,收到会议记录后，分列已确认的决
+3,19,JJJ,默认在对话里交付草稿。
+4,3,DDJ,这份指南也随 UE 工作流导出
+4,6,M,Get-Command ue4
+4,7,M,ue427.cmd --ver
+4,8,M,ue427.cmd --hel
+4,9,M,ue427.cmd schem
+4,10,M,ue427.cmd read
+4,13,DDDMM,如果命令没有加入 PATH，可
+4,15,JJJ,宿主不能运行命令或找不到 CL
+4,19,DDD,ue427 schema 列出
+4,23,D,ue427_search |
+4,24,D,ue427_read | ue
+4,25,D,ue427_inspect_r
+4,26,D,ue427_edit | ue
+4,27,D,ue427_play | ue
+4,28,D,ue427_python |
+4,29,D,ue427_bridge |
+4,30,DD,ue427_build | u
+4,32,D,另外可用 ue427 perf
+4,36,DMMJ,'--project 可用绝对
+4,37,DDMM,标量用短横线形式传值，例如 -
+4,38,DDMMJ,read discover 无
+4,39,MMJM,历史回执必须在显式项目目录内，
+4,40,MJJM,build diagnose_
+4,43,M,ue427 read disc
+4,44,M,ue427 build dia
+4,45,M,ue427 performan
+4,50,JJDDDJ,先核实目标项目和操作范围。
+4,53,D,$project = 'C:\
+4,54,D,ue427 bridge ch
+4,55,D,ue427 bridge st
+4,56,J,$session = '替换为
+4,57,D,ue427 bridge pr
+4,58,D,ue427 search as
+4,59,D,ue427 read --co
+4,62,MMJ,'--ipc 仅允许本次查询与
+4,63,DMJM,search graph、bl
+4,64,DMMMMMJM,properties、widg
+4,68,JDMJMMMM,编辑前重新读取目标，将实际观测
+4,69,MMJJ,截图需项目内绝对 PNG 路径
+4,70,DMMMMJJ,build compile 在
+4,71,DMMMM,bridge prepare
+4,73,MJDDDDM,除帮助和版本外，stdout
+4,77,J,0 | 本次操作成功，仍需检查
+4,78,D,2 / 3 | 输入或项目选择
+4,79,D,4 / 5 | 依赖不可用或需
+4,80,J,6 | 原请求或构建结果尚未确
+4,81,M,124 / 130 | 等待超
+4,83,MDMJJM,超时后保留 project、s
+5,3,DDJJ,本页提供版本事实。
+5,7,MDJ,反射头的 .generated
+5,9,JJJJ,可达 UObject 中，反射
+5,11,JMJ,TWeakObjectPtr<
+5,13,J,按需核对目标引擎的以下实现。
+5,15,J,Engine/Source/R
+5,16,J,Engine/Source/R
+5,17,J,Engine/Source/R
+5,21,JJJ,WITH_EDITOR 包裹编
+5,23,DMJJ,模块类型和目标来自当前 che
+5,25,JJJD,公开蓝图函数、属性、引脚可能被
+5,29,JJ,默认按 UE4.27 / Ph
+5,31,JJJ,Enhanced Input
+5,33,MJJ,排除依赖 TObjectPtr
+5,35,JJJJ,4.27 的 Python 暴
+6,2,M,name: architect
+6,3,JJ,description: 动手
+6,4,M,disable-model-i
+6,9,JJ,从用户要完成的一次操作出发，写
+6,13,JJJJ,沿输入、调用、状态变化和输出追
+6,17,JJJ,让两套方案在职责分配或依赖方向
+6,19,M,例如，切换文档时，旧文档迟到的
+6,21,JJ,方案甲让界面持有 Ticket
+6,22,JM,方案乙把请求代次放到每个视图的
+6,24,JMMJJ,分别推演两种情况。
+6,28,JJJ,先排除破坏约束的方案。
+6,29,JJJ,大型或有争议的设计可由宿主安排
+6,30,JJJJ,只要求设计时交付推荐草图、迁移
+7,2,M,name: benchmark
+7,3,J,description: 报告
+7,4,M,disable-model-i
+7,9,JJJJ,先写下要验证的说法和单位。
+7,11,JJM,瓶颈。
+7,12,JMMM,对照条件。
+7,13,JMMM,上限。
+7,14,JM,正确性。
+7,15,JMMJ,可重复性。
+7,16,JJJ,实际影响。
+7,17,JMM,实际工作量。
+7,19,JJJ,先报告结论，再给数值、单位、样
+8,2,M,name: how
+8,3,JJ,description: 讲清
+8,4,M,disable-model-i
+8,9,JJ,选用户看得见的一个动作，先说明
+8,11,JJJ,多模块问题可请宿主分配子代理做
+8,12,JJM,从真实调用点沿数据追到结果，标
+8,13,JJJ,复核关键引用后，先给出一句答案
+8,15,JJ,例如用户问“修改收件地址后，为
+9,2,M,name: swarm
+9,3,JJ,description: 手动
+9,4,M,disable-model-i
+9,9,JJM,按定界、派发、汇总、报告四步推
+9,11,MJJJ,调查任务默认只读。
+9,15,JJM,分片覆盖适用于不同模块、平台或
+9,16,MJMMJ,同题竞赛让多名执行者拿到相同输
+9,17,JJ,混合方式先分片，只在难点片内竞
+9,19,JMMM,例如，比较两个版本的加载耗时时
+9,23,MJMJ,核实宿主支持的并发和委派方式。
+9,24,MMJM,为每组分配独占输出路径或直接回
+9,25,MJJ,通过宿主在可用额度内并行分派独
+9,29,MJJM,启动回执不算完成。
+9,31,MMMJJ,若执行者漏报指定的提交 SHA
+9,33,MMJJ,交一张汇总表，每行给出分片或组
+10,2,M,name: tdd
+10,3,J,description: 为缺
+10,4,M,disable-model-i
+10,9,JJM,写清输入、当前结果和期望结果，
+10,10,MJJM,保持实现不动，先增加一个聚焦的
+10,11,JJJ,在用户授权的范围内修改实现。
+10,12,MMJ,重跑同一用例，覆盖相邻的正常路
+10,14,JJ,如果唯一选择需要大量假对象、慢
+11,2,M,name: typescrip
+11,3,J,description: 开发
+11,4,M,disable-model-i
+11,9,JJJ,先读项目当前的编译选项、数据来
+11,11,JJM,在 Cocos Creator
+11,15,MJJ,文件、网络、跨进程消息和反序列
+11,16,MMJ,先用 kind 分支收窄已知联
+11,17,JJJ,原始值容易混用时，引入品牌类型
+11,21,MM,例如约定场景标识由 scene
+11,24–44,M,SceneId、SceneState 与穷尽性示例
+11,47,MMMM,空数组求和有合理结果，继续用
+11,51,MMJ,从现有声明或生成类型用 Pic
+11,53,MMJMJ,用项目实际配置运行类型检查。
+12,2,M,name: why
+12,3,J,description: 从提
+12,4,M,disable-model-i
+12,9,JJ,先把问题压缩为一条可追溯的决策
+12,11,MJ,查找引入该行为的提交。
+12,12,JJM,按顺序查后续变更、可访问的评审
+12,13,JJJ,先回答最有把握的原因，附提交或
+12,15,MJ,只读调查。
+13,2,M,name: ue427-bri
+13,3,JJJJ,description: UE
+13,8,DJM,通过 ue427_bridge
+13,12,MDD,确定项目的绝对 .uproje
+13,13,D,按返回的 outcome 与
+13,14,JJ,仅在获得明确写授权与宿主审批后
+13,15,MD,部署并重启编辑器后，调用 ac
+13,19,M,普通读取与 status /
+13,20,M,桥接缺失、过旧、不匹配或存在冲
+13,21,MM,deploy 前必须关闭全部关
+13,22,M,deploy 先备份再替换 <
+13,23,JD,磁盘已部署不等于编辑器已加载；
+13,24,M,不联网下载未知二进制，也不做定
+13,28,MMJ,检查任务取得明确的安装/运行诊
+14,2,M,name: ue427-bui
+14,3,JJJJ,description: UE
+14,8,DM,优先通过 ue427_buil
+14,12,JJ,从完整原始命令、Target/
+14,16,MJJ,按日志精确区分阶段：UHT（反
+14,17,JM,读取当前 checkout 的
+14,18,JJ,用本项目已存在的构建脚本/历史
+14,19,DJJ,查 4.27 模块和 Edit
+14,20,MJJ,在业务任务明确允许构建且输出位
+14,24,JJ,阶段、首错和环境已确认，修复有
+14,28,JJ,打包已成功但运行 Crash，
+15,2,M,name: ue427-dev
+15,3,JJJJJJ,description: UE
+15,8,J,直接使用 8 个逻辑工具完成“
+15,14,M,ue427_bridge |
+15,15,DD,ue427_search |
+15,16,DM,ue427_read | 蓝图
+15,17,DM,ue427_edit | cr
+15,18,DM,ue427_inspect_r
+15,19,DMM,ue427_build | p
+15,20,MM,ue427_play | pi
+15,21,D,ue427_python |
+15,25,MJ,握手与定位：先通过 ue427
+15,26,JM,定向观察：用 ue427_se
+15,27,MMM,最小批量修改：用 ue427_
+15,28,J,运行态验证：修改完成后用 ue
+15,29,J,公开反射契约核对：若修改 C+
+15,33,J,当 ue427_read 无法
+15,35,M,保留断点（task、quest
+15,36,J,优先分类为：参数/选择器错误（
+15,37,JJ,取得缺失事实后携带来源与 li
+15,41,J,同一开发目标完成“最新观察 →
+16,2,M,name: ue427-dia
+16,3,JJJ,description: UE
+16,10,JMJ,从原始症状、事件时间、chec
+16,14,JJJJ,区分确定复现和偶发样本，记录频
+16,15,JJJ,只列目前最有根据的两个原因，为
+16,16,JJ,在编辑器内定位运行时问题时，优
+16,17,JJ,原因已定位再改最小源头并重放原
+16,18,J,Crash 或高影响修复完成后
+16,22,JJJ,能用观测排除竞争原因并通过原复
+17,3,JMD,本流程用于性能故障、既有采集文
+17,7,MMJ,"记录 question, ch"
+17,8,JJJJ,按原任务声明的 I/O 工作。
+17,9,JJ,先说明要判定的是热点、候选收益
+17,13,JDJ,明确帧指标的产生位置、单位和时
+17,14,JMMJ,用带阶段标记、调用钩子或轨迹的
+17,15,JJMDM,已有文件优先离线核验。
+17,16,JJD,需要新的观测但缺少能力时，保留
+17,20,J,仅在新采集已获授权时使用本节。
+17,22,MJ,事前冻结工作负载、设备、引擎与
+17,23,MJJM,先判断环境是否具备运行条件，再
+17,24,MMMJ,冻结配对顺序、次数、失败处理、
+17,25,MMJ,需独立审查时，传入精确冻结对象
+17,29,MMM,将原生 capture ID、
+17,30,MMJ,从已校验原始数据重算统计及适配
+17,31,MJJJ,同时解释分位数、超预算帧比例、
+17,32,MMJMJDJ,"分别回传 protocol, "
+17,36,JJ,回传原问题、限制因素、证据身份
+17,38,JMMMM,未来若接入执行器，必须另行验证
+18,2,M,name: ue427-sys
+18,3,JJJ,description: UE
+18,10,JJJ,从当前 owner、目标 ow
+18,14,JJMJ,用表或简图记录当前 owner
+18,15,MMJM,固定一个旧行为基线，再画目标边
+18,16,J,若公开反射接口（UPROPER
+18,17,JJ,选最小纵向切片，每片写消费者、
+18,18,JM,将完成的方案或差异交独立只读审
+18,22,JJ,目标所有者和依赖方向已落定，相
+18,26,JJJ,“Android Shippi

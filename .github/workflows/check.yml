@@ -1,0 +1,30 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile --config.auto-install-peers=true
+      - run: npm run check
+      - run: npm run check:package
+      - run: git diff --exit-code HEAD -- dist
+      - name: Check whitespace in submitted changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if (!$env:BASE -or $env:BASE -match '^0+$') {
+            git show --check --format= HEAD
+          } else {
+            git diff --check $env:BASE HEAD
+          }

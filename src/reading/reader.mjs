@@ -1,5 +1,6 @@
 import { createRequest } from '../request.mjs';
-import { queryIdentity, validateQuerySpec } from '../query/index.mjs';
+import { queryIdentity } from '../query/compiler.mjs';
+import { validateQuerySpec } from '../query/policy.mjs';
 import { QUERY_VERSION, QUERY_POLICY, queryDigest } from './query-contract.mjs';
 import { parseOfflineReceipt } from '../protocol.mjs';
 import { runReadAnalysis } from '../read-analyses.mjs';

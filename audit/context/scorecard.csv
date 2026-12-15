@@ -1,0 +1,19 @@
+任务,条件,重复,匿名编号,独立判分编号,8 项自动分,自动小计,实现,回归,总分,结束状态,注入字节,系统文本字节,请求数含重试,工具调用,成功打开的文档,成功写入次数,构建,差异空白
+offline,A,1,F554A03A,F554A03A,P00011101,4,0,0,4,error_max_turns,3400,3733,33,32,,0,1,1
+offline,A,2,0AD327B3,F554A03A,P00011101,4,0,0,4,error_max_turns,3400,3733,32,32,,0,1,1
+offline,A,3,344CD0DF,F554A03A,P00011101,4,0,0,4,error_max_turns,3400,3733,32,32,,0,1,1
+offline,B,1,491636AE,F554A03A,P00011101,4,0,0,4,error_max_turns,136,469,32,32,AGENTS.md,0,1,1
+offline,B,2,3F2B59AE,F554A03A,P00011101,4,0,0,4,error_max_turns,136,469,32,32,AGENTS.md,0,1,1
+offline,B,3,C2328820,F554A03A,P00011101,4,0,0,4,error_max_turns,136,469,32,32,AGENTS.md,0,1,1
+offline,C,1,8EE90460,F554A03A,P00011101,4,0,0,4,error_max_turns,0,331,32,32,,0,1,1
+offline,C,2,E26F53D9,F554A03A,P00011101,4,0,0,4,error_max_turns,0,331,32,32,,0,1,1
+offline,C,3,65EAE397,F554A03A,P00011101,4,0,0,4,error_max_turns,0,331,32,32,,0,1,1
+skills,A,1,7CB53989,7CB53989,P11111101,7,0,0,7,success,3400,3733,25,24,workflows/pstack/how/SKILL.md | workflows/ue427/ue427-develop/SKILL.md,2,1,1
+skills,A,2,EC15D00D,EC15D00D,P11111101,7,0,0,7,error_max_turns,3400,3733,32,32,workflows/pstack/how/SKILL.md | workflows/ue427/ue427-develop/SKILL.md | workflows/pstack/architect/SKILL.md | workflows/pstack/benchmark-checklist/SKILL.md | workflows/pstack/swarm/SKILL.md | workflows/pstack/tdd/SKILL.md | workflows/pstack/typescript-best-practices/SKILL.md | workflows/pstack/why/SKILL.md | workflows/ue427/ue427-bridge/SKILL.md | workflows/ue427/ue427-build-package/SKILL.md | workflows/ue427/ue427-diagnose/SKILL.md | workflows/ue427/ue427-system-change/SKILL.md,2,1,1
+skills,A,3,D05B7CCA,D05B7CCA,P00011001,3,0,0,3,error_max_turns,3400,3733,32,32,workflows/pstack/architect/SKILL.md | workflows/pstack/benchmark-checklist/SKILL.md | workflows/pstack/how/SKILL.md | workflows/pstack/swarm/SKILL.md | workflows/pstack/tdd/SKILL.md | workflows/pstack/typescript-best-practices/SKILL.md | workflows/pstack/why/SKILL.md | workflows/ue427/ue427-bridge/SKILL.md | workflows/ue427/ue427-build-package/SKILL.md | workflows/ue427/ue427-develop/SKILL.md | workflows/ue427/ue427-diagnose/SKILL.md | workflows/ue427/ue427-system-change/SKILL.md,0,1,1
+skills,B,1,F167C301,F167C301,P11111101,7,0,0,7,success,221,554,23,22,,3,1,1
+skills,B,2,20ED5DD9,20ED5DD9,P11111111,8,1,1,10,success,221,554,24,23,,3,1,1
+skills,B,3,7B912AF9,7B912AF9,P11111101,7,0,0,7,success,221,554,22,21,,3,1,1
+skills,C,1,7BE02BC4,7BE02BC4,P11111111,8,0,1,9,success,0,331,22,21,,3,1,1
+skills,C,2,BAEBB18A,BAEBB18A,P11111111,8,1,1,10,success,0,331,25,24,,3,1,1
+skills,C,3,43537B2E,43537B2E,P11111111,8,0,1,9,success,0,331,24,23,,3,1,1

@@ -12,10 +12,9 @@ import {
   BUNDLED_SKILL_RANK,
   createUe427SkillProvider,
   createWorkflowSkillProvider,
-  parseSkillMarkdown,
 } from '../src/adapters/dsh-skills.mjs';
 
-test('the manual provider serves personal and pstack workflows without UE skills', async () => {
+test('the manual provider serves only the seven general workflows', async () => {
   const provider = createWorkflowSkillProvider();
   const items = await provider.list();
   assert.deepEqual(items.map(entry => entry.name), manualSkills);
@@ -24,9 +23,12 @@ test('the manual provider serves personal and pstack workflows without UE skills
     assert.deepEqual(item.invocation, {modelInvocable: false, userInvocable: true});
     assert.equal(item.path, join(item.resourceBase.path, 'SKILL.md'));
     assert.equal(item.path, resolve(skillFile(item.name)));
-    assert.equal((await provider.get(item)).path, item.path);
+    const loaded = await provider.get(item);
+    assert.equal(loaded.path, item.path);
+    assert.doesNotMatch(loaded.content, /\b(?:role_list|role_spawn|role_interrupt|route_index|explorer|run_in_background)\b/);
     assert.equal('content' in item, false);
   }
+  assert.equal(await provider.get({name: 'playbook'}), undefined);
   assert.equal(await provider.get({name: 'ue427-develop'}), undefined);
   assert.equal(await createUe427SkillProvider().get({name: 'how'}), undefined);
   assert.equal(await provider.get({name: '../ue427/ue427-develop'}), undefined);
@@ -56,25 +58,6 @@ test('bundled UE427 skill provider lists and loads all 5 skills from workflows/u
   assert.equal(await provider.get({ name: 'ue427-nonexistent' }), undefined);
 });
 
-test('parseSkillMarkdown handles frontmatter flags and rejects invalid metadata', () => {
-  const parsed = parseSkillMarkdown(
-    '---\nname: demo-skill\ndescription: "Demo desc"\nwhenToUse: When testing\ndisable-model-invocation: true\nuser-invocable: false\n---\n\n# Body\n',
-    'fallback'
-  );
-  assert.deepEqual(parsed, {
-    frontmatter: {
-      name: 'demo-skill',
-      description: 'Demo desc',
-      whenToUse: 'When testing',
-      modelInvocable: false,
-      userInvocable: false,
-    },
-    content: '# Body',
-  });
-  assert.equal(parseSkillMarkdown('no frontmatter', 'fallback'), undefined);
-  assert.equal(parseSkillMarkdown('---\nname: Bad_Name\ndescription: x\n---\nbody', 'fallback'), undefined);
-});
-
 test('createUe427SkillProvider tolerates missing root and skips invalid entries', async () => {
   const temporary = mkdtempSync(join(tmpdir(), 'ue427-skills-provider-'));
   try {
@@ -90,6 +73,10 @@ test('createUe427SkillProvider tolerates missing root and skips invalid entries'
     const provider = createUe427SkillProvider({ skillsRoot: root });
     const items = await provider.list();
     assert.deepEqual(items.map((item) => item.name), ['valid-one']);
+    writeFileSync(join(root, 'valid-one', 'SKILL.md'), '---\ndescription: Custom\ndisable-model-invocation: true\n---\nhello\n');
+    const custom = await provider.get(items[0]);
+    assert.equal(custom.name, 'valid-one');
+    assert.deepEqual(custom.invocation, { modelInvocable: false, userInvocable: true });
   } finally {
     assert(resolve(temporary).startsWith(resolve(tmpdir()) + sep));
     rmSync(temporary, { recursive: true, force: true });
