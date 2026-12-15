@@ -21,14 +21,17 @@ test('the role picker prioritizes assignable skills and supports manual slash se
     { name: 'how', description: '运行链路', modelInvocable: false },
     { name: 'ue427-diagnose', description: 'UE4.27 诊断', modelInvocable: true },
     { name: 'swarm', description: '并行调查', modelInvocable: false },
+    { name: 'source-check', description: '核实引用', modelInvocable: true },
   ]
-  const names = (term: string, ue = false) => filterSkills(skills, term, ue).map(skill => skill.name)
-  assert.deepEqual(names(''), ['ue427-diagnose', 'how', 'swarm'])
+  const names = (term: string, assignableOnly = false) => filterSkills(skills, term, assignableOnly).map(skill => skill.name)
+  assert.deepEqual(names(''), ['ue427-diagnose', 'source-check', 'how', 'swarm'])
   assert.deepEqual(names('/'), ['how', 'swarm'])
   assert.deepEqual(names(' /Ho '), ['how'])
   assert.deepEqual(names('/how', true), ['how'])
   assert.deepEqual(names('运行'), ['how'])
-  assert.deepEqual(names('', true), ['ue427-diagnose'])
+  assert.deepEqual(names('', true), ['ue427-diagnose', 'source-check'])
+  assert.deepEqual(names('运行', true), [])
+  assert.deepEqual(names('ue427'), ['ue427-diagnose'])
   assert.equal(skills[0].name, 'how')
 })
 
@@ -40,7 +43,7 @@ const agent = {} as Agent
 const summary = (name: string, auto = true) => ({ name, description: name, provider: 'sample', source: 'bundled', invocation: { userInvocable: true, modelInvocable: auto } }) as SkillSummary
 
 async function fixture(t: TestContext) {
-  const home = await mkdtemp(join(tmpdir(), 'game-router-'))
+  const home = await mkdtemp(join(tmpdir(), 'playbook-router-'))
   const store = new RoleStore(home)
   let available = true, lookups = 0, released = 0
   const directory = {

@@ -20,5 +20,5 @@ export async function workflowPrompt(registry: Registry, role: Role, lookup: Ski
       throw new Error(`${role.id}: skill "${name}" is missing or cannot be invoked by a model in this workspace`)
     }
   }
-  return `Before acting, load these skills in order with the DSH skill tool: ${role.skills.join(', ')}. Follow their instructions within the assigned scope. If any skill is unavailable, stop and report it. A role never grants permission to edit, build, deploy, or run the Editor.`
+  return `Before acting, load these skills in order with the DSH skill tool: ${role.skills.join(', ')}. Follow their instructions within the assigned scope. If any skill is unavailable, stop and report it. A role grants no additional permissions. Stay within the user’s authorization for edits, external actions, builds, deployments and Editor operations.`
 }

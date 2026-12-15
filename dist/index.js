@@ -129,7 +129,7 @@ function resolveDshHome(env = process.env) {
 }
 
 // src/model.ts
-var PLUGIN_ID = "dsh-pstack";
+var PLUGIN_ID = "dsh-playbook";
 var SETTINGS = "/plugins/agent-router/settings";
 var OPTIONS = "/plugins/agent-router/options";
 function newSkillBindings(next, previous) {
@@ -144,7 +144,7 @@ var SKILL_NAME = /^(?=.{1,128}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 var Config = {
   "~standard": {
     version: 1,
-    vendor: "game-workflows",
+    vendor: PLUGIN_ID,
     validate(value) {
       if (value === void 0 || value === null) {
         return { value: { spawnProvider: "spawn" } };
@@ -180,12 +180,13 @@ var FILE = "agent-router.json";
 var LEGACY_FILE = "pstack-dsh.json";
 var defaults = [
   { id: "explorer", name: "\u4EE3\u7801\u8C03\u67E5", description: "\u8FFD\u8E2A\u7CFB\u7EDF\u804C\u8D23\u3001\u8FD0\u884C\u65F6\u8C03\u7528\u94FE\u4E0E\u5DF2\u6709\u8BC1\u636E\u3002", instructions: "\u53EA\u8BFB\u8C03\u67E5\u3002\u6807\u6CE8\u4EE3\u7801\u4F4D\u7F6E\u548C\u672A\u9A8C\u8BC1\u7684\u63A8\u65AD\uFF0C\u672A\u7ECF\u6388\u6743\u4E0D\u7F16\u8F91\u3001\u4E0D\u7F16\u8BD1\u3002", skills: [], routes: [] },
-  { id: "developer", name: "\u529F\u80FD\u5F00\u53D1", description: "\u5B9E\u73B0\u529F\u80FD\u5E76\u9A8C\u8BC1\u73A9\u5BB6\u53EF\u89C2\u5BDF\u7684\u884C\u4E3A\u3002", instructions: "", skills: [], routes: [] },
+  { id: "developer", name: "\u529F\u80FD\u5F00\u53D1", description: "\u5B9E\u73B0\u529F\u80FD\u5E76\u4ECE\u4F7F\u7528\u8005\u7684\u89D2\u5EA6\u9A8C\u8BC1\u7ED3\u679C\u3002", instructions: "", skills: [], routes: [] },
   { id: "reviewer", name: "\u72EC\u7ACB\u8BC4\u5BA1", description: "\u72EC\u7ACB\u6838\u5BF9\u53D8\u66F4\u3001\u56DE\u5F52\u98CE\u9669\u548C\u9A8C\u6536\u8BC1\u636E\u3002", instructions: "\u53EA\u8BFB\u5BA1\u67E5\uFF0C\u6309\u5F71\u54CD\u5217\u51FA\u5DF2\u6838\u5B9E\u7684\u95EE\u9898\u548C\u590D\u73B0\u6761\u4EF6\u3002", skills: [], routes: [] },
   { id: "designer", name: "\u754C\u9762\u8BBE\u8BA1", description: "\u8BC4\u4F30\u754C\u9762\u3001\u64CD\u4F5C\u8DEF\u5F84\u548C\u89C6\u89C9\u53CD\u9988\u3002", instructions: "", skills: [], routes: [] },
   { id: "performance", name: "\u6027\u80FD\u5206\u6790", description: "\u6838\u5B9E\u6027\u80FD\u6837\u672C\u3001\u5BF9\u7167\u6761\u4EF6\u548C\u74F6\u9888\u3002", instructions: "", skills: [], routes: [] },
   { id: "ue-develop", name: "UE4.27 \u5F00\u53D1", description: "\u84DD\u56FE\u3001UMG\u3001\u8D44\u4EA7\u548C\u8FD0\u884C\u65F6\u9A8C\u8BC1\u3002", instructions: "\u660E\u786E\u6388\u6743\u8303\u56F4\uFF0C\u540C\u4E00\u7F16\u8F91\u5668\u53EA\u5B89\u6392\u4E00\u4E2A\u5199\u5165\u8005\u3002", skills: ["ue427-develop"], routes: [] },
-  { id: "ue-diagnose", name: "UE4.27 \u8BCA\u65AD", description: "\u6392\u67E5\u8FD0\u884C\u6545\u969C\u4E0E\u5E27\u8017\u5F02\u5E38\uFF0C\u6838\u9A8C\u6027\u80FD\u8BC1\u636E\u3002", instructions: "\u4F18\u5148\u5206\u6790\u5DF2\u6709\u65E5\u5FD7\u548C\u79BB\u7EBF\u8BC1\u636E\u3002", skills: ["ue427-diagnose"], routes: [] }
+  { id: "ue-diagnose", name: "UE4.27 \u8BCA\u65AD", description: "\u6392\u67E5\u8FD0\u884C\u6545\u969C\u4E0E\u5E27\u8017\u5F02\u5E38\uFF0C\u6838\u9A8C\u6027\u80FD\u8BC1\u636E\u3002", instructions: "\u4F18\u5148\u5206\u6790\u5DF2\u6709\u65E5\u5FD7\u548C\u79BB\u7EBF\u8BC1\u636E\u3002", skills: ["ue427-diagnose"], routes: [] },
+  { id: "researcher", name: "\u8D44\u6599\u6574\u7406", description: "\u4ECE\u591A\u4EFD\u6750\u6599\u4E2D\u63D0\u53D6\u6709\u51FA\u5904\u7684\u7ED3\u8BBA\u548C\u5F85\u6838\u5B9E\u7684\u95EE\u9898\u3002", instructions: "\u56F4\u7ED5\u5F53\u524D\u95EE\u9898\u6574\u7406\u6750\u6599\u3002\u6807\u660E\u6BCF\u6761\u7ED3\u8BBA\u7684\u6765\u6E90\uFF0C\u5206\u5F00\u5217\u51FA\u76F8\u4E92\u77DB\u76FE\u548C\u7F3A\u5C11\u4F9D\u636E\u7684\u5185\u5BB9\u3002", skills: [], routes: [] }
 ];
 var ConflictError = class extends Error {
   constructor() {
@@ -243,8 +244,11 @@ function parseLegacy(value) {
     const routes = (raw.routes ?? []).map(parseRoute);
     return { id, name: preset?.name ?? oldId, description: preset?.description ?? "", instructions: "", skills: [], routes: inherit ? [] : routes };
   });
-  for (const preset of defaults) if (!seen.has(preset.id)) roles.push(preset);
   if (roles.length > LIMITS.roles) throw new TypeError("Too many imported roles");
+  for (const preset of defaults) {
+    if (roles.length === LIMITS.roles) break;
+    if (!seen.has(preset.id)) roles.push(preset);
+  }
   return parseDocument({ version: 2, roles });
 }
 function revision(config, source) {
@@ -338,7 +342,7 @@ async function workflowPrompt(registry, role, lookup) {
       throw new Error(`${role.id}: skill "${name2}" is missing or cannot be invoked by a model in this workspace`);
     }
   }
-  return `Before acting, load these skills in order with the DSH skill tool: ${role.skills.join(", ")}. Follow their instructions within the assigned scope. If any skill is unavailable, stop and report it. A role never grants permission to edit, build, deploy, or run the Editor.`;
+  return `Before acting, load these skills in order with the DSH skill tool: ${role.skills.join(", ")}. Follow their instructions within the assigned scope. If any skill is unavailable, stop and report it. A role grants no additional permissions. Stay within the user\u2019s authorization for edits, external actions, builds, deployments and Editor operations.`;
 }
 
 // src/http-trust.ts
@@ -373,7 +377,7 @@ function registerOwnerRoute(ctx, path, handle) {
       }
       return handle(req, res);
     }
-  }), `game-workflows: ${path}`);
+  }), `${PLUGIN_ID}: ${path}`);
 }
 function json(res, status, value) {
   res.writeHead(status, {

@@ -17,6 +17,7 @@ test('defaults are hot cached and materialize only on first save', async () => w
   const initial = await store.read()
   assert.equal(initial.source, 'defaults')
   assert.ok(initial.config.roles.some(role => role.id === 'explorer'))
+  assert.deepEqual((await store.role('researcher'))?.skills, [])
   assert.deepEqual((await store.role('ue-diagnose'))?.skills, ['ue427-diagnose'])
   await assert.rejects(readFile(join(home, 'agent-router.json')))
   const saved = await store.save(config(), initial.revision)
@@ -53,6 +54,15 @@ test('imports every legacy role and preserves ordered routes without rewriting l
   const saved = await store.save(imported.config, imported.revision)
   assert.equal(saved.source, 'saved')
   assert.equal(await readFile(oldPath, 'utf8'), JSON.stringify(old))
+  await store.dispose()
+}))
+
+test('new presets never displace existing roles in a full legacy profile', async () => withHome(async home => {
+  const roles = Object.fromEntries(Array.from({ length: 128 }, (_, i) => [`work-${i}`, { inherit: true }]))
+  await writeFile(join(home, 'pstack-dsh.json'), JSON.stringify({ version: 1, roles }))
+  const store = new RoleStore(home)
+  const imported = await store.read()
+  assert.deepEqual(imported.config.roles.map(role => role.id), Object.keys(roles))
   await store.dispose()
 }))
 

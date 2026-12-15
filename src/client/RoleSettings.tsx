@@ -255,9 +255,9 @@ function Skills({ failed, role, options, update, t, errors }: EditorProps & { er
   const [search, setSearch] = useState('')
   const [custom, setCustom] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [ueOnly, setUeOnly] = useState(false)
+  const [assignableOnly, setAssignableOnly] = useState(false)
   const slashSearch = search.trimStart().startsWith('/')
-  const skills = filterSkills(options?.skills ?? [], search, ueOnly)
+  const skills = filterSkills(options?.skills ?? [], search, assignableOnly)
   function add() {
     if (!options) return
     const name = custom.trim()
@@ -277,10 +277,10 @@ function Skills({ failed, role, options, update, t, errors }: EditorProps & { er
     })}</div>
     <div className="ar-section-head">
       <input data-field="skills" className="ar-input" type="search" value={search} placeholder={t('searchSkills')} aria-label={t('searchSkills')} onChange={event => setSearch(event.target.value)} />
-      <button type="button" className="ar-btn" aria-pressed={ueOnly && !slashSearch} onClick={() => {
+      <button type="button" className="ar-btn" aria-pressed={assignableOnly && !slashSearch} onClick={() => {
         if (slashSearch) setSearch('')
-        setUeOnly(slashSearch || !ueOnly)
-      }}>UE4.27</button>
+        setAssignableOnly(slashSearch || !assignableOnly)
+      }}>{t('assignableOnly')}</button>
     </div>
     <div className="ar-skill-list">{!options ? <p className="ar-empty" role="status">{t(failed ? 'optionsFailed' : 'loadingOptions')}</p> : skills.length === 0 ? <p className="ar-empty">{t('noSkills')}</p> : skills.map(skill => {
       const checked = role.skills.includes(skill.name)

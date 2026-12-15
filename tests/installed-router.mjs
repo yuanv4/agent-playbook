@@ -41,6 +41,7 @@ export async function checkRouter(ctx, bundle, agent, signal) {
     const {skills, models} = await request('options')
     assert.equal(models[0].model, 'model')
     assert.equal(skills.find(skill => skill.name === 'how').modelInvocable, false)
+    assert.equal(skills.find(skill => skill.name === 'playbook').modelInvocable, false)
     const role = config.roles.find(role => role.id === 'ue-diagnose')
     role.routes.push({provider:'a', model:'model', reasoningEffort:'low'})
     const saved = await request('settings', { config, revision })

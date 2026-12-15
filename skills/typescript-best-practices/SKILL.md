@@ -1,6 +1,6 @@
 ---
 name: typescript-best-practices
-description: 开发 Cocos 或其他 TypeScript 项目时，检查组件状态、外部输入和类型收窄，用编译检查和实际行为验证改动。
+description: 开发或评审 TypeScript 项目时，检查组件状态、外部输入和类型收窄，用编译检查和实际行为验证改动。
 disable-model-invocation: true
 ---
 

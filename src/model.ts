@@ -1,4 +1,4 @@
-export const PLUGIN_ID = 'dsh-pstack'
+export const PLUGIN_ID = 'dsh-playbook'
 export const SETTINGS = '/plugins/agent-router/settings'
 export const OPTIONS = '/plugins/agent-router/options'
 

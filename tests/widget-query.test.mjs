@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { queryWidgetReceipt, WIDGET_QUERY_LIMITS } from '../src/widget-query.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions } from 'dsh-pstack/core';
+import { createUE427Service, renderToolResult, toolDefinitions } from 'dsh-playbook/core';
 import { HISTORICAL_BUILD_ID } from '../src/contract/wire.mjs';
 import { full } from './fixtures/receipts.mjs';
 import { apply } from '../src/adapters/dsh.js';

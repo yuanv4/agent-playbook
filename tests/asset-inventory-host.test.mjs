@@ -5,8 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { inventoryAssets } from 'dsh-pstack/asset-inventory';
-import { createUE427Service, renderToolResult, toolDefinitions } from 'dsh-pstack/core';
+import { inventoryAssets } from 'dsh-playbook/asset-inventory';
+import { createUE427Service, renderToolResult, toolDefinitions } from 'dsh-playbook/core';
 import { apply } from '../src/adapters/dsh.js';
 import { dataAsset } from './fixtures/receipts.mjs';
 

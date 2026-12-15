@@ -21,13 +21,13 @@ export function routeSelection(route: Route, models?: Model[]) {
   return { modelIndex, live, missingEffort }
 }
 
-export function filterSkills(skills: Options['skills'], search: string, ueOnly: boolean) {
+export function filterSkills(skills: Options['skills'], search: string, assignableOnly: boolean) {
   const term = search.trim().toLowerCase()
   const slash = term.startsWith('/')
   const query = slash ? term.slice(1) : term
   return skills.filter(skill => {
     if (slash) return !skill.modelInvocable && skill.name.startsWith(query)
-    if (ueOnly && !skill.name.startsWith('ue427-')) return false
+    if (assignableOnly && !skill.modelInvocable) return false
     return skill.name.includes(query) || skill.description.toLowerCase().includes(query)
   }).sort((a, b) => Number(b.modelInvocable) - Number(a.modelInvocable))
 }

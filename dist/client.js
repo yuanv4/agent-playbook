@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-	id: "dsh-pstack",
+	id: "dsh-playbook",
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
@@ -33,7 +33,7 @@ __export(index_exports, {
 module.exports = __toCommonJS(index_exports);
 
 // src/model.ts
-var PLUGIN_ID = "dsh-pstack";
+var PLUGIN_ID = "dsh-playbook";
 var SETTINGS = "/plugins/agent-router/settings";
 var OPTIONS = "/plugins/agent-router/options";
 function newSkillBindings(next, previous) {
@@ -116,13 +116,13 @@ function routeSelection(route2, models) {
   const missingEffort = effort && !live?.efforts.some((item) => item.id === effort) ? effort : void 0;
   return { modelIndex, live, missingEffort };
 }
-function filterSkills(skills, search, ueOnly) {
+function filterSkills(skills, search, assignableOnly) {
   const term = search.trim().toLowerCase();
   const slash = term.startsWith("/");
   const query = slash ? term.slice(1) : term;
   return skills.filter((skill) => {
     if (slash) return !skill.modelInvocable && skill.name.startsWith(query);
-    if (ueOnly && !skill.name.startsWith("ue427-")) return false;
+    if (assignableOnly && !skill.modelInvocable) return false;
     return skill.name.includes(query) || skill.description.toLowerCase().includes(query);
   }).sort((a, b) => Number(b.modelInvocable) - Number(a.modelInvocable));
 }
@@ -578,9 +578,9 @@ function Skills({ failed, role: role2, options: options2, update, t, errors }) {
   const [search, setSearch] = (0, import_react.useState)("");
   const [custom, setCustom] = (0, import_react.useState)("");
   const [error, setError] = (0, import_react.useState)(null);
-  const [ueOnly, setUeOnly] = (0, import_react.useState)(false);
+  const [assignableOnly, setAssignableOnly] = (0, import_react.useState)(false);
   const slashSearch = search.trimStart().startsWith("/");
-  const skills = filterSkills(options2?.skills ?? [], search, ueOnly);
+  const skills = filterSkills(options2?.skills ?? [], search, assignableOnly);
   function add() {
     if (!options2) return;
     const name2 = custom.trim();
@@ -612,10 +612,10 @@ function Skills({ failed, role: role2, options: options2, update, t, errors }) {
     }) }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ar-section-head", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { "data-field": "skills", className: "ar-input", type: "search", value: search, placeholder: t("searchSkills"), "aria-label": t("searchSkills"), onChange: (event) => setSearch(event.target.value) }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "ar-btn", "aria-pressed": ueOnly && !slashSearch, onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "ar-btn", "aria-pressed": assignableOnly && !slashSearch, onClick: () => {
         if (slashSearch) setSearch("");
-        setUeOnly(slashSearch || !ueOnly);
-      }, children: "UE4.27" })
+        setAssignableOnly(slashSearch || !assignableOnly);
+      }, children: t("assignableOnly") })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "ar-skill-list", children: !options2 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "ar-empty", role: "status", children: t(failed ? "optionsFailed" : "loadingOptions") }) : skills.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "ar-empty", children: t("noSkills") }) : skills.map((skill) => {
       const checked = role2.skills.includes(skill.name);
@@ -659,10 +659,10 @@ function Skills({ failed, role: role2, options: options2, update, t, errors }) {
 
 // src/client/locales.ts
 var en = {
-  title: "Agent roles",
+  title: "Reusable roles",
   pendingImport: "Import pending",
   optionsFailed: "Refresh the model and skill list to try again.",
-  intro: "Set the instructions, models and skills each role uses.",
+  intro: "Run /playbook in chat after a task. Paste the steps you want to reuse into a role\u2019s instructions.",
   searchRoles: "Search roles",
   newRole: "New role",
   refresh: "Refresh models & skills",
@@ -684,13 +684,13 @@ var en = {
   confirmDelete: "Delete",
   identity: "Role details",
   name: "Name",
-  namePlaceholder: "e.g. Code reviewer",
+  namePlaceholder: "e.g. Meeting notes",
   id: "Role ID",
   idHint: "Used when starting an agent. Lowercase letters, digits, dots, underscores and hyphens.",
   description: "Responsibility",
-  descriptionPlaceholder: "What should this role handle?",
+  descriptionPlaceholder: "When should you use this role?",
   instructions: "Instructions",
-  instructionsPlaceholder: "How should the agent approach its work?",
+  instructionsPlaceholder: "Separate decisions from suggestions. Flag missing owners and dates for follow-up.",
   models: "Models",
   inherit: "Inherit conversation",
   inheritHint: "No model configured. This role uses the conversation\u2019s model.",
@@ -710,11 +710,12 @@ var en = {
   skills: "Skills",
   skillHint: "The agent is instructed to load these skills. Add project skills by name.",
   skillEffect: "Type / to find manual commands. Run them in chat, e.g. /how. Only selectable skills can be assigned to a role.",
-  searchSkills: "Search skills, e.g. ue427",
+  searchSkills: "Search by name or description",
+  assignableOnly: "Assignable only",
   manualOnly: "Manual only",
   unknownSkill: "Not in this catalog",
   customSkill: "Project skill name",
-  customSkillPlaceholder: "e.g. project-review",
+  customSkillPlaceholder: "e.g. source-check",
   addSkill: "Add skill",
   removeSkill: "Remove skill",
   skillExists: "This skill is already selected.",
@@ -754,8 +755,8 @@ var en = {
 var zh = {
   pendingImport: "\u5F85\u4FDD\u5B58\u65B0\u683C\u5F0F",
   optionsFailed: "\u76EE\u5F55\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u6A21\u578B\u4E0E\u6280\u80FD\u3002",
-  title: "\u4EE3\u7406\u89D2\u8272",
-  intro: "\u4E3A\u6BCF\u4E2A\u89D2\u8272\u914D\u7F6E\u6307\u4EE4\u3001\u6A21\u578B\u4E0E\u6280\u80FD\u3002",
+  title: "\u5E38\u7528\u89D2\u8272",
+  intro: "\u4EFB\u52A1\u5B8C\u6210\u540E\uFF0C\u5728\u804A\u5929\u4E2D\u8F93\u5165 /playbook\u3002\u628A\u4E0B\u6B21\u8FD8\u4F1A\u7528\u5230\u7684\u505A\u6CD5\u8D34\u8FDB\u89D2\u8272\u7684\u300C\u6307\u4EE4\u300D\u3002",
   searchRoles: "\u641C\u7D22\u89D2\u8272",
   newRole: "\u65B0\u5EFA\u89D2\u8272",
   refresh: "\u5237\u65B0\u6A21\u578B\u4E0E\u6280\u80FD",
@@ -777,13 +778,13 @@ var zh = {
   confirmDelete: "\u5220\u9664",
   identity: "\u89D2\u8272\u4FE1\u606F",
   name: "\u540D\u79F0",
-  namePlaceholder: "\u4F8B\u5982\uFF1A\u4EE3\u7801\u8BC4\u5BA1",
+  namePlaceholder: "\u4F8B\u5982 \u4F1A\u8BAE\u7EAA\u8981\u6574\u7406",
   id: "\u89D2\u8272 ID",
   idHint: "\u542F\u52A8\u4EE3\u7406\u65F6\u4F7F\u7528\u3002\u53EF\u7528\u5C0F\u5199\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u70B9\u3001\u4E0B\u5212\u7EBF\u548C\u8FDE\u5B57\u7B26\u3002",
   description: "\u804C\u8D23",
-  descriptionPlaceholder: "\u8FD9\u4E2A\u89D2\u8272\u8D1F\u8D23\u4EC0\u4E48\uFF1F",
+  descriptionPlaceholder: "\u9047\u5230\u4EC0\u4E48\u4EFB\u52A1\u65F6\u4F7F\u7528\u8FD9\u4E2A\u89D2\u8272\uFF1F",
   instructions: "\u6307\u4EE4",
-  instructionsPlaceholder: "\u4EE3\u7406\u5E94\u5982\u4F55\u5F00\u5C55\u5DE5\u4F5C\uFF1F",
+  instructionsPlaceholder: "\u5148\u533A\u5206\u5DF2\u786E\u8BA4\u7684\u51B3\u5B9A\u548C\u5EFA\u8BAE\uFF0C\u518D\u5217\u884C\u52A8\u9879\u3002\u8D1F\u8D23\u4EBA\u6216\u671F\u9650\u4E0D\u660E\u786E\u65F6\uFF0C\u6807\u4E3A\u5F85\u786E\u8BA4\u3002",
   models: "\u6A21\u578B",
   inherit: "\u7EE7\u627F\u5F53\u524D\u5BF9\u8BDD",
   inheritHint: "\u672A\u914D\u7F6E\u6A21\u578B\u65F6\uFF0C\u4F7F\u7528\u5F53\u524D\u5BF9\u8BDD\u7684\u6A21\u578B\u3002",
@@ -803,11 +804,12 @@ var zh = {
   skills: "\u6280\u80FD",
   skillHint: "\u6307\u5BFC\u4EE3\u7406\u52A0\u8F7D\u6240\u9009\u6280\u80FD\u3002\u9879\u76EE\u6280\u80FD\u53EF\u6309\u540D\u79F0\u6DFB\u52A0\u3002",
   skillEffect: "\u8F93\u5165 / \u67E5\u627E\u624B\u52A8\u547D\u4EE4\uFF0C\u5728\u804A\u5929\u4E2D\u8F93\u5165 /how \u7B49\u547D\u4EE4\u4F7F\u7528\u3002\u53EF\u52FE\u9009\u7684\u6280\u80FD\u4F1A\u5728\u65B0\u4EE3\u7406\u542F\u52A8\u65F6\u6309\u9879\u76EE\u6821\u9A8C\u3002",
-  searchSkills: "\u641C\u7D22\u6280\u80FD\uFF0C\u4F8B\u5982 ue427",
+  searchSkills: "\u6309\u540D\u79F0\u6216\u63CF\u8FF0\u641C\u7D22\u6280\u80FD",
+  assignableOnly: "\u4EC5\u53EF\u7ED1\u5B9A",
   manualOnly: "\u4EC5\u9650\u624B\u52A8\u8C03\u7528",
   unknownSkill: "\u672A\u5728\u5F53\u524D\u76EE\u5F55\u4E2D",
   customSkill: "\u9879\u76EE\u6280\u80FD\u540D\u79F0",
-  customSkillPlaceholder: "\u4F8B\u5982 project-review",
+  customSkillPlaceholder: "\u4F8B\u5982 source-check",
   addSkill: "\u6DFB\u52A0\u6280\u80FD",
   removeSkill: "\u79FB\u9664\u6280\u80FD",
   skillExists: "\u6B64\u6280\u80FD\u5DF2\u88AB\u9009\u62E9\u3002",
@@ -846,7 +848,7 @@ var zh = {
 };
 
 // src/client/index.tsx
-var name = "dsh-pstack-client";
+var name = `${PLUGIN_ID}-client`;
 var inject = ["slots", "locale"];
 function apply(ctx) {
   const namespace = "settings.agent-router";

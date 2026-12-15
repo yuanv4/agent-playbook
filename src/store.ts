@@ -9,12 +9,13 @@ const FILE = 'agent-router.json'
 const LEGACY_FILE = 'pstack-dsh.json'
 const defaults: Role[] = [
   { id: 'explorer', name: '代码调查', description: '追踪系统职责、运行时调用链与已有证据。', instructions: '只读调查。标注代码位置和未验证的推断，未经授权不编辑、不编译。', skills: [], routes: [] },
-  { id: 'developer', name: '功能开发', description: '实现功能并验证玩家可观察的行为。', instructions: '', skills: [], routes: [] },
+  { id: 'developer', name: '功能开发', description: '实现功能并从使用者的角度验证结果。', instructions: '', skills: [], routes: [] },
   { id: 'reviewer', name: '独立评审', description: '独立核对变更、回归风险和验收证据。', instructions: '只读审查，按影响列出已核实的问题和复现条件。', skills: [], routes: [] },
   { id: 'designer', name: '界面设计', description: '评估界面、操作路径和视觉反馈。', instructions: '', skills: [], routes: [] },
   { id: 'performance', name: '性能分析', description: '核实性能样本、对照条件和瓶颈。', instructions: '', skills: [], routes: [] },
   { id: 'ue-develop', name: 'UE4.27 开发', description: '蓝图、UMG、资产和运行时验证。', instructions: '明确授权范围，同一编辑器只安排一个写入者。', skills: ['ue427-develop'], routes: [] },
   { id: 'ue-diagnose', name: 'UE4.27 诊断', description: '排查运行故障与帧耗异常，核验性能证据。', instructions: '优先分析已有日志和离线证据。', skills: ['ue427-diagnose'], routes: [] },
+  { id: 'researcher', name: '资料整理', description: '从多份材料中提取有出处的结论和待核实的问题。', instructions: '围绕当前问题整理材料。标明每条结论的来源，分开列出相互矛盾和缺少依据的内容。', skills: [], routes: [] },
 ]
 
 export class ConflictError extends Error {
@@ -78,8 +79,11 @@ function parseLegacy(value: unknown): ConfigDocument {
     const routes = (raw.routes ?? []).map(parseRoute)
     return { id, name: preset?.name ?? oldId, description: preset?.description ?? '', instructions: '', skills: [], routes: inherit ? [] : routes }
   })
-  for (const preset of defaults) if (!seen.has(preset.id)) roles.push(preset)
   if (roles.length > LIMITS.roles) throw new TypeError('Too many imported roles')
+  for (const preset of defaults) {
+    if (roles.length === LIMITS.roles) break
+    if (!seen.has(preset.id)) roles.push(preset)
+  }
   return parseDocument({ version: 2, roles })
 }
 

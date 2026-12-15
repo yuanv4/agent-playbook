@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import manifest from '../package.json' with { type: 'json' }
 
 const configPath = ts.findConfigFile('.', ts.sys.fileExists, 'tsconfig.json')
 if (!configPath) throw new Error('tsconfig.json not found')
@@ -42,7 +43,7 @@ bundle('src/index.ts', '--outfile=dist/index.js', '--platform=node', '--format=e
 bundle('src/client/index.tsx', '--outfile=dist/client.js', '--platform=browser', '--format=cjs',
   '--jsx=automatic', '--external:react',
   `--banner:js=window.__ModuleLoader__.load({
-	id: "dsh-pstack",
+	id: ${JSON.stringify(manifest.name)},
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;

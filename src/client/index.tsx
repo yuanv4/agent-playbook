@@ -13,7 +13,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
-export const name = 'dsh-pstack-client'
+export const name = `${PLUGIN_ID}-client`
 export const inject = ['slots', 'locale']
 
 export function apply(ctx: Context): void {

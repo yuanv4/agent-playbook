@@ -124,7 +124,7 @@ export function createUe427SkillProvider({ skillsRoot } = {}) {
 }
 
 export function createWorkflowSkillProvider() {
-  return bundledProvider('game-workflows', defaultSkillsRoot(), name => !name.startsWith('ue427-'));
+  return bundledProvider('dsh-playbook', defaultSkillsRoot(), name => !name.startsWith('ue427-'));
 }
 
 export function registerUe427Skills(ctx, options = {}) {

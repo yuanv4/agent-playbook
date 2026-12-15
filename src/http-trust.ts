@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-host-webserver'
+import { PLUGIN_ID } from './model.ts'
 
 /** Connection owns authentication and Host trust. This also checks the browser's origin. */
 export function trustedRequest(req: IncomingMessage): boolean {
@@ -41,7 +42,7 @@ export function registerOwnerRoute(
       }
       return handle(req, res)
     },
-  }), `game-workflows: ${path}`)
+  }), `${PLUGIN_ID}: ${path}`)
 }
 
 export function json(res: ServerResponse, status: number, value: unknown): void {

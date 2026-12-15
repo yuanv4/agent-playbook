@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const historicalAnalysisPaths = ['graph-link-index', 'widget-tree-index', 'widget-event-index', 'widget-first-hop', 'widget-animation-index', 'blueprint-variable-index', 'blueprint-variable-diff', 'widget-tree-diff', 'data-asset-field-index', 'data-table-field-index', 'niagara-structure-index', 'material-parent-evidence', 'world-relationships', 'world-collision-index', 'world-collision-diff', 'world-render-diff', 'world-scene-visibility-diff', 'world-relative-transform-diff', 'world-dependencies', 'registry-consistency', 'registry-metadata-diff', 'impact-graph'];
 
-const name = 'dsh-pstack';
+const name = 'dsh-playbook';
 const independent = {
   'asset-inventory': 'inventoryAssets',
   'performance-evidence': 'analyzePerformanceEvidence',
@@ -11,7 +11,10 @@ const independent = {
 
 test('package exposes unified reading and retains independent filesystem and edit APIs', async () => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.name, name);
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
+  const patch = await readFile(new URL(import.meta.resolve(`${name}/cordis.patch.yml`)), 'utf8');
+  assert.match(patch, /- id: dsh-playbook\s+name: dsh-playbook\s*$/);
   assert.ok(manifest.files.includes('src/'));
   assert.equal(typeof (await import(name)).apply, 'function');
   const core = await import(`${name}/core`);
@@ -28,7 +31,8 @@ test('package exposes unified reading and retains independent filesystem and edi
   assert.match(await readFile(new URL(import.meta.resolve(`${name}/icon`)), 'utf8'), /<svg\b/);
   for (const locale of ['en', 'zh']) {
     const module = await import(`${name}/locale/${locale}.json`, { with: { type: 'json' } });
-    assert.equal(typeof module.default, 'object');
+    assert.equal(module.default.meta.title, locale === 'zh' ? '个人工作手册' : 'Personal playbook');
+    assert.match(module.default.meta.description, /\/playbook\b/);
   }
   await assert.rejects(import(`${name}/src/protocol.mjs`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
 });

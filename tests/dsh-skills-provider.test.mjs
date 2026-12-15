@@ -20,7 +20,7 @@ test('one root keeps manual workflows separate from the standalone UE adapter', 
   const items = await provider.list();
   assert.deepEqual(items.map(entry => entry.name), manualSkills);
   for (const item of items) {
-    assert.equal(item.provider, 'game-workflows');
+    assert.equal(item.provider, 'dsh-playbook');
     assert.deepEqual(item.invocation, {modelInvocable: false, userInvocable: true});
     assert.equal(item.path, join(item.resourceBase.path, 'SKILL.md'));
     assert.equal('content' in item, false);

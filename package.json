@@ -1,6 +1,6 @@
 {
-  "name": "dsh-pstack",
-  "description": "Game development workflows for DSH, with configurable role routing, workflow skills and a UE4.27 Editor bridge.",
+  "name": "dsh-playbook",
+  "description": "A personal playbook for DeepSeek Harness. Turn lessons from everyday tasks into reusable instructions, roles and skills.",
   "version": "1.0.0",
   "license": "MIT",
   "type": "module",
@@ -59,14 +59,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yuanv4/dsh-pstack.git"
+    "url": "git+https://github.com/yuanv4/dsh-playbook.git"
   },
-  "homepage": "https://github.com/yuanv4/dsh-pstack",
+  "homepage": "https://github.com/yuanv4/dsh-playbook",
   "keywords": [
     "deepseek-harness",
     "dsh",
-    "game-development",
-    "ue427",
+    "personal-workflows",
+    "playbook",
+    "skills",
     "agent-routing"
   ],
   "dsh": {

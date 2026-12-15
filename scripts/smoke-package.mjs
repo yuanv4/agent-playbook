@@ -18,7 +18,7 @@ export function verifyPackedHost(temporary, files) {
     if (result.stdout) console.log(result.stdout.trim());
   };
   check(['--check', 'dist/client.js']);
-  check(['--input-type=module', '-e', "import * as plugin from 'dsh-pstack'; import assert from 'node:assert/strict'; assert.equal(typeof plugin.apply, 'function'); assert.equal(plugin.name, 'dsh-pstack')"]);
+  check(['--input-type=module', '-e', "import * as plugin from 'dsh-playbook'; import assert from 'node:assert/strict'; assert.equal(typeof plugin.apply, 'function'); assert.equal(plugin.name, 'dsh-playbook')"]);
   if (process.env.DSH_INSTALL_DIR) check([join(root, 'scripts/test-runtime.mjs'), 'skills']);
   else console.log('Installed DSH unavailable. Packed host integration skipped.');
   console.log('Verified the unpacked Host, Client, workflow and UE resources.');

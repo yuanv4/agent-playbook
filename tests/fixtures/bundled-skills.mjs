@@ -11,6 +11,7 @@ export const manualSkills = [
   'architect',
   'benchmark-checklist',
   'how',
+  'playbook',
   'swarm',
   'tdd',
   'typescript-best-practices',

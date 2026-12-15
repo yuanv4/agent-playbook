@@ -3,6 +3,8 @@
  * Avoids a hard schemastery import so the package still typechecks without DSH.
  */
 
+import { PLUGIN_ID } from './model.ts'
+
 export interface Config {
   /** In-process subagent provider name. Default `spawn`. */
   spawnProvider?: string
@@ -13,7 +15,7 @@ export interface Config {
 export const Config = {
   '~standard': {
     version: 1 as const,
-    vendor: 'game-workflows',
+    vendor: PLUGIN_ID,
     validate(value: unknown) {
       if (value === undefined || value === null) {
         return { value: { spawnProvider: 'spawn' } }
