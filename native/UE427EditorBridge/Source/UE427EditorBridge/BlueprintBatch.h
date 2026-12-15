@@ -22,7 +22,8 @@ struct FBatchWidgetMove { FBatchSelector Widget, ExpectedParent, Parent; int32 I
 struct FBatchWidgetPadding { FBatchSelector Widget, ExpectedParent; FMargin Expected, Value; };
 struct FBatchComponentSet { FBatchSelector Component; FString Property; FComponentScalar Expected, Value; };
 struct FBatchComponentAdd { FString Name, ClassPath; FBatchSelector Parent; bool bHasParent = false; };
-using FBatchOperationData = TVariant<FAddBatchVariable, FAddBatchFunction, FAddBatchGetter, FAddBatchCall, FBatchConnect, FBatchWidgetAdd, FBatchWidgetDetach, FBatchWidgetSlotAdd, FBatchWidgetSlotClear, FBatchWidgetMove, FBatchComponentSet, FBatchComponentAdd, FBatchWidgetPadding>;
+struct FBatchUnLuaBind { FString ExpectedModule, Module; };
+using FBatchOperationData = TVariant<FAddBatchVariable, FAddBatchFunction, FAddBatchGetter, FAddBatchCall, FBatchConnect, FBatchWidgetAdd, FBatchWidgetDetach, FBatchWidgetSlotAdd, FBatchWidgetSlotClear, FBatchWidgetMove, FBatchComponentSet, FBatchComponentAdd, FBatchWidgetPadding, FBatchUnLuaBind>;
 struct FBatchOperation { FString OpId; FBatchOperationData Data; };
 struct FEditBatch { bool bExpectedDirty = false, bCompileAfter = true; TArray<FBatchOperation> Operations; };
 struct FOperationResult { FString OpId, Status = TEXT("not_executed"), Error, IdentityKind, Identity; bool bMutationAttempted = false, bDependencyLoadAttempted = false; };

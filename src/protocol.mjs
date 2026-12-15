@@ -13,6 +13,7 @@ import { assertLiveCodingReceipt } from './live-coding-receipt.mjs';
 import { assertSavePackagesReceipt } from './asset-save.mjs';
 import { assertDataStructureReceipt } from './data-structure-receipt.mjs';
 import { assertBatchReceipt } from './blueprint-batch-receipt.mjs';
+import { blueprintBatchCapabilities } from './blueprint-batch.mjs';
 import { assertBlueprintStructureReceipt, assertBlueprintStructureLoadFacts } from './blueprint-structure-receipt.mjs';
 import { assertBlueprintDiscoveryReceipt } from './blueprint-discovery-receipt.mjs';
 import { DATA_EDIT_CAPABILITY, dataScalar } from './data-edit-operations.mjs';
@@ -973,8 +974,8 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
   } else if (request.operation === 'data_batch' && (value.status === 'ok' || Object.hasOwn(value, 'operation_results'))) {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.data_batch)) throw new Error('invalid data batch receipt capability');
     assertDataBatchReceipt(value, request);
-  } else if (request.operation === 'blueprint_batch' && value.status !== 'ok' && Object.hasOwn(value, 'operation_results')) {
-    if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.blueprint_batch)) throw new Error('invalid Blueprint batch receipt capability');
+  } else if (request.operation === 'blueprint_batch' && (value.status === 'ok' || Object.hasOwn(value, 'operation_results'))) {
+    if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !blueprintBatchCapabilities(request.batch).every(capability => value.capabilities.includes(capability))) throw new Error('invalid Blueprint batch receipt capability');
     assertBatchReceipt(value, request);
   } else if (value.status === 'ok' && request.operation === 'discover_blueprint_graph') {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.discover_blueprint_graph)) throw new Error('invalid Blueprint graph discovery capability');
@@ -982,9 +983,6 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
   } else if (value.status === 'ok' && request.operation === 'read_blueprint_structure') {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.read_blueprint_structure)) throw new Error('invalid Blueprint structure capability');
     assertBlueprintStructureReceipt(value, request);
-  } else if (value.status === 'ok' && request.operation === 'blueprint_batch') {
-    if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.blueprint_batch)) throw new Error('invalid Blueprint batch receipt capability');
-    assertBatchReceipt(value, request);
   } else if (value.status === 'ok' && request.operation === 'create_blueprint') {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.create_blueprint) || typeof value.asset !== 'string' || ![request.asset, request.asset + '.' + request.asset.slice(request.asset.lastIndexOf('/') + 1)].some(path => path.toLowerCase() === value.asset.toLowerCase()) || value.asset_kind !== request.kind || value.mutation_attempted !== true || typeof value.parent_was_resident !== 'boolean' || typeof value.parent_load_attempted !== 'boolean' || typeof value.parent_loaded_by_request !== 'boolean' || (value.parent_was_resident && value.parent_load_attempted) || (value.parent_loaded_by_request && !value.parent_load_attempted) || value.saved !== false || value.asset_creation_undo !== 'removal_not_guaranteed' || value.possibly_modified_asset !== request.asset) throw new Error('Blueprint creation receipt invalid; inspect the asset before further action');
   } else if (value.status === 'ok' && request.operation === 'search_assets') {

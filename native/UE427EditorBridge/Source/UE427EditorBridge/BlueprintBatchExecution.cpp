@@ -62,6 +62,7 @@ bool ExecuteBlueprintBatch(const FString& AssetPath, const FEditBatch& Batch, co
             else if (Op.Data.IsType<FBatchWidgetPadding>()) Ok = WidgetPadding(Context, Op.Data.Get<FBatchWidgetPadding>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchComponentSet>()) Ok = ComponentSet(Context, Op.Data.Get<FBatchComponentSet>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchComponentAdd>()) Ok = ComponentAdd(Context, Op.Data.Get<FBatchComponentAdd>(), Item, OperationError);
+            else if (Op.Data.IsType<FBatchUnLuaBind>()) Ok = UnLuaBind(Context, Op.Data.Get<FBatchUnLuaBind>(), Item, OperationError);
             Result.bPossiblyModified |= Item.bMutationAttempted;
             Result.bDependencyLoadAttempted |= Item.bDependencyLoadAttempted;
             if (!Active()) { Item.Status = TEXT("failed"); Item.Error = TEXT("blueprint_batch_transaction_changed"); Error = Item.Error; break; }
@@ -75,7 +76,14 @@ bool ExecuteBlueprintBatch(const FString& AssetPath, const FEditBatch& Batch, co
         {
             BuildBlueprintEndProjection(Context, Batch.Operations, Result.Operations, Projection);
             Baseline.Reserve(Projection.Num());
-            for (int32 OpIdx : Projection) Baseline.Add(ObserveBlueprintEndOperation(Context, Batch.Operations[OpIdx], Result.Operations[OpIdx]));
+            for (int32 OpIdx : Projection)
+            {
+                const FBatchOperation& Op = Batch.Operations[OpIdx];
+                TSharedPtr<FJsonObject> Observed = ObserveBlueprintEndOperation(Context, Op, Result.Operations[OpIdx]);
+                if (Observed.IsValid() && Op.Data.IsType<FBatchUnLuaBind>() && !Observed->GetStringField(TEXT("module")).Equals(
+                    Op.Data.Get<FBatchUnLuaBind>().Module, ESearchCase::CaseSensitive)) Observed.Reset();
+                Baseline.Add(MoveTemp(Observed));
+            }
         }
         const bool Balanced = Active();
         Context.TransactionActive = nullptr;
@@ -100,7 +108,13 @@ bool ExecuteBlueprintBatch(const FString& AssetPath, const FEditBatch& Batch, co
                 if (Baseline[I].IsValid()) Entry->SetObjectField(TEXT("baseline"), Baseline[I].ToSharedRef());
                 if (Actual.IsValid()) Entry->SetObjectField(TEXT("actual"), Actual.ToSharedRef());
                 if (!Baseline[I].IsValid() || !Actual.IsValid()) EndBoundaryStatus = TEXT("unobservable");
-                else if (!FJsonValue::CompareEqual(FJsonValueObject(Baseline[I]), FJsonValueObject(Actual)) && EndBoundaryStatus == TEXT("stable")) EndBoundaryStatus = TEXT("changed");
+                else if (EndBoundaryStatus == TEXT("stable"))
+                {
+                    const bool bSame = Batch.Operations[OpIdx].Data.IsType<FBatchUnLuaBind>()
+                        ? Baseline[I]->GetStringField(TEXT("module")).Equals(Actual->GetStringField(TEXT("module")), ESearchCase::CaseSensitive)
+                        : FJsonValue::CompareEqual(FJsonValueObject(Baseline[I]), FJsonValueObject(Actual));
+                    if (!bSame) EndBoundaryStatus = TEXT("changed");
+                }
                 EndObservations.Add(MakeShared<FJsonValueObject>(Entry));
             }
             if (EndBoundaryStatus != TEXT("stable") && Error.IsEmpty()) Error = TEXT("blueprint_batch_end_boundary_changed");
@@ -110,7 +124,7 @@ bool ExecuteBlueprintBatch(const FString& AssetPath, const FEditBatch& Batch, co
     if (Batch.bCompileAfter && bTransactionClosed && (EndBoundaryStatus == TEXT("stable") || EndBoundaryStatus == TEXT("not_checked")) && Result.bPossiblyModified && Context.Blueprint() && CollectBlueprintGraphs(Context.Blueprint()).bComplete)
     {
         Result.CompileStatus = TEXT("failed"); FCompilerResultsLog Log; BP = Context.Blueprint();
-        FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::None, &Log); BP = nullptr;
+        FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipSave, &Log); BP = nullptr;
         Result.CompileStatus = Context.Blueprint() && Log.NumErrors == 0 ? TEXT("ok") : TEXT("failed");
         Compile->SetNumberField(TEXT("errors"), Log.NumErrors); Compile->SetNumberField(TEXT("warnings"), Log.NumWarnings);
         TArray<TSharedPtr<FJsonValue>> Diagnostics; bool Truncated = false;

@@ -52,6 +52,29 @@ ue427 read --content blueprint.structure --target /Game/BP_Demo --project $proje
 - `search graph`、`blueprint.structure`、`data.structure` 和 `material.structure` 可能加载依赖并触发 PostLoad 或回调。使用 `--confirm` 在人工控制的终端逐次确认，包含该动作所需的握手。查看 stderr 中的目标、参数和影响，只在同意当前步骤时输入提示中的动作名。非交互环境拒绝执行，不能以管道输入、环境变量或通用同意开关代替。
 - `properties`、`widget.tree` 等查询还需要 `--ipc --manifest 文件`。清单格式为 `ue427-query-artifacts-v1`，必须以 `recipeId` 和 `queryHash` 唯一匹配。CLI 核对会话、引擎标识格式、桥版本、工具链和策略字段、导入列表、预算、DLL 路径和 SHA-256。默认产物根为清单父目录，可显式指定 `--artifact-root 目录`。Editor 独立核对已批准清单、运行时身份、路径和导入。缺少清单会保留 `query_artifact_unavailable`，不会自行编译、部署或切换查询。生成源码无法证明模块能加载。`registry` 族和 `static_mesh` 仍禁用实时读取，独立的 `search assets` 保留。
 
+## 绑定 UnLua 模块
+
+在 `ue427_edit` 的 `batch` 操作中发送以下蓝图批次。CLI 使用 `ue427 edit batch --project $project --session $session --input $file --confirm`，其中 `$file` 指向这段 JSON。编辑器握手须报告 `blueprint_unlua_bind_v1`，目标项目须加载 UnLua。
+
+```json
+{
+  "asset": "/Game/BP_Demo",
+  "batch": {
+    "expectedDirty": false,
+    "operations": [
+      {
+        "opId": "bind_lua",
+        "op": "unlua_bind",
+        "expectedModule": "",
+        "module": "GameFlight.FJ_mainfile.UI.WBP_FJ_mainview"
+      }
+    ]
+  }
+}
+```
+
+首次绑定时将 `expectedModule` 设为空串。改绑时填写已有的模块名，比较区分大小写。模块名最多 256 字符，由点号分隔，每段以 ASCII 字母或下划线开头，其余字符可为 ASCII 字母、数字或下划线。改绑只接受蓝图上直接返回字符串常量的 `GetModuleName` 实现。`end_boundary` 会报告事务结束时、显式编译前观测到的绑定值。此操作只修改蓝图内存状态，Lua 脚本文件由调用方准备，资产通过 `edit save` 单独保存。
+
 ## 执行边界与恢复
 
 1. 编辑前重新读取目标，将实际观测值、精确浮点值和脏状态带入批次。使用 `--input 文件 --confirm`。执行在首错处停止，检查已生效的部分。撤销组不保证完整回滚。蓝图批次 `compileAfter` 默认开启，关闭它仍可能触发结构编译。创建、编译和保存分别确认。`edit save` 只接受明列的 `packages`，例如 `{"packages":["/Game/BP_Demo"]}`。保存后另行读回。

@@ -1,3 +1,5 @@
+import { UNLUA_MODULE_MAX_LENGTH, UNLUA_MODULE_PATTERN } from './contract/wire.mjs';
+
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const text = { type: 'string', minLength: 1, maxLength: 256 };
 const creationName = { ...text, maxLength: 100 };
@@ -20,9 +22,11 @@ export const scalar = { oneOf: [
 ] };
 const common = op => ({ opId: text, op: { type: 'string', enum: [op] } });
 const placed = { graph: selector('graph'), x: position, y: position };
+const unluaModule = { type: 'string', minLength: 1, maxLength: UNLUA_MODULE_MAX_LENGTH, pattern: UNLUA_MODULE_PATTERN };
 export const batchSchema = object({
   expectedDirty: { type: 'boolean' }, compileAfter: { type: 'boolean', default: true },
   operations: { type: 'array', minItems: 1, maxItems: 64, items: { oneOf: [
+    object({ ...common('unlua_bind'), expectedModule: { anyOf: [{ type: 'string', enum: [''] }, unluaModule], description: 'Current module. Use an empty string for an unbound Blueprint.' }, module: { ...unluaModule, description: 'New UnLua module name, distinct from expectedModule. Use dot-separated ASCII identifiers, up to 256 characters. Changes the Blueprint binding without generating a Lua file or loading the module.' } }, ['opId', 'op', 'expectedModule', 'module']),
     object({ ...common('add_variable'), name: creationName, type: variableType }, ['opId', 'op', 'name', 'type']),
     object({ ...common('add_function'), name: creationName }, ['opId', 'op', 'name']),
     object({ ...common('add_getter'), ...placed, variable: selector('variable') }, ['opId', 'op', 'graph', 'variable', 'x', 'y']),

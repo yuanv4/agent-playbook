@@ -4,6 +4,7 @@ import { parseEditBatch, batchEffects } from '../src/blueprint-batch.mjs';
 import { publicRequest } from '../src/request.mjs';
 import { createUE427Service } from '../src/core/index.js';
 import { resolve } from 'node:path';
+import { BLUEPRINT_UNLUA_BIND_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../src/contract/wire.mjs';
 
 const ref = (opId, field) => ({ $ref: { opId, field } });
 const fixture = () => ({ expectedDirty: false, operations: [
@@ -133,4 +134,41 @@ test('widget padding needs four finite sides and expected parent', () => {
   assert.equal(parseEditBatch({ expectedDirty: false, operations: [operation] }).operations[0].op, 'widget_slot_padding');
   assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...operation, value: { ...margin, left: 1e300 } }] }));
   assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...operation, value: { left: 1 } }] }));
+});
+
+test('UnLua binding validates the expected and new module names', () => {
+  const operation = { opId: 'bind', op: 'unlua_bind', expectedModule: '', module: 'Game._Flight2' };
+  const parse = change => parseEditBatch({ expectedDirty: false, compileAfter: false, operations: [{ ...operation, ...change }] });
+  assert.deepEqual({ ...parse().operations[0] }, operation);
+  assert.equal(batchEffects(parse()).implicitStructuralCompile, true);
+  assert.equal(batchEffects(parse()).explicitCompile, false);
+  assert.equal(parse({ expectedModule: 'Game.Previous', module: 'a'.repeat(256) }).operations[0].module.length, 256);
+  for (const module of ['', '.Flight', 'Flight.', 'Game..Flight', 'Game.2Flight', '../Flight', 'Game/Flight', 'Game.飞行', 'Game.Core\n', 'a'.repeat(257)]) {
+    assert.throws(() => parse({ module }), TypeError);
+  }
+  for (const expectedModule of [undefined, null, 'Game..Previous', 'a'.repeat(257), operation.module]) {
+    assert.throws(() => parse({ expectedModule }), TypeError);
+  }
+  assert.throws(() => parse({ save: true }), TypeError);
+});
+
+test('only UnLua batches require the binding capability before dispatch', async () => {
+  const args = { action: 'batch', project: resolve('Fixture.uproject'), session: 'session-1', asset: '/Game/BP' };
+  const operation = { opId: 'bind', op: 'unlua_bind', expectedModule: '', module: 'Game.Flight' };
+  const bindingArgs = { ...args, batch: { expectedDirty: false, operations: [operation] } };
+  const calls = [], capabilities = [OPERATION_CAPABILITIES.blueprint_batch];
+  const service = createUE427Service({
+    policy: { assertWritable: () => true, authorize: () => true },
+    editorRequest: async request => {
+      calls.push(request);
+      return { report: request.operation === 'status' ? { status: 'ready', build_id: BUILD_ID, session: args.session, capabilities } : { status: 'ok' } };
+    },
+  });
+  await assert.rejects(service.execute('ue427_edit', bindingArgs), /capability mismatch/);
+  assert.deepEqual(calls.map(request => request.operation), ['status']);
+  await service.execute('ue427_edit', { ...args, batch: fixture() });
+  capabilities.push(BLUEPRINT_UNLUA_BIND_CAPABILITY);
+  await service.execute('ue427_edit', bindingArgs);
+  assert.deepEqual(calls.map(request => request.operation), ['status', 'status', 'blueprint_batch', 'status', 'blueprint_batch']);
+  assert.deepEqual({ ...calls.at(-1).batch.operations[0] }, operation);
 });

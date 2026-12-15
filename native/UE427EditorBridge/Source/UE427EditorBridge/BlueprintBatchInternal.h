@@ -40,4 +40,7 @@ bool WidgetMove(FBatchContext&, const FBatchWidgetMove&, FOperationResult&, FStr
 bool WidgetPadding(FBatchContext&, const FBatchWidgetPadding&, FOperationResult&, FString&);
 bool ComponentSet(FBatchContext&, const FBatchComponentSet&, FOperationResult&, FString&);
 bool ComponentAdd(FBatchContext&, const FBatchComponentAdd&, FOperationResult&, FString&);
+bool IsUnLuaModuleName(const FString&);
+bool UnLuaBind(FBatchContext&, const FBatchUnLuaBind&, FOperationResult&, FString&);
+TSharedPtr<FJsonObject> ObserveUnLuaBinding(UBlueprint*);
 }

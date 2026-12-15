@@ -282,6 +282,10 @@ void BuildBlueprintEndProjection(const FBatchContext& Context, const TArray<FBat
             const auto& D = Op.Data.Get<FBatchComponentSet>();
             PushKey(I, TEXT("component_set|") + SelectorKey(D.Component, TEXT("component"), Context) + TEXT("|") + D.Property);
         }
+        else if (Op.Data.IsType<FBatchUnLuaBind>())
+        {
+            PushKey(I, TEXT("unlua_binding"));
+        }
     }
 }
 
@@ -289,6 +293,8 @@ TSharedPtr<FJsonObject> ObserveBlueprintEndOperation(const FBatchContext& Contex
 {
     UBlueprint* BP = Context.Blueprint();
     if (!BP) return nullptr;
+
+    if (Op.Data.IsType<FBatchUnLuaBind>()) return ObserveUnLuaBinding(BP);
 
     if (Op.Data.IsType<FAddBatchVariable>())
     {

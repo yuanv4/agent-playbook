@@ -1,4 +1,4 @@
-#include "BlueprintBatch.h"
+#include "BlueprintBatchInternal.h"
 
 namespace BlueprintBatchParsing
 {
@@ -181,6 +181,16 @@ bool ParseBlueprintBatch(const TSharedRef<FJsonObject>& Input, FEditBatch& Out, 
             FBatchWidgetSlotClear Data; TSharedPtr<FJsonObject> Host, Expected;
             if (!Out.bCompileAfter || !Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("host"), TEXT("slot"), TEXT("expectedContent")}) || !Object(Obj, TEXT("host"), Host) || !Selector(Host, TEXT("widget"), Previous, Data.Host) || !Obj->TryGetStringField(TEXT("slot"), Data.Slot) || !Text(Data.Slot) || !Object(Obj, TEXT("expectedContent"), Expected) || !Selector(Expected, TEXT("widget"), Previous, Data.ExpectedContent)) return false;
             Item.Data.Set<FBatchWidgetSlotClear>(MoveTemp(Data));
+        } else if (Op == TEXT("unlua_bind")) {
+            FBatchUnLuaBind Data;
+            if (!Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("expectedModule"), TEXT("module")})
+                || !Obj->HasTypedField<EJson::String>(TEXT("expectedModule")) || !Obj->HasTypedField<EJson::String>(TEXT("module"))
+                || !Obj->TryGetStringField(TEXT("expectedModule"), Data.ExpectedModule)
+                || !Obj->TryGetStringField(TEXT("module"), Data.Module)
+                || !BlueprintBatchImplementation::IsUnLuaModuleName(Data.Module)
+                || (!Data.ExpectedModule.IsEmpty() && !BlueprintBatchImplementation::IsUnLuaModuleName(Data.ExpectedModule))
+                || Data.ExpectedModule.Equals(Data.Module, ESearchCase::CaseSensitive)) return false;
+            Item.Data.Set<FBatchUnLuaBind>(MoveTemp(Data));
         } else return false;
         Previous.Add(Item.OpId, Published); Out.Operations.Add(MoveTemp(Item));
     }

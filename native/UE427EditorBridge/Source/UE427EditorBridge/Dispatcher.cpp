@@ -248,7 +248,10 @@ void DispatchRequest(const FValidatedRequest& Request, FReceiptBuilder& Receipt)
     {
         const TSharedRef<FJsonObject> Out = Receipt.Get();
         Out->SetStringField(TEXT("build_id"), BridgeIdentity::BuildId());
-        WriteCapabilities(Out, { TEXT("blueprint_batch_v4") });
+        const bool bIncludesUnLuaBind = Request.EditBatch.IsValid() && Request.EditBatch->Operations.ContainsByPredicate(
+            [](const FBatchOperation& Op) { return Op.Data.IsType<FBatchUnLuaBind>(); });
+        if (bIncludesUnLuaBind) WriteCapabilities(Out, { TEXT("blueprint_batch_v4"), TEXT("blueprint_unlua_bind_v1") });
+        else WriteCapabilities(Out, { TEXT("blueprint_batch_v4") });
         FString Error;
         if (!Request.EditBatch.IsValid() || !ExecuteBlueprintBatch(Request.Asset, *Request.EditBatch, Out, Error)) { Receipt.Fail(Error.IsEmpty() ? TEXT("invalid_edit_batch") : Error); return; }
         Receipt.SetStatus(TEXT("ok"));

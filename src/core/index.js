@@ -17,7 +17,7 @@ import { CODES } from '../errors.mjs';
 import { OPERATION_CAPABILITIES } from '../contract/wire.mjs';
 import { PLAY_MUTATING_ACTIONS } from '../play-control.mjs';
 import { BUILD_READ_ACTIONS, parseBuildParams, runBuildTool } from '../build-runner.mjs';
-import { batchEffects } from '../blueprint-batch.mjs';
+import { batchEffects, blueprintBatchCapabilities } from '../blueprint-batch.mjs';
 import { planRead, executeRead } from '../reading/reader.mjs';
 export { readArguments, isOfflineRead, planRead } from '../reading/reader.mjs';
 
@@ -317,7 +317,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       const reason = `Edit Blueprint ${request.asset} in one Undo group. Target and type dependencies may load and run PostLoad. ${effects.widgetCreationCallbacks ? 'Widget creation runs palette callbacks. ' : ''}Structural edits can compile implicitly${effects.explicitCompile ? ' and an explicit compile follows' : ''}. Compilation can reinstance objects and callbacks can modify state. The first failure stops later operations; dependency loading may have side effects even before any edit. Partial edits remain; Undo does not reverse loading or all compilation effects. No save and no automatic retry.`;
       await authorize({ toolName, request, signal, operation: request.operation, effects, denial: 'Blueprint batch not approved', reason });
       const live = (await editorRequest(statusRequest(request.project, request.session), { signal })).report;
-      if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.blueprint_batch)) throw new Error('Editor session or Blueprint batch capability mismatch; update the bridge through ue427_bridge_manage before retrying; request not published');
+      if (!isCompatibleBridge(live) || live.session !== request.session || !blueprintBatchCapabilities(request.batch).every(capability => live.capabilities.includes(capability))) throw new Error('Editor session or Blueprint batch capability mismatch; update the bridge through ue427_bridge_manage before retrying; request not published');
       if (signal?.aborted) throw Object.assign(new Error('Blueprint batch cancelled before publication'), { code: CODES.cancelled });
       return editorRequest(request, { signal });
     }

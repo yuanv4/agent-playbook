@@ -342,7 +342,7 @@ test('inspection modules never compile, save, mutate or cap report output', () =
       assert.match(text, /#if WITH_DEV_AUTOMATION_TESTS/);
       continue;
     }
-    if (['BlueprintEditing.cpp', 'BlueprintCreate.cpp', 'BlueprintBatch.cpp', 'BlueprintBatchExecution.cpp', 'BlueprintComponentBatch.cpp', 'BlueprintWidgetBatch.cpp', 'GraphEditing.cpp', 'DataTableEditing.cpp', 'DataBatchExecution.cpp', 'MaterialScalar.cpp', 'MaterialVector.cpp', 'MaterialStatic.cpp', 'MaterialTexture.cpp', 'MaterialBatch.cpp', 'ActorBatch.cpp', 'PlaySessionController.cpp', 'RuntimeInspect.cpp', 'PythonBridge.cpp', 'DataStructValue.cpp', 'DataContainerValue.cpp', 'DataScalarContainerValue.cpp', 'DataReferenceValue.cpp', 'DataRowExecution.cpp'].includes(name)) continue;
+    if (['BlueprintEditing.cpp', 'BlueprintCreate.cpp', 'BlueprintBatch.cpp', 'BlueprintBatchExecution.cpp', 'BlueprintComponentBatch.cpp', 'BlueprintWidgetBatch.cpp', 'BlueprintUnLuaBatch.cpp', 'GraphEditing.cpp', 'DataTableEditing.cpp', 'DataBatchExecution.cpp', 'MaterialScalar.cpp', 'MaterialVector.cpp', 'MaterialStatic.cpp', 'MaterialTexture.cpp', 'MaterialBatch.cpp', 'ActorBatch.cpp', 'PlaySessionController.cpp', 'RuntimeInspect.cpp', 'PythonBridge.cpp', 'DataStructValue.cpp', 'DataContainerValue.cpp', 'DataScalarContainerValue.cpp', 'DataReferenceValue.cpp', 'DataRowExecution.cpp'].includes(name)) continue;
     assert.doesNotMatch(text, /\b(?:CompileBlueprint|CompileFunction|SavePackage|SaveAsset|MarkPackageDirty|ProcessEvent|RequestCompile|ExportTextItem)\s*\(/, name);
     assert.doesNotMatch(text, /->Modify\(|\.Modify\(/, name);
   }

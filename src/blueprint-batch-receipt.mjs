@@ -1,6 +1,6 @@
 import { componentScalar } from './blueprint-batch.mjs';
 
-const kinds = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component' });
+const kinds = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
 const guid = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value) && /[1-9a-f]/i.test(value);
 const optionalGuid = value => value === '' || guid(value);
 const normGuid = value => value.replace(/-/g, '').toUpperCase();
@@ -63,12 +63,14 @@ function buildProjection(ops, results) {
     else if (op.op === 'widget_slot_padding') pushKey(op, 'widget_padding|' + selectorKey(op.widget, 'widget', completed));
     else if (op.op === 'component_add') pushKey(op, 'component|id:' + normGuid(id));
     else if (op.op === 'component_set') pushKey(op, 'component_set|' + selectorKey(op.component, 'component', completed) + '|' + op.property);
+    else if (op.op === 'unlua_bind') pushKey(op, 'unlua_binding');
   }
   return projected;
 }
 
 function validObservationValue(v, op) {
   if (!object(v) || typeof v.kind !== 'string') return false;
+  if (op.op === 'unlua_bind') return v.kind === 'unlua_binding' && exactKeys(v, ['kind', 'module']) && typeof v.module === 'string';
   if (op.op === 'add_variable') {
     return v.kind === 'variable' && exactKeys(v, ['kind', 'guid', 'name', 'category', 'subcategory', 'object_path', 'container', 'value_category', 'value_subcategory', 'value_object_path', 'is_const', 'is_weak_pointer', 'is_reference', 'is_uobject_wrapper'])
       && guid(v.guid) && typeof v.name === 'string' && typeof v.category === 'string' && typeof v.subcategory === 'string' && typeof v.object_path === 'string'
@@ -153,6 +155,7 @@ export function assertBatchReceipt(value, request) {
     if (!exactKeys(entry, ['op_id', 'status'], ['baseline', 'actual']) || entry.op_id !== op.opId || !['observed', 'unobservable'].includes(entry.status)) throw new Error('invalid Blueprint end boundary observation');
     const hasBefore = Object.hasOwn(entry, 'baseline'), hasAfter = Object.hasOwn(entry, 'actual');
     if ((hasBefore && !validObservationValue(entry.baseline, op)) || (hasAfter && !validObservationValue(entry.actual, op)) || (entry.status === 'observed') !== (hasBefore && hasAfter)) throw new Error('invalid Blueprint end boundary value');
+    if (op.op === 'unlua_bind' && hasBefore && entry.baseline.module !== op.module) throw new Error('invalid Blueprint UnLua binding baseline');
     if (!hasBefore || !hasAfter) unavailable = true;
     else if (!equalJson(entry.baseline, entry.actual)) changed = true;
   }

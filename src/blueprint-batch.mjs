@@ -1,4 +1,5 @@
 import { snapshot } from './edit-operations.mjs';
+import { BLUEPRINT_UNLUA_BIND_CAPABILITY, OPERATION_CAPABILITIES, UNLUA_MODULE_MAX_LENGTH, UNLUA_MODULE_PATTERN } from './contract/wire.mjs';
 
 const identifier = value => typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(value);
 const name = value => typeof value === 'string' && value.length > 0 && value.length <= 256 && value.trim() === value && !/[\x00-\x1f\x7f-\x9f]/.test(value);
@@ -6,8 +7,10 @@ const guid = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}
 const exact = (value, required, optional = []) => value && typeof value === 'object' && !Array.isArray(value) && required.every(key => Object.hasOwn(value, key)) && Object.keys(value).every(key => required.includes(key) || optional.includes(key));
 const position = value => Number.isInteger(value) && Math.abs(value) <= 1000000;
 const fail = message => { throw new TypeError(message); };
+const unluaModulePattern = new RegExp(UNLUA_MODULE_PATTERN);
+const unluaModule = value => typeof value === 'string' && value.length <= UNLUA_MODULE_MAX_LENGTH && unluaModulePattern.test(value);
 
-const exportsByOperation = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component' });
+const exportsByOperation = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
 
 function selector(value, kind, previous) {
   if (!exact(value, [], kind === 'widget' ? ['name', 'path', '$ref'] : ['name', 'guid', '$ref'])) return false;
@@ -55,6 +58,7 @@ export function componentScalar(value) {
   return false;
 }
 const cases = {
+  unlua_bind: item => exact(item, ['opId', 'op', 'expectedModule', 'module']) && (item.expectedModule === '' || unluaModule(item.expectedModule)) && unluaModule(item.module) && item.expectedModule !== item.module,
   add_variable: (item) => exact(item, ['opId', 'op', 'name', 'type']) && name(item.name) && item.name.length <= 100 && variableType(item.type),
   add_function: (item) => exact(item, ['opId', 'op', 'name']) && name(item.name) && item.name.length <= 100,
   add_getter: (item, previous) => exact(item, ['opId', 'op', 'graph', 'variable', 'x', 'y']) && selector(item.graph, 'graph', previous) && selector(item.variable, 'variable', previous) && position(item.x) && position(item.y),
@@ -103,5 +107,11 @@ export function parseEditBatch(input) {
 }
 
 export function batchEffects(batch) {
-  return Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, widgetCreationCallbacks: batch.operations.some(item => item.op === 'widget_add' || item.op === 'widget_slot_add'), implicitStructuralCompile: batch.operations.some(item => item.op === 'add_variable' || item.op === 'add_function' || item.op === 'widget_add' || item.op === 'widget_detach' || item.op === 'widget_slot_add' || item.op === 'widget_slot_clear' || item.op === 'widget_move' || item.op === 'component_add'), explicitCompile: batch.compileAfter, save: false });
+  return Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, widgetCreationCallbacks: batch.operations.some(item => item.op === 'widget_add' || item.op === 'widget_slot_add'), implicitStructuralCompile: batch.operations.some(item => item.op === 'add_variable' || item.op === 'add_function' || item.op === 'widget_add' || item.op === 'widget_detach' || item.op === 'widget_slot_add' || item.op === 'widget_slot_clear' || item.op === 'widget_move' || item.op === 'component_add' || item.op === 'unlua_bind'), explicitCompile: batch.compileAfter, save: false });
+}
+
+export function blueprintBatchCapabilities(batch) {
+  const capabilities = [OPERATION_CAPABILITIES.blueprint_batch];
+  if (batch.operations.some(item => item.op === 'unlua_bind')) capabilities.push(BLUEPRINT_UNLUA_BIND_CAPABILITY);
+  return capabilities;
 }
