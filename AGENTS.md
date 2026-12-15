@@ -2,19 +2,19 @@
 
 本包承载个人实践中可反复使用的做法。用通用技能记录跨项目经验，用角色配置组合指令、模型和技能。UE4.27 适配器负责专项能力。共享契约在 [角色模型](src/model.ts)，宿主入口在 [插件入口](src/index.ts)。界面只操作版本化快照，配置写入集中在 [角色存储](src/store.ts)。
 
-- 角色通过 DSH 原生子代理服务启动。保留原生预设与权限边界，所有技能统一放在 `skills/<name>/SKILL.md`。`ue427-*` 由 UE 适配器注册，其余技能由插件主入口注册。通用手动命令保留 `disable-model-invocation: true`。
+- 角色通过 DSH 原生子代理服务启动。保留原生预设与权限边界，插件主入口注册个人命令 `skills/playbook/SKILL.md` 和 `workflows/pstack/<name>/SKILL.md` 下的工作流。UE 适配器单独注册 `workflows/ue427/<name>/SKILL.md`。通用手动命令保留 `disable-model-invocation: true`。
 - 宿主适配层不得向离线读取核心引入 DSH 或 Editor 依赖。不要改变未获授权的项目、桥接或用户配置。
 - 使用宿主工具查询工作区历史。临时验证放入系统临时目录的唯一子目录，完成后清理。
 - 变更后运行 `npm run check`、`npm run check:package` 与 `git diff --check`。提交前重新生成 `dist/`。区分真实宿主检查、模拟子代理调用与实际 Editor 验证。
 
 ## UE4.27 维护范围
 
-- **下游产品交付物**：[skills/](skills/ue427-develop/SKILL.md) 下的 5 个 `ue427-*` Skills、[ue427-reference.md](docs/workflows/ue427-reference.md) 与 [tools.js](src/core/tools.js) 工具 Schema，面向使用本插件开发 UE4.27 项目的智能体。
+- **下游产品交付物**：`workflows/ue427/` 下的 5 个 `ue427-*` 技能、[ue427-reference.md](docs/workflows/ue427-reference.md) 与 [tools.js](src/core/tools.js) 工具 Schema，面向使用本插件开发 UE4.27 项目的智能体。
 - **可执行护栏**：UE4.27 C++ 规则、模块分层、工具契约与文档断链检查已固化在 [lint-invariants.mjs](scripts/lint-invariants.mjs)，提交前必须通过 `npm run lint:invariants` 与相关测试，不要把可机械检查的规则写回散文。
 
 ## 下游 UE4.27 盲法消融评估
 
-新增、扩写或重构 `skills/ue427-*`、`docs/workflows/ue427-reference.md` 或工具 Schema 描述前，按以下流程用实证验证收益。
+新增、扩写或重构 `workflows/ue427/ue427-*`、`docs/workflows/ue427-reference.md` 或工具 Schema 描述前，按以下流程用实证验证收益。
 
 1. **抽样真实任务**：从 `D:\witisports-lfs\` 及其子 worktree（用 `git -C D:\witisports-lfs worktree list` 列出）抽样 1–2 个有代表性的真实 UE4.27 任务，覆盖以下至少一类。
    - 蓝图/UMG/数据/材质读取、CAS 批量编辑或工具边界判断

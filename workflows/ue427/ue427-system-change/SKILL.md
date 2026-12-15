@@ -7,7 +7,7 @@ description: UE4.27 拆分 Runtime 模块、迁移系统所有者，或改变客
 
 ## 输入
 
-从当前 owner、目标 owner、调用链或状态流开始。读取目标 checkout 的项目指令、相关 `.uproject`、`.uplugin`、Build.cs、Target.cs 和实现。按 [模块、宏与版本事实](../../docs/workflows/ue427-reference.md) 核对 4.27 边界。
+从当前 owner、目标 owner、调用链或状态流开始。读取目标 checkout 的项目指令、相关 `.uproject`、`.uplugin`、Build.cs、Target.cs 和实现。按 [模块、宏与版本事实](../../../docs/workflows/ue427-reference.md) 核对 4.27 边界。
 
 ## 步骤
 

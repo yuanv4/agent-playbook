@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { runNode } from '../subprocess.mjs';
 import { verifyPackedHost } from '../../scripts/smoke-package.mjs';
-import { allSkills } from '../fixtures/bundled-skills.mjs';
+import { allSkills, skillFile } from '../fixtures/bundled-skills.mjs';
 import { fixture as performanceFixture, args as performanceArgs } from '../fixtures/performance-evidence.mjs';
 
 test('npm archive includes public modules, Skills, offline performance and working query source generation', async t => {
@@ -28,13 +28,13 @@ test('npm archive includes public modules, Skills, offline performance and worki
     'README.md',
     'native/UE427EditorBridge/UE427EditorBridge.uplugin',
     'docs/workflows/ue427-reference.md',
-    ...allSkills.map(name => `skills/${name}/SKILL.md`),
-    'skills/ue427-diagnose/references/performance.md',
+    'workflows/ue427/ue427-diagnose/references/performance.md',
     'scripts/generate-query-module.mjs', 'src/query/index.mjs', 'src/query/policy.mjs', 'native/QueryRecipes/Source/RecipeEntry.cpp',
     'native/UE427EditorBridge/Source/UE427EditorBridge/QueryHost.cpp', 'native/UE427EditorBridge/Source/UE427EditorBridge/QueryImagePolicy.cpp',
     ...exported,
   ];
   for (const path of required) assert.ok(files.has(path), `missing ${path}`);
+  assert.deepEqual([...files].filter(file => file.endsWith('/SKILL.md')).sort(), allSkills.map(skillFile).sort());
   for (const name of ['receipt-query', 'receipt-extraction', 'data-table', 'material-instance', 'niagara-emitter', 'niagara-script']) assert.equal(files.has(`docs/reading/${name}.md`), false, `obsolete guide ${name}`);
   for (const path of files) assert.ok(!['.audit/', '.agents/', 'tests/', 'native/DSHImpactFixture/'].some(prefix => path.startsWith(prefix)), `unexpected ${path}`);
   for (const obsolete of ['docs/read-design.md', 'docs/read-refactor-decisions.tsv', 'docs/read-capability-migration.md', 'docs/workflows/roadmap-progress.md', 'docs/workflows/native-local-acquisition.md', 'docs/workflows/runtime-preflight-plan.md']) assert.equal(files.has(obsolete), false, `obsolete document ${obsolete}`);

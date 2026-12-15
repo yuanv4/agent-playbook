@@ -6,6 +6,7 @@ export const SKILL_PROVIDER_NAME = 'ue427-blueprint';
 export const BUNDLED_SKILL_RANK = 600;
 
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const workflowsRoot = fileURLToPath(new URL('../../workflows', import.meta.url));
 
 export function defaultSkillsRoot() {
   return fileURLToPath(new URL('../../skills', import.meta.url));
@@ -90,41 +91,47 @@ async function readSkill(root, name, signal) {
   };
 }
 
-function bundledProvider(provider, root, accepts) {
+async function listSkills(root, signal) {
+  let entries;
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  return Promise.all(entries.filter(entry => entry.isDirectory() && NAME_RE.test(entry.name))
+    .map(entry => readSkill(root, entry.name, signal)));
+}
+
+function bundledProvider(provider, ...roots) {
   return {
     name: provider,
     async list({ signal } = {}) {
       signal?.throwIfAborted();
-      let entries;
-      try {
-        entries = await readdir(root, { withFileTypes: true });
-      } catch (error) {
-        if (error.code === 'ENOENT') return [];
-        throw error;
-      }
-      const names = entries.filter(entry => entry.isDirectory() && NAME_RE.test(entry.name) && accepts(entry.name))
-        .map(entry => entry.name).sort();
-      const skills = await Promise.all(names.map(name => readSkill(root, name, signal)));
-      return skills.filter(Boolean).map(({ content, ...summary }) => ({
+      const groups = await Promise.all(roots.map(root => listSkills(root, signal)));
+      const skills = groups.flat().filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+      return skills.map(({ content, ...summary }) => ({
         ...summary, provider, source: 'bundled', rank: BUNDLED_SKILL_RANK, locator: summary.resourceBase.path,
       }));
     },
     async get(candidate, { signal } = {}) {
       const name = candidate?.name;
-      if (typeof name !== 'string' || !NAME_RE.test(name) || !accepts(name)) return undefined;
-      const skill = await readSkill(root, name, signal);
-      return skill && { ...skill, provider, source: 'bundled' };
+      if (typeof name !== 'string' || !NAME_RE.test(name)) return undefined;
+      for (const root of roots) {
+        const skill = await readSkill(root, name, signal);
+        if (skill) return { ...skill, provider, source: 'bundled' };
+      }
     },
   };
 }
 
 // Keep UE registration tied to the editor adapter so a standalone UE plugin can own it.
 export function createUe427SkillProvider({ skillsRoot } = {}) {
-  return bundledProvider(SKILL_PROVIDER_NAME, skillsRoot ?? defaultSkillsRoot(), name => skillsRoot != null || name.startsWith('ue427-'));
+  return bundledProvider(SKILL_PROVIDER_NAME, skillsRoot ?? join(workflowsRoot, 'ue427'));
 }
 
 export function createWorkflowSkillProvider() {
-  return bundledProvider('dsh-playbook', defaultSkillsRoot(), name => !name.startsWith('ue427-'));
+  return bundledProvider('dsh-playbook', join(workflowsRoot, 'pstack'), defaultSkillsRoot());
 }
 
 export function registerUe427Skills(ctx, options = {}) {

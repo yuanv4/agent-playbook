@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {prepareHost} from './installed-host.mjs';
-import { manualSkills, ueSkills as expected } from './fixtures/bundled-skills.mjs';
+import { manualSkills, skillFile, skillRoots as roots, ueSkills as expected } from './fixtures/bundled-skills.mjs';
 import { createHash } from 'node:crypto';
 import { access, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -11,7 +11,7 @@ const root = path.resolve(process.env.UE427_SKILL_PACKAGE_ROOT || fileURLToPath(
 const install = process.env.DSH_INSTALL_DIR;
 assert(install, 'Set DSH_INSTALL_DIR to the installed DSH package root');
 const cwd = root;
-const skillRoots = [path.join(root, 'skills')];
+const skillRoots = roots.map(dir => path.join(root, dir));
 const [flag, requestedName, ...extra] = process.argv.slice(2);
 const mode = flag === undefined ? 'verify' : ({'--catalog': 'catalog', '--load': 'load', '--slash': 'slash'})[flag];
 assert(mode && extra.length === 0 && ((mode === 'load' || mode === 'slash') ? typeof requestedName === 'string' : requestedName === undefined), 'Usage: node tests/skills-host-verify.mjs [--catalog | --load <name> | --slash <name>]');
@@ -84,6 +84,7 @@ try {
     for (const name of expected) {
       const loaded = await ctx.skills.get(name, {cwd: actualCwd, signal, scope: agent});
       assert(loaded);
+      assert.equal(loaded.path, path.join(root, skillFile(name)));
       const raw = await readFile(loaded.path, 'utf8');
       const visited = new Set();
       async function checkReferences(file) {
@@ -97,7 +98,7 @@ try {
           const resource = fileURLToPath(target);
           assert(path.resolve(resource).startsWith(root + path.sep), `Resource outside package: ${resource}`);
           await access(resource);
-          if (resource.startsWith(path.join(root, 'docs', 'workflows') + path.sep) || resource.startsWith(path.join(root, 'skills') + path.sep)) await checkReferences(resource);
+          if (resource.endsWith('.md')) await checkReferences(resource);
         }
       }
       await checkReferences(loaded.path);
@@ -111,7 +112,7 @@ try {
     }
     evidence.checks.registryAndToolBodies = 'passed';
     for (const name of manualSkills) {
-      const source = await readFile(path.join(root, 'skills', name, 'SKILL.md'), 'utf8');
+      const source = await readFile(path.join(root, skillFile(name)), 'utf8');
       const body = source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim().replace(/\r\n/g, '\n');
       const message = createUserMessage({ content: [{ type: 'text', text: `/${name} 检查工作流` }], source: { kind: 'user' } });
       const decision = await ctx.waterfall('agent/pre-step', {agent, messages: [message], signal}, async () => ({kind: 'enter', messages: [message]}));

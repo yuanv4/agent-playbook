@@ -16,6 +16,7 @@
     "LICENSE",
     "docs/workflows/",
     "skills/",
+    "workflows/",
     "native/UE427EditorBridge/Source/",
     "native/UE427EditorBridge/UE427EditorBridge.uplugin",
     "native/QueryRecipes/",

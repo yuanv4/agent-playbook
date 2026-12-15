@@ -51,15 +51,15 @@ description: 核对摘要中引用的结论、数字和适用范围。
 | 命令 | 适合什么时候用 |
 | --- | --- |
 | [/playbook](skills/playbook/SKILL.md) | 任务结束时，提炼下次能复用的步骤、例外和检查方法 |
-| [/swarm](skills/swarm/SKILL.md) | 分头调查多份材料，复核依据并汇总结论 |
-| [/how](skills/how/SKILL.md) | 追踪一次操作背后的数据和调用路径 |
-| [/why](skills/why/SKILL.md) | 从历史记录还原决策依据和回归引入点 |
-| [/architect](skills/architect/SKILL.md) | 比较系统设计，划分模块职责和接口 |
-| [/tdd](skills/tdd/SKILL.md) | 用失败的行为测试复现缺陷，再修复和复验 |
-| [/benchmark-checklist](skills/benchmark-checklist/SKILL.md) | 核对性能对比的工作量、测量条件和实际收益 |
-| [/typescript-best-practices](skills/typescript-best-practices/SKILL.md) | 检查 TypeScript 的外部输入、组件状态和类型收窄 |
+| [/swarm](workflows/pstack/swarm/SKILL.md) | 分头调查多份材料，复核依据并汇总结论 |
+| [/how](workflows/pstack/how/SKILL.md) | 追踪一次操作背后的数据和调用路径 |
+| [/why](workflows/pstack/why/SKILL.md) | 从历史记录还原决策依据和回归引入点 |
+| [/architect](workflows/pstack/architect/SKILL.md) | 比较系统设计，划分模块职责和接口 |
+| [/tdd](workflows/pstack/tdd/SKILL.md) | 用失败的行为测试复现缺陷，再修复和复验 |
+| [/benchmark-checklist](workflows/pstack/benchmark-checklist/SKILL.md) | 核对性能对比的工作量、测量条件和实际收益 |
+| [/typescript-best-practices](workflows/pstack/typescript-best-practices/SKILL.md) | 检查 TypeScript 的外部输入、组件状态和类型收窄 |
 
-除 `/playbook` 外，表中七项命令改编自 [backnotprop/pstack 的固定版本](https://github.com/backnotprop/pstack/tree/dc4938dcef15a2b1417cc5457a2e3a5b1bdade37/skills)，按 DSH 的委派方式做了中文适配，保留 [MIT 许可](LICENSE)。运行时无需上游仓库。
+个人命令 `/playbook` 独立存放在 `skills/playbook/`。`workflows/pstack/` 下的七项命令改编自 [backnotprop/pstack 的固定版本](https://github.com/backnotprop/pstack/tree/dc4938dcef15a2b1417cc5457a2e3a5b1bdade37/skills)，按 DSH 的委派方式做了中文适配，保留 [MIT 许可](LICENSE)。运行时无需上游仓库。
 
 ## 委派与保存
 
@@ -72,14 +72,14 @@ description: 核对摘要中引用的结论、数字和适用范围。
 
 ## 专项工作流 · UE4.27
 
-搜索 `ue427` 可以找到下列可绑定技能。若旧的独立包先加载，本包保留它注册的 UE 工具以避免重复。
+`workflows/ue427/` 存放以下五项可绑定技能。在角色页搜索 `ue427` 即可找到它们。若旧的独立包先加载，本包保留它注册的 UE 工具以避免重复。
 在含有 `.uproject` 的目录或其子目录中工作，宿主按代理工作区显示 8 个 UE 工具。切换目录时重新检测。同目录内的项目标记检测结果最多缓存一秒。工具权限取决于宿主审批，角色指令无法替代对编译、部署、写入或保存的授权。插件安装不会自动部署原生桥。
 
-- [ue427-develop](skills/ue427-develop/SKILL.md) 用于日常 UE4.27 资产读取、蓝图/UMG/数据/材质/Actor 编辑与验证闭环
-- [ue427-system-change](skills/ue427-system-change/SKILL.md) 用于 Runtime 模块拆分、系统边界与网络/反射契约迁移
-- [ue427-diagnose](skills/ue427-diagnose/SKILL.md) 用于运行时故障定位与离线性能证据核验（含 [performance.md](skills/ue427-diagnose/references/performance.md)）
-- [ue427-build-package](skills/ue427-build-package/SKILL.md) 用于 UHT、UBT、Cook、UAT、Gradle 打包首错定位
-- [ue427-bridge](skills/ue427-bridge/SKILL.md) 用于原生桥接检查、预检、构建准备与部署
+- [ue427-develop](workflows/ue427/ue427-develop/SKILL.md) 用于日常 UE4.27 资产读取、蓝图/UMG/数据/材质/Actor 编辑与验证闭环
+- [ue427-system-change](workflows/ue427/ue427-system-change/SKILL.md) 用于 Runtime 模块拆分、系统边界与网络/反射契约迁移
+- [ue427-diagnose](workflows/ue427/ue427-diagnose/SKILL.md) 用于运行时故障定位与离线性能证据核验（含 [performance.md](workflows/ue427/ue427-diagnose/references/performance.md)）
+- [ue427-build-package](workflows/ue427/ue427-build-package/SKILL.md) 用于 UHT、UBT、Cook、UAT、Gradle 打包首错定位
+- [ue427-bridge](workflows/ue427/ue427-bridge/SKILL.md) 用于原生桥接检查、预检、构建准备与部署
 - [ue427-reference.md](docs/workflows/ue427-reference.md) 用于 UE4.27 反射、GC、模块与版本事实
 
 ## 验证

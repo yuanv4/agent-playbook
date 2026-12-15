@@ -4,7 +4,7 @@ import { readFile, readdir, access } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { allSkills, ueSkills } from './fixtures/bundled-skills.mjs';
+import { allSkills, skillFile, skillRoots, ueSkills } from './fixtures/bundled-skills.mjs';
 
 const root = new URL('../', import.meta.url);
 
@@ -75,8 +75,8 @@ function validateInventory(folder, directory, files, directLinks) {
 }
 
 async function validateSkill(folder) {
-  const directory = new URL(`skills/${folder}/`, root);
-  const url = new URL('SKILL.md', directory);
+  const url = new URL(skillFile(folder), root);
+  const directory = new URL('.', url);
   const text = await readFile(url, 'utf8');
   const name = validateMetadata(folder, text);
   const files = await filesUnder(directory);
@@ -95,9 +95,10 @@ async function validateSkill(folder) {
 }
 
 test('portable skills have discoverable metadata and resolvable bundled references', async () => {
-  const entries = await readdir(new URL('skills/', root), { withFileTypes: true });
-  const names = await Promise.all(entries.filter(entry => entry.isDirectory()).map(entry => validateSkill(entry.name)));
-  assert.deepEqual(names.sort(), allSkills);
+  const files = [...await filesUnder(root, 'skills/'), ...await filesUnder(root, 'workflows/')];
+  const entries = files.filter(file => file.endsWith('/SKILL.md'));
+  assert.deepEqual(entries.sort(), allSkills.map(skillFile).sort());
+  await Promise.all(allSkills.map(validateSkill));
 });
 
 test('trigger examples cover each skill with valid contrasting targets', async () => {
@@ -130,7 +131,7 @@ test('skill contract rejects invalid metadata and trigger examples', () => {
 
 const installation = process.env.DSH_INSTALL_DIR;
 
-test('installed DSH discovers and loads portable skills from the configured package root', { skip: !installation }, async () => {
+test('installed DSH discovers and loads portable skills from the configured skill roots', { skip: !installation }, async () => {
   const requireInstalled = createRequire(join(installation, 'package.json'));
   const { Context } = await import(pathToFileURL(requireInstalled.resolve('@deepseek-ai/cordis')));
   const { FileSystemSkillProvider } = await import(pathToFileURL(requireInstalled.resolve('@deepseek-ai/dsh-skill-filesystem')));
@@ -138,7 +139,7 @@ test('installed DSH discovers and loads portable skills from the configured pack
   const controller = new AbortController();
   const provider = new FileSystemSkillProvider(ctx, { signal: controller.signal, invalidate() {} }, {
     includeDefaultRoots: false,
-    customSkillDirs: [fileURLToPath(new URL('skills/', root))],
+    customSkillDirs: skillRoots.map(dir => fileURLToPath(new URL(dir, root))),
     watch: false,
   });
   try {

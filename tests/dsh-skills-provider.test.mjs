@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { apply } from '../src/adapters/dsh.js';
-import { manualSkills, ueSkills as expectedSkills } from './fixtures/bundled-skills.mjs';
+import { manualSkills, skillFile, ueSkills as expectedSkills } from './fixtures/bundled-skills.mjs';
 import {
   SKILL_PROVIDER_NAME,
   BUNDLED_SKILL_RANK,
@@ -15,7 +15,7 @@ import {
   parseSkillMarkdown,
 } from '../src/adapters/dsh-skills.mjs';
 
-test('one root keeps manual workflows separate from the standalone UE adapter', async () => {
+test('the manual provider serves personal and pstack workflows without UE skills', async () => {
   const provider = createWorkflowSkillProvider();
   const items = await provider.list();
   assert.deepEqual(items.map(entry => entry.name), manualSkills);
@@ -23,15 +23,18 @@ test('one root keeps manual workflows separate from the standalone UE adapter', 
     assert.equal(item.provider, 'dsh-playbook');
     assert.deepEqual(item.invocation, {modelInvocable: false, userInvocable: true});
     assert.equal(item.path, join(item.resourceBase.path, 'SKILL.md'));
+    assert.equal(item.path, resolve(skillFile(item.name)));
+    assert.equal((await provider.get(item)).path, item.path);
     assert.equal('content' in item, false);
   }
   assert.equal(await provider.get({name: 'ue427-develop'}), undefined);
   assert.equal(await createUe427SkillProvider().get({name: 'how'}), undefined);
-  assert.equal(await provider.get({name: '../skills/ue427-develop'}), undefined);
+  assert.equal(await provider.get({name: '../ue427/ue427-develop'}), undefined);
+  assert.equal(await provider.get({name: 'pstack/how'}), undefined);
   await assert.rejects(provider.get({name: 'how'}, {signal: AbortSignal.abort()}), {name: 'AbortError'});
 });
 
-test('bundled UE427 skill provider lists and loads all 5 skills from repository skills/', async () => {
+test('bundled UE427 skill provider lists and loads all 5 skills from workflows/ue427/', async () => {
   const provider = createUe427SkillProvider();
   assert.equal(provider.name, SKILL_PROVIDER_NAME);
   const items = await provider.list();
@@ -46,6 +49,7 @@ test('bundled UE427 skill provider lists and loads all 5 skills from repository 
     const loaded = await provider.get(item);
     assert.ok(loaded);
     assert.equal(loaded.name, item.name);
+    assert.equal(loaded.path, resolve(skillFile(item.name)));
     assert.ok(loaded.content.length > 0);
     assert.ok(!loaded.content.startsWith('---'));
   }

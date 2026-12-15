@@ -135,7 +135,7 @@ const perfSrc = readFileSync(join(root, 'src/performance-evidence.mjs'), 'utf8')
 check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-evidence.mjs: missing Number.isFinite(duration) overflow guard');
 
 // 9. Existing skills must stay concise (<= 4500 bytes) with valid frontmatter
-const skillFiles = walk(join(root, 'skills'), p => p.endsWith('SKILL.md'));
+const skillFiles = mdFiles.filter(p => p.endsWith('SKILL.md'));
 for (const skillFile of skillFiles) {
   const rel = relative(root, skillFile).replace(/\\/g, '/');
   const bytes = statSync(skillFile).size;

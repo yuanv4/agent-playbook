@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 export function verifyPackedHost(temporary, files) {
   const packageRoot = join(temporary, 'package');
   for (const name of ['dist/plugin-config.d.ts', 'src/adapters/dsh.js', 'locale/en.json', 'locale/zh.json']) assert(files.has(name), name);
-  for (const file of files) assert(!/^(workflows|harness|pstack|node_modules|src\/client)\//.test(file), file);
+  for (const file of files) assert(!/^(harness|pstack|node_modules|src\/client)\//.test(file), file);
   symlinkSync(join(root, 'node_modules'), join(temporary, 'node_modules'), 'junction');
   const env = { ...process.env, UE427_SKILL_PACKAGE_ROOT: packageRoot, DSH_HOME: join(temporary, 'profile') };
   const check = args => {
