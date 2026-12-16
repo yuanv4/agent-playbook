@@ -19,6 +19,7 @@
   ],
   "scripts": {
     "test": "npm run test:ue",
+    "bench:ue": "node scripts/benchmark-ue427.mjs",
     "test:pack": "node scripts/test-runtime.mjs package",
     "test:performance": "node --test --test-isolation=none tests/performance-evidence.test.mjs",
     "check:read": "node scripts/check-read-coverage.mjs",

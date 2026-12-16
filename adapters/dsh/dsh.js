@@ -65,9 +65,6 @@ export function presentCall(definition, args) {
   if (definition.effect === 'offline') return undefined;
   if (definition.name === 'ue427_search' && args?.action === 'inventory') return undefined;
   if (definition.name === 'ue427_read') {
-    if (args?.content === 'data.structure' || args?.content === 'material.structure') {
-      return { card: 'generic', title: '读取 UE4.27 资产', kind: 'read', rawInput: args };
-    }
     try { if (planRead(args).offline) return undefined; }
     catch (error) { if (error.name === 'QueryError') return undefined; throw error; }
   }
@@ -123,17 +120,15 @@ function registerTool(ctx, registry, definition, dependencies) {
         },
       });
       const rawAction = args && typeof args === 'object' ? Object.getOwnPropertyDescriptor(args, 'action')?.value : undefined;
-      const rawContent = args && typeof args === 'object' ? Object.getOwnPropertyDescriptor(args, 'content')?.value : undefined;
       const isOfflineSearch = definition.name === 'ue427_search' && rawAction === 'inventory';
-      const isStructureRead = definition.name === 'ue427_read' && (rawContent === 'data.structure' || rawContent === 'material.structure');
       let readPlan;
-      try { readPlan = definition.name === 'ue427_read' && !isStructureRead ? planRead(args) : undefined; }
+      try { readPlan = definition.name === 'ue427_read' ? planRead(args) : undefined; }
       catch (error) {
         if (error.name === 'QueryError') return service.execute(definition.name, args, { signal: exec?.signal });
         throw error;
       }
       if (definition.effect !== 'offline' && !isOfflineSearch && !readPlan?.offline && !exec?.agent) {
-        if (!readPlan && !isStructureRead && definition.name !== MAINTENANCE_TOOL && definition.name !== 'ue427_bridge_manage' && definition.name !== 'ue427_runtime_preflight') publicRequest(definition.name, args);
+        if (!readPlan && definition.name !== MAINTENANCE_TOOL && definition.name !== 'ue427_bridge_manage' && definition.name !== 'ue427_runtime_preflight') publicRequest(definition.name, args);
         throw new Error(definition.name === MAINTENANCE_TOOL || definition.name === 'ue427_bridge_manage'
           ? 'An initiating DSH agent is required for bridge maintenance approval.'
           : 'An initiating DSH agent is required for mailbox approval.');

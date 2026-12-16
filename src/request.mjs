@@ -195,7 +195,8 @@ export function createRequest(input) {
     if (typeof value.parentClass !== 'string' || value.parentClass.length > 1024 || !value.parentClass.startsWith('/') || value.parentClass.trim() !== value.parentClass || CONTROL_C0_C1.test(value.parentClass)) {
       throw new TypeError('invalid blueprint creation: parentClass must be a reflected class path starting with "/"');
     }
-    const kind = value.kind ?? 'blueprint'; if (!['blueprint', 'widget_blueprint'].includes(kind) || (kind === 'widget_blueprint' && value.parentClass !== '/Script/UMG.UserWidget') || (kind === 'blueprint' && value.parentClass === '/Script/UMG.UserWidget')) throw new TypeError('unsupported Blueprint kind or parent');
+    const { kind = 'blueprint' } = value;
+    if (!['blueprint', 'widget_blueprint'].includes(kind) || (kind === 'widget_blueprint' && value.parentClass !== '/Script/UMG.UserWidget') || (kind === 'blueprint' && value.parentClass === '/Script/UMG.UserWidget')) throw new TypeError('unsupported Blueprint kind or parent');
     return brandRequest({ operation: 'create_blueprint', project: value.project, session: value.session, asset: value.asset, parentClass: value.parentClass, kind });
   }
   if (input && Object.getOwnPropertyDescriptor(input, 'operation')?.value === 'search_assets') {

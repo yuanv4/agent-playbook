@@ -2,12 +2,11 @@ import { request as httpRequest } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { link, mkdir, open, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { encodeWire as encode } from './request-body.mjs';
 
 const MAX_RESPONSE = 8 * 1024 * 1024 + 4096;
 const normalize = (path) => resolve(path).replace(/\\/g, '/').toLowerCase();
 const pause = (ms) => new Promise(resolveWait => setTimeout(resolveWait, ms));
-const clean = value => { if (value === null || typeof value !== 'object') return value; const result = Array.isArray(value) ? Object.setPrototypeOf([], null) : Object.create(null); for (const key of Object.keys(value)) result[key] = clean(value[key]); return result; };
-const encode = value => JSON.stringify(clean(value));
 
 export async function discoverEndpoint(dir, project) {
   let endpoint;

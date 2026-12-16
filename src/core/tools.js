@@ -2,10 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { readToolDefinition, readParameters } from '../reading/registry.mjs';
 import { summarize } from '../presentation.mjs';
 import { INVENTORY_LIMITS } from '../asset-inventory.mjs';
-import { batchSchema } from '../blueprint-batch-schema.mjs';
-import { dataBatchSchema } from '../data-batch-schema.mjs';
-import { materialBatchSchema } from '../material-batch-schema.mjs';
-import { actorBatchSchema } from '../actor-batch-schema.mjs';
+import { batchParameters } from '../edit-catalog.mjs';
 import { runtimeInspectSchema } from '../runtime-inspect.mjs';
 import { playControlSchema } from '../play-control.mjs';
 import { pythonExecSchema } from '../python-exec.mjs';
@@ -47,24 +44,6 @@ export function renderToolResult(toolName, args, value) {
   return [{ type: 'text', text: summarize(value, summaryHint(toolName, args)) }];
 }
 
-const convergedReadDefinition = Object.freeze({
-  ...readToolDefinition,
-  description: `${readToolDefinition.description} Also supports content='data.structure' (DataTable/DataAsset reflected structure and optional row snapshot; may load target) and content='material.structure' (MaterialInstanceConstant logical parameter inspection; may load target).`,
-  parameters: {
-    ...readParameters,
-    properties: {
-      ...readParameters.properties,
-      content: { type: 'string', enum: [...readParameters.properties.content.enum, 'data.structure', 'material.structure'], default: 'properties' },
-      asset: { type: 'string', description: 'Asset long package path for data.structure or material.structure (alias for target).' },
-      row: { type: 'string', maxLength: 256, description: 'Optional DataTable row name for content=data.structure.' },
-      name: { type: 'string', minLength: 1, maxLength: 128, description: 'Parameter name for content=material.structure.' },
-      kind: { type: 'string', enum: ['scalar', 'vector', 'static_switch', 'texture'], description: 'Parameter kind for content=material.structure.' },
-      association: { type: 'string', enum: ['global', 'layer'], description: 'Parameter association for content=material.structure.' },
-      index: { type: 'integer', enum: [-1, 0, 1, 2, 3], description: 'Parameter layer index (-1 for global) for content=material.structure.' },
-    },
-  },
-});
-
 export const rawToolDefinitions = [
   {
     name: 'ue427_search', effect: 'read',
@@ -94,7 +73,7 @@ export const rawToolDefinitions = [
     },
     output: jsonOutput,
   },
-  convergedReadDefinition,
+  readToolDefinition,
   {
     name: 'ue427_inspect_runtime', effect: 'read',
     description: 'Read bounded Editor log entries with an explicit sequence cursor and byte/entry limits (action=logs), read current Editor runtime state, dirty_packages summary, and existing in-memory Blueprint compile diagnostics (action=state), or capture an Editor/PIE PNG screenshot to an explicit absolute output_path and return its path in the receipt (action=screenshot; disk write side effect, unavailable under -NullRHI). Never implicitly compiles Blueprints, loads assets, or starts PIE. Safe to call while PIE is active.',
@@ -112,7 +91,7 @@ export const rawToolDefinitions = [
   },
   {
     name: 'ue427_edit', effect: 'write',
-    description: 'Create a Blueprint or WidgetBlueprint (action=create_blueprint), apply an ordered CAS-guarded edit batch without saving in one Undo group: Blueprint/UMG (action=batch), DataTable/DataAsset (action=data_batch), MaterialInstanceConstant (action=material_batch), or active Editor World Actors (action=actor_batch, including spawn_actor/delete_actor), or explicitly save specific dirty packages to disk (action=save with required packages[] list; blind save_all is forbidden; disabled during PIE). Blueprint stage_* ops edit pending defaults only and do not update the CDO until explicitly compiled (re-read blueprint.defaults after compile); float CAS expects the exact raw binary32 CDO value read back from ue427_read, not rounded display text or epsilon tolerance. Loading and compilation can run PostLoad and callbacks; first failure stops later operations and partial changes remain; Undo does not guarantee full rollback of loading, callbacks, or asset creation. No automatic save or retry.',
+    description: 'Create a Blueprint, apply one ordered undo group (batch for Blueprint/UMG, data_batch, material_batch or actor_batch), or save explicit packages outside PIE. Inspect first and copy exact expected values including raw binary32 floats. Blueprint compilation updates the CDO. Loading and compilation may run callbacks. Failure stops later operations and may leave changes. No automatic save or retry. Use ue427_read action=validate_edit with edit set to these arguments for offline checks.',
     parameters: {
       type: 'object',
       properties: {
@@ -122,7 +101,7 @@ export const rawToolDefinitions = [
         asset: { type: 'string', description: 'Required for create_blueprint, batch, data_batch, material_batch, and actor_batch (omit for action=save).' },
         parentClass: { type: 'string' },
         kind: { type: 'string', enum: ['blueprint', 'widget_blueprint'], default: 'blueprint' },
-        batch: { oneOf: [batchSchema, dataBatchSchema, materialBatchSchema, actorBatchSchema] },
+        batch: batchParameters,
         packages: { type: 'array', minItems: 1, maxItems: 64, items: { type: 'string', minLength: 7, maxLength: 512 }, description: 'Explicit /Game/... long package paths to save for action=save (no blind save_all).' },
       },
       required: ['action', 'project', 'session'],

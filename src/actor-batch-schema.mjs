@@ -24,6 +24,7 @@ export const actorBatchSchema = Object.freeze({
     operations: {
       type: 'array', minItems: 1, maxItems: 64,
       items: {
+        discriminator: { propertyName: 'op' },
         oneOf: [
           { type: 'object', properties: { opId, op: { enum: ['set_transform'] }, actor: selector, space: { enum: ['relative', 'world'] }, expected: transform, value: transform }, required: ['opId', 'op', 'actor', 'space', 'expected', 'value'], additionalProperties: false },
           { type: 'object', properties: { opId, op: { enum: ['set_property'] }, actor: selector, component: { type: 'string', minLength: 1, maxLength: 1024 }, property: { type: 'string', minLength: 1, maxLength: 256 }, expected: scalar, value: scalar }, required: ['opId', 'op', 'actor', 'property', 'expected', 'value'], additionalProperties: false },

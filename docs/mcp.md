@@ -1,35 +1,37 @@
 # UE4.27 MCP 使用指南
 
-UE4.27 MCP 是供 Codex、Claude Code 和 Antigravity 共用的本地 stdio 服务。DSH 可使用原生适配器。
+Codex、Claude Code 和 Antigravity 共用本地 stdio 服务。DSH 可使用原生适配器。
+
+[工具清单](#工具与参数) · [离线发现](#离线使用) · [编辑预检](#查编辑参数和预检请求) · [蓝图续读](#分段读取大型蓝图) · [连接 Editor](#连接-editor-与确认操作) · [结果不明时的处理](#执行边界与恢复)
 
 ## 注册服务
 
-使用 Node.js 22.19+（22 系列）或 24+。从仓库根目录运行 `npm run build` 得到 `dist/mcp/bin/server.mjs`，或从已打包的 MCP 服务归档解包后定位 `bin/server.mjs`。把示例中的路径换成实际项目工作目录和该入口文件的绝对路径，然后按宿主选择命令。
+使用 Node.js 22.19+（22 系列）或 24+。从仓库根运行 `npm run build`，入口为 `dist/mcp/bin/server.mjs`。独立 MCP 包解压后用 `bin/server.mjs`。按宿主选一条命令，把工作目录和入口换成实际绝对路径。
 
 ```powershell
 codex mcp add --env "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp/bin/server.mjs"
-claude mcp add --transport stdio --env "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp/bin/server.mjs"
-agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 node "C:/Playbook/dist/mcp/bin/server.mjs"
+claude mcp add --transport stdio ue427 --env "UE427_ROOT=C:/Projects/Demo" -- node "C:/Playbook/dist/mcp/bin/server.mjs"
+agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp/bin/server.mjs"
 ```
 
-宿主启动 `node` 并通过 stdio 与服务通信。若宿主的 `PATH` 中没有 Node.js，使用 Node 可执行文件的绝对路径。注册和查看服务状态的命令见宿主官方文档。 [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Claude Code](https://code.claude.com/docs/en/mcp) · [Antigravity](https://antigravity.google/docs/mcp/?tab=cli)
+若宿主在 `PATH` 中找不到 `node`，改用其绝对路径。注册与状态检查见 [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)、[Claude Code](https://code.claude.com/docs/en/mcp) 和 [Antigravity](https://antigravity.google/docs/mcp/?tab=cli)。
 
 | 服务进程环境变量 | 用途 |
 | --- | --- |
-| `UE427_ROOT` | 必填。指定绝对工作目录，通常为 `.uproject` 所在目录。项目与本地文件路径受该目录约束，越界请求会被拒绝。 |
-| `UE427_IPC` | 仅 `1` 允许与 Editor 通信。可在注册命令中增加 `--env UE427_IPC=1`，Antigravity 使用 `-e UE427_IPC=1`。 |
-| `UE427_MANIFEST` | 可选。宿主配置的已批准查询产物清单，可位于 `UE427_ROOT` 之外。 |
-| `UE427_ARTIFACT_ROOT` | 可选。宿主配置的查询产物根目录，可位于 `UE427_ROOT` 之外，默认使用清单的父目录。 |
+| `UE427_ROOT` | 必填。已存在的绝对工作目录，通常取项目根目录。离线发现也要设置。 |
+| `UE427_IPC` | 仅 `1` 允许访问 Editor。紧跟 `UE427_ROOT` 参数再加 `--env UE427_IPC=1`（Antigravity 用 `-e UE427_IPC=1`）。 |
+| `UE427_MANIFEST` | 可选。宿主提供的已批准查询产物清单，允许位于工作目录外。 |
+| `UE427_ARTIFACT_ROOT` | 仅配合 `UE427_MANIFEST` 使用。默认取清单父目录，允许位于工作目录外。 |
 
 ## 工具与参数
 
-通过客户端发现工具（MCP `tools/list`）并传入 JSON 参数对象。字段沿用 UE 核心 schema，例如 `packagePath`、`maxOutputBytes`、`parentClass`。运行时工具中已有的 `output_path`、`run_id` 等字段也按 schema 原样传入。
+用 `tools/list` 查参数，按原字段名提交 JSON 对象。前八项也有 DSH 原生入口，最后两项由 MCP 提供。成功响应的业务字段位于 `result` 内，下文省略此前缀。
 
 | 工具 | 用途 |
 | --- | --- |
 | `ue427_bridge` | 桥的磁盘检查、运行态握手、构建准备、部署和验证 |
 | `ue427_search` | AssetRegistry 搜索、蓝图节点搜索或离线资产盘点 |
-| `ue427_read` | 发现读取配方、读取 UE 资产结构或离线展开历史回执 |
+| `ue427_read` | 发现读取配方和编辑参数、离线预检、读取资产或展开历史回执 |
 | `ue427_edit` | 创建、CAS 批量编辑或保存指定资产包 |
 | `ue427_inspect_runtime` | 有界日志、运行状态、已有编译诊断和截图 |
 | `ue427_play` | PIE 与 Automation 运行控制 |
@@ -40,46 +42,78 @@ agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 node "C:/Playbook/dist/mcp/bi
 
 ## 离线使用
 
-先调用 `ue427_read`，参数传 `{"action":"discover"}`，无需项目或 Editor。可传 `content` 缩小读取目录范围。`ue427_build` 的 `diagnose_log` 使用 `{"action":"diagnose_log","logPath":"logs/build.log"}`。检查 `result.succeeded` 和 `firstCausalError` 以区分诊断是否成功与构建是否成功。
+用 `ue427_read` 查询目录，无需项目或 Editor。省略 `target`，传 `{"action":"discover"}` 取索引，或用 `{"action":"discover","content":"blueprint.structure"}` 直接取该主题的参数和示例。带 `target` 的属性发现会访问 Editor。
 
-- 相对本地路径按 `UE427_ROOT` 解析。`ue427_lookup` 须传原项目。其他工具需要项目时可显式传 `project`，省略时只检查 `UE427_ROOT` 目录下的 `.uproject`，且必须恰好找到一个。调用参数中的项目、显式引擎和缓存目录、日志与性能文件都受 `UE427_ROOT` 约束。项目文件仅标识目标，运行时版本由握手核实。
-- 历史读取的 `source` 保留原请求、会话、构建、选择条件及 `receiptPath`。分页沿用同一来源和 `cursor`。回执记录历史观测，编辑前重新读取当前值。
-- `ue427_search` 的 `inventory` 使用明确的 `roots`，例如 `[{"directory":"C:/Projects/Demo/Content","mountPath":"/Game"}]`。检查 `coverage` 中的遗漏和截断。跳过重定向子目录，拒绝越界、链接根和重叠挂载。
-- `ue427_performance` 的结论基于样本原始字节、身份和可比性。`ue427_build` 的 `plan` 可检查本机进程，离线计划不接收 `session`。
+- 相对**项目路径**、日志与性能文件路径从 `UE427_ROOT` 解析，显式引擎与缓存路径须为绝对路径，均受工作目录约束。自动选择项目要求根目录下恰有一个 `.uproject`。`ue427_lookup` 必须传原项目。
+- **续读**时原样传回 `source`，保留内容和选择条件。若有 `nextCursor`，将它传给 `cursor`。[固定蓝图结构](#分段读取大型蓝图)用 `projection`。编辑前重新读取当前值。
+- **盘点资产**用 `ue427_search` 的 `inventory`。`roots` 指定项目内绝对目录，例如 `[{"directory":"C:/Projects/Demo/Content","mountPath":"/Game"}]`。跳过链接子目录，拒绝越界、链接根及重叠目录。查 `coverage.reasons`、`coverage.truncated` 和 `counts.omittedEntries`。
+- **诊断构建**用 `ue427_build`，传 `{"action":"diagnose_log","logPath":"logs/build.log"}`。诊断成功后仍须查 `succeeded` 和 `firstCausalError`。`plan` 可检查本机进程，不接收 `session`。
+- **核验性能**用 `ue427_performance`，依据已有样本的原始字节、身份和可比性判断。
+
+## 查编辑参数和预检请求
+
+用 `ue427_read` 的 `discover` 和 `editAction` 查批次。指定 `op` 可取 `operationSchema`，`#/$defs/…` 从该对象根部解析。材质批次省略 `op`。
+
+| 目标 | 传给 `ue427_read` 的参数 |
+| --- | --- |
+| 列出蓝图和 UMG 操作 | `{"action":"discover","editAction":"batch"}` |
+| 查新增变量的字段及类型 | `{"action":"discover","editAction":"batch","op":"add_variable"}` |
+| 查数据表增行的期望值 | `{"action":"discover","editAction":"data_batch","op":"add_row"}` |
+| 查材质参数的期望值 | `{"action":"discover","editAction":"material_batch"}` |
+| 查 Actor 变换操作 | `{"action":"discover","editAction":"actor_batch","op":"set_transform"}` |
+
+预检只传 `action` 和 `edit`。在 `edit` 内填写完整的 `ue427_edit` 参数，包括 `project` 的绝对路径和 `session`。以下示例仅检查保存请求。
+
+```json
+{
+  "action": "validate_edit",
+  "edit": {
+    "action": "save", "project": "C:/Projects/Demo/Demo.uproject",
+    "session": "demo", "packages": ["/Game/BP_Demo"]
+  }
+}
+```
+
+`status="valid"` 表示本地参数、引用和大小检查通过。含项目、会话与请求 ID 的完整请求最多 65,536 个 UTF-8 字节。`published=false`、`liveStateChecked=false` 表示未提交、未检查实时状态。执行前核对当前会话、目标、脏状态与期望值，另行授权后将 `edit` 内的对象传给 `ue427_edit`。
+
+## 分段读取大型蓝图
+
+首次读取 `content="blueprint.structure"` 可能加载蓝图。用 `coverage.completeForScope` 判断原生采集是否完整，`output.omissions` 说明省略原因。离线翻页只能取回已采集的事实。
+
+1. 若输出超预算，从 `graphIndex` 取节点路径。索引也放不下时，从 `recovery.collections` 查数组长度，用 `{"pointer":"/graphs/0/name"}` 定位第一张图。
+2. 之后调用 `ue427_read`，原样传回 `source` 并设置 `projection`。用 `{"pointer":"/graphs/0/nodes","offset":0,"limit":2}` 取前两个节点，用 `{"pointer":"/graphs/0/nodes/1/pins","offset":0,"limit":4}` 取第二个节点的前四个引脚。
+3. 有 `nextProjection` 时把它作为新的 `projection`。窗口仍超预算时保持 `offset`，减小 `limit` 或深入到具体字段。
 
 ## 连接 Editor 与确认操作
 
-1. 使用 `ue427_bridge` 的 `check` 检查磁盘安装。确认已获准通信并启用 `UE427_IPC=1` 后，用 `status` 或 `preflight` 核对项目、运行时能力和会话。`verify` 检查实际加载的桥是否兼容。
-2. 所有实时操作都要求 `UE427_IPC=1`。握手后，后续实时查询、编辑和运行控制带上项目与返回的 `session`。例如调用 `ue427_search`，传入 `{"action":"assets","packagePath":"/Game","project":"C:/Projects/Demo/Demo.uproject","session":"替换为本次握手返回的会话"}`。会话改变后重新核对身份和初值。
-3. 可能加载资产、编辑或写入文件，以及运行控制、编译和桥维护，同时要求 `UE427_IPC=1` 和客户端支持 MCP 表单确认（`elicitation/create`）。表单展示当前步骤、参数和预计影响，由用户逐步确认。客户端缺少表单能力或用户拒绝、取消时，服务拒绝该步骤。 [MCP 表单规范](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)
+1. 用 `ue427_bridge` 的 `check` 检查磁盘安装。访问 Editor 前先获授权并设置 `UE427_IPC=1`。用 `status` 或 `preflight` 核对项目、能力与会话，`verify` 核对已加载的桥。
+2. 实时查询、编辑和运行控制带上项目与握手返回的 `session`。例如给 `ue427_search` 传 `{"action":"assets","packagePath":"/Game","project":"C:/Projects/Demo/Demo.uproject","session":"替换为本次握手返回的会话"}`。会话变更后重新核对身份和初值。
+3. 加载、编辑、写文件、运行控制、编译和桥维护还需 [MCP 表单](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)（`elicitation/create`）。用户逐步确认参数和影响，缺少表单能力、拒绝或取消均会阻止该步骤。
 
 `ue427_search` 的 `graph` 以及 `ue427_read` 的 `blueprint.structure`、`data.structure` 和 `material.structure` 可能加载目标与依赖并触发 PostLoad 或回调。`properties`、`widget.tree` 等查询还需配置 `UE427_MANIFEST`。清单格式为 `ue427-query-artifacts-v1`，以 `recipeId` 和 `queryHash` 唯一匹配。服务核对会话、引擎标识格式、桥版本、工具链与策略字段、导入列表、预算、DLL 路径和 SHA-256，Editor 再核对批准清单与运行时身份。缺少适用清单时检查 `query_artifact_unavailable`。查询不会自动编译或部署，`registry` 族和 `static_mesh` 禁用实时读取。
 
 ## 绑定 UnLua 模块
 
-调用 `ue427_edit` 并传入以下参数。编辑器握手须报告 `blueprint_unlua_bind_v1`，目标项目须加载 UnLua。
+握手须报告 `blueprint_unlua_bind_v1`，项目须加载 UnLua。可先把以下对象作为 `edit` [离线预检](#查编辑参数和预检请求)，核实当前值后再传给 `ue427_edit`。
 
 ```json
 {
-  "action": "batch",
+  "action": "batch", "asset": "/Game/BP_Demo",
   "project": "C:/Projects/Demo/Demo.uproject",
   "session": "替换为本次握手返回的会话",
-  "asset": "/Game/BP_Demo",
   "batch": {
     "expectedDirty": false,
-    "operations": [
-      {
-        "opId": "bind_lua",
-        "op": "unlua_bind",
-        "expectedModule": "",
-        "module": "GameFlight.FJ_mainfile.UI.WBP_FJ_mainview"
-      }
-    ]
+    "operations": [{
+      "opId": "bind_lua", "op": "unlua_bind", "expectedModule": "",
+      "module": "GameFlight.FJ_mainfile.UI.WBP_FJ_mainview"
+    }]
   }
 }
 ```
 
-尚未添加接口或 `GetModuleName` 直接返回空串时，将 `expectedModule` 设为空串。改绑时填写已有的模块名，比较区分大小写。模块名最多 256 字符，由点号分隔，每段以 ASCII 字母或下划线开头，其余字符可为 ASCII 字母、数字或下划线。改绑只接受蓝图上直接返回字符串常量的 `GetModuleName` 实现。`end_boundary` 会报告事务结束时、显式编译前观测到的绑定值。此操作只修改蓝图内存状态，Lua 脚本文件由调用方准备，资产通过 `ue427_edit` 的 `save` 操作单独保存。
+未添加接口或 `GetModuleName` 返回空串时，`expectedModule` 填空串。改绑仅支持直接返回字符串常量，填写现有模块名并区分大小写。新旧模块名须不同，最多 256 字符，按点号分段，每段匹配 `[A-Za-z_][A-Za-z0-9_]*`。
+
+`end_boundary` 记录事务结束、显式编译前的绑定值。该操作只改蓝图内存。自行准备 Lua 脚本，用 `ue427_edit` 的 `save` 单独保存资产。
 
 ## 执行边界与恢复
 

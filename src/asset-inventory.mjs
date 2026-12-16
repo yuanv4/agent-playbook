@@ -61,7 +61,7 @@ export async function inventoryAssets(input, host, { signal } = {}) {
   const roots = a.roots.map(r => ({ ...r, access: 'unknown', reasons: [] }));
   const rootReason = (root, reason) => { if (!root.reasons.includes(reason)) root.reasons.push(reason); };
   const entries = [];
-  const packageCounts = new Map();
+  const packages = new Map();
   const counts = { scannedEntries: 0, scannedCandidates: 0, returnedEntries: 0, omittedEntries: 0, receipts: a.receipts.length, returnedUnmatchedReceipts: 0, omittedUnmatchedReceipts: 0, inputBytes: 0 };
   let truncated = false;
   const cut = reason => { reasons.add(reason); truncated = true; };
@@ -115,17 +115,20 @@ export async function inventoryAssets(input, host, { signal } = {}) {
           const pkg = `${root.mountPath}/${[...dir.parts, stem].join('/')}`;
           if (!packagePath(pkg)) { reasons.add('invalid_package_path'); continue; }
           counts.scannedCandidates++;
-          packageCounts.set(pkg.toLowerCase(), (packageCounts.get(pkg.toLowerCase()) ?? 0) + 1);
+          // Keep only the first candidate per key. Even an omitted file can make it ambiguous.
+          const key = pkg.toLowerCase();
+          const first = packages.get(key);
+          if (first) first.ambiguous = true;
           if (entries.length >= a.maxCandidates) { cut('maxCandidates'); continue; }
-          entries.push({ packagePath: pkg, discovery: { root: ri, relativePath: parts.join('/'), type: 'candidate_file_only' }, identity: 'candidate_file_only', ambiguous: false, residentAtObservation: [], readByView: [], unsupported: 'unknown', current: 'unknown' });
+          const entry = { packagePath: pkg, discovery: { root: ri, relativePath: parts.join('/'), type: 'candidate_file_only' }, identity: 'candidate_file_only', ambiguous: !!first, residentAtObservation: [], readByView: [], unsupported: 'unknown', current: 'unknown' };
+          entries.push(entry);
+          if (!first) packages.set(key, entry);
         }
       }
     }
     if (root.access === 'unknown_error') root.access = 'unknown';
   }
-  const packages = new Map();
-  for (const entry of entries) { const key = entry.packagePath.toLowerCase(); const group = packages.get(key) ?? []; group.push(entry); packages.set(key, group); }
-  for (const [key, group] of packages) if (packageCounts.get(key) > 1) { reasons.add('package_collision'); for (const entry of group) entry.ambiguous = true; }
+  if (entries.some(entry => entry.ambiguous)) reasons.add('package_collision');
   const receiptRefs = a.receipts.map(r => ({ path: r.receiptPath, requestId: r.requestId }));
   const unmatchedReceipts = [];
   for (let i = 0; i < a.receipts.length; i++) {
@@ -159,9 +162,11 @@ export async function inventoryAssets(input, host, { signal } = {}) {
       unmatchedReceipts.push({ receiptRef: ref, reason: 'canonical_object_path_missing' });
       continue;
     }
-    const group = packages.get(pkg.toLowerCase()) ?? [];
-    if (group.length !== 1 || group[0].packagePath !== pkg || group[0].ambiguous) { unmatchedReceipts.push({ receiptRef: ref, reason: group.length > 1 || group[0]?.ambiguous ? 'ambiguous_package' : group.length ? 'package_case_mismatch' : 'candidate_not_found' }); continue; }
-    const entry = group[0];
+    const entry = packages.get(pkg.toLowerCase());
+    if (!entry || entry.ambiguous || entry.packagePath !== pkg) {
+      unmatchedReceipts.push({ receiptRef: ref, reason: entry?.ambiguous ? 'ambiguous_package' : entry ? 'package_case_mismatch' : 'candidate_not_found' });
+      continue;
+    }
     const selection = {};
     for (const key of ['requested_property_names', 'unmatched_property_names', 'unexamined_property_names', 'requested_row_names', 'unmatched_row_names', 'unexamined_row_names', 'requested_member_names', 'unmatched_member_names', 'requested_sections', 'requested_object_paths', 'unmatched_object_paths']) {
       if (Object.hasOwn(report, key)) selection[key] = report[key];
@@ -177,11 +182,21 @@ export async function inventoryAssets(input, host, { signal } = {}) {
   const result = { identity: { project: a.project }, scope: { roots }, entries, unmatchedReceipts, counts, coverage: { complete: false, completeForScope: false, truncated, reasons: [...reasons], limits: { maxDepth: a.maxDepth, maxEntries: a.maxEntries, maxCandidates: a.maxCandidates, maxReceipts: INVENTORY_LIMITS.maxReceipts, maxInputBytes: INVENTORY_LIMITS.maxInputBytes, maxTotalInputBytes: INVENTORY_LIMITS.maxTotalInputBytes, maxOutputBytes: a.maxOutputBytes } }, receiptRefs, limitations: [OFFLINE_TRUST_LIMITATION, 'Mount paths are caller-declared hints, not verified identities. Directory listings are nonpaginated and their buffering is not bounded by maxEntries.', 'Read evidence applies only to the supplied view/scope. Unsupported status, plugin mounts, redirects, and unenumerated files are unknown.', 'Candidate files do not establish asset identity. Unscanned files may collide. Current residency, reads, and absence are unknown. Observations from different sessions have no latest ordering.'] };
   counts.returnedEntries = entries.length; counts.omittedEntries = counts.scannedCandidates - entries.length;
   counts.returnedUnmatchedReceipts = unmatchedReceipts.length;
-  if (size(result) > a.maxOutputBytes) {
+  // Unmatched receipts take priority. Price only the entry prefix that could fit,
+  // keeping the original count widths until the output_budget marker is accounted for.
+  let remaining = a.maxOutputBytes - size({ ...result, entries: [] });
+  let keep = 0;
+  for (; keep < entries.length; keep++) {
+    remaining -= size(entries[keep]) + (keep ? 1 : 0);
+    if (remaining < 0) break;
+  }
+  if (remaining < 0) {
     cut('output_budget'); result.coverage.truncated = true; result.coverage.reasons = [...reasons];
+    entries.length = keep;
     let bytes = size(result);
-    while (bytes > a.maxOutputBytes && entries.length) { const removed = entries.pop(); bytes -= size(removed) + (entries.length ? 1 : 0); counts.omittedEntries++; }
+    while (bytes > a.maxOutputBytes && entries.length) { const removed = entries.pop(); bytes -= size(removed) + (entries.length ? 1 : 0); }
     while (bytes > a.maxOutputBytes && unmatchedReceipts.length) { const removed = unmatchedReceipts.pop(); bytes -= size(removed) + (unmatchedReceipts.length ? 1 : 0); counts.omittedUnmatchedReceipts++; }
+    counts.omittedEntries = counts.scannedCandidates - entries.length;
     counts.returnedEntries = entries.length; counts.returnedUnmatchedReceipts = unmatchedReceipts.length;
     while (size(result) > a.maxOutputBytes && entries.length) { entries.pop(); counts.omittedEntries++; counts.returnedEntries--; }
     while (size(result) > a.maxOutputBytes && unmatchedReceipts.length) { unmatchedReceipts.pop(); counts.omittedUnmatchedReceipts++; counts.returnedUnmatchedReceipts--; }

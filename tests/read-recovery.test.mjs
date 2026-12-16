@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createUE427Service, toolDefinitions } from '../src/core/index.js';
 import { readArguments, contents } from '../src/reading/registry.mjs';
+import { projectRead } from '../src/reading/reader.mjs';
 import { parseReceipt } from '../src/protocol.mjs';
 import { BASE_CAPABILITIES, BUILD_ID, contractFor } from '../src/contract/wire.mjs';
 import { dataAsset, dataTable, material, materialInstance, niagaraSystem } from './fixtures/receipts.mjs';
@@ -56,6 +57,81 @@ for (const [report, wrong, correct] of [[material, 'material.overrides', 'materi
   assert.equal(recovered.content, correct);
   assert.deepEqual(recovered.facts[correct], report.material);
   assert.deepEqual(calls, ['check', 'status', 'query']);
+});
+
+function pagingTable(length) {
+  const report = structuredClone(dataTable);
+  delete report.requested_row_names;
+  delete report.unmatched_row_names;
+  delete report.unexamined_row_names;
+  report.data.row_count = length;
+  report.data.rows = Array.from({ length }, (_, i) => ({
+    name: '条目😀"\\\n'.repeat(6) + i, properties: [{ name: 'Speed', value: i }],
+  }));
+  return report;
+}
+
+test('page boundaries include escaped UTF-8, commas and changes in returned digit count', async () => {
+  const report = pagingTable(180);
+  const { service, source } = offline(report, { propertyNames: ['Speed'] });
+  const read = (maxOutputBytes, cursor) => service.execute('ue427_read', { source, content: 'data.rows', maxOutputBytes, ...(cursor && { cursor }) });
+  const full = await read(65536);
+  assert.equal(full.output.page, undefined);
+  const exact = Buffer.byteLength(JSON.stringify(full));
+  assert.equal((await read(exact)).output.page, undefined);
+  assert.ok((await read(exact - 1)).nextCursor);
+  for (const returned of [10, 100]) {
+    // Price a complete prefix using a single serialization of the original envelope.
+    const prefix = structuredClone(full);
+    prefix.facts['data.rows'].rows.length = returned;
+    prefix.output.page = { collection: 'rows', offset: 0, returned, total: report.data.rows.length };
+    prefix.output.maxBytes = 4096;
+    let limit = Buffer.byteLength(JSON.stringify(prefix)) + 768;
+    prefix.output.maxBytes = limit;
+    limit = Buffer.byteLength(JSON.stringify(prefix)) + 768;
+    for (const delta of [-1, 0]) {
+      const first = await read(limit + delta);
+      assert.equal(first.output.page.returned, returned + delta);
+      assert.equal(first.nextCursor.offset, returned + delta);
+      assert.equal(first.output.omissions[0].remaining, report.data.row_count - returned - delta);
+      assert.ok(Buffer.byteLength(JSON.stringify(first)) <= limit + delta);
+      const rest = await read(65536, first.nextCursor);
+      assert.equal(rest.output.complete, true);
+      assert.equal(rest.nextCursor, undefined);
+      assert.deepEqual([...first.facts['data.rows'].rows, ...rest.facts['data.rows'].rows], report.data.rows);
+    }
+  }
+});
+
+test('oversized record advances the cursor exactly once and keeps the following row', async () => {
+  const report = pagingTable(2);
+  report.data.rows[0].name = '大'.repeat(5000);
+  const { service, source } = offline(report, { propertyNames: ['Speed'] });
+  const args = { source, content: 'data.rows', maxOutputBytes: 4096 };
+  const first = await service.execute('ue427_read', args);
+  assert.deepEqual(first.output.omissions[0], { index: 0, reason: 'record_exceeds_output_budget' });
+  assert.equal(first.output.page.returned, 0);
+  assert.equal(first.nextCursor.offset, 1);
+  const last = await service.execute('ue427_read', { ...args, cursor: first.nextCursor });
+  assert.deepEqual(last.facts['data.rows'].rows, [report.data.rows[1]]);
+  assert.equal(last.output.complete, true);
+});
+
+test('paging bounds serialization to the output budget and skips prior pages', () => {
+  const report = pagingTable(1000);
+  const source = reference(report, { propertyNames: ['Speed'] });
+  const args = { action: 'read', source, content: 'data.rows', maxOutputBytes: 16384 };
+  const visits = new Uint32Array(report.data.row_count);
+  report.data.rows = report.data.rows.map((row, i) => ({ toJSON() { visits[i]++; return row; } }));
+  const first = projectRead(args, report, source);
+  assert.ok(first.nextCursor.offset > 10);
+  // The first call also checks whether all records fit without the 768-byte reserve.
+  assert.ok(visits[0] > 0 && visits.every(n => n <= 3));
+  assert.ok(visits.slice(first.nextCursor.offset + 10).every(n => n === 0));
+  visits.fill(0);
+  const second = projectRead({ ...args, cursor: first.nextCursor }, report, source);
+  assert.ok(second.nextCursor.offset > first.nextCursor.offset);
+  assert.ok(visits.every((n, i) => i < first.nextCursor.offset || i > second.nextCursor.offset ? n === 0 : n <= 3));
 });
 
 test('Niagara graphs-only history explicitly marks every unacquired system field', async () => {

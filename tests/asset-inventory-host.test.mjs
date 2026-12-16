@@ -8,6 +8,7 @@ import path from 'node:path';
 import { inventoryAssets } from '../src/asset-inventory.mjs';
 import { createUE427Service, renderToolResult, toolDefinitions } from '../adapters/dsh/core.js';
 import { apply } from '../adapters/dsh/dsh.js';
+import { createInventoryDirectoryReader } from '../adapters/dsh/dsh-inventory.mjs';
 import { dataAsset } from './fixtures/receipts.mjs';
 
 const forbidden = () => assert.fail('offline inventory must not authorize or contact the Editor');
@@ -33,6 +34,45 @@ test('public inventory export, core and renderer stay offline', async () => {
   assert.deepEqual(JSON.parse(renderToolResult('ue427_asset_inventory', args, result)[0].text), result);
   assert.equal(toolDefinitions.find(def => def.name === 'ue427_search').effect, 'read');
   assert.equal(result.entries[0].packagePath, '/Game/A');
+});
+
+test('inventory probes a bounded batch, respects containment and drains errors in listing order', async () => {
+  const directory = path.resolve('Content');
+  const names = Array.from({ length: 25 }, (_, i) => `Asset_${i}.uasset`);
+  let active = 0, peak = 0;
+  const visited = [];
+  const fs = {
+    resolve: async targetKey => ({ targetKey }),
+    contains: (_, target) => target.targetKey !== names[4],
+    listDir: async () => names.map(name => ({ name, target: { targetKey: name }, type: 'file' })),
+    async lstat(file) {
+      if (file === directory) return { type: 'directory' };
+      const name = path.basename(file);
+      visited.push(name);
+      peak = Math.max(peak, ++active);
+      await new Promise(resolve => setImmediate(resolve));
+      active--;
+      return { type: name === names[2] ? 'symlink' : name === names[3] ? 'directory' : 'file' };
+    },
+  };
+  const list = () => createInventoryDirectoryReader({ fs })(directory, { rootPath: directory });
+  const result = await list();
+  assert.ok(peak > 1 && peak <= 8);
+  assert.equal(visited.includes(names[4]), false);
+  assert.deepEqual(result.skipped, { outsideRoot: 1, reparse: 1, aliases: 0 });
+  assert.deepEqual(result.entries.map(e => e.name), names.filter((_, i) => i !== 2 && i !== 4));
+  assert.equal(result.entries.find(e => e.name === names[3]).type, 'other');
+  const probe = fs.lstat;
+  visited.length = 0;
+  fs.lstat = async file => {
+    if (path.basename(file) === names[1]) throw new Error('second');
+    const info = await probe(file);
+    if (path.basename(file) === names[0]) throw new Error('first');
+    return info;
+  };
+  await assert.rejects(list(), /first/);
+  assert.equal(active, 0);
+  assert.ok(visited.length < 8);
 });
 
 test('installed filesystem inventory scans temporary candidates and streams only supplied receipts', { skip: !installation }, async t => {

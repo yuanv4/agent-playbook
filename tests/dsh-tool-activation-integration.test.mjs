@@ -128,6 +128,16 @@ test('installed DSH accepts compact args, validates edits and retains approval t
       batch: { expectedDirty: false, operations: [{ opId: 'v1', op: 'add_variable', name: 'Health', type: { category: 'int', container: 'none' } }] } };
     const schema = state.schemas(step).find(value => value.name === 'ue427_edit').parameters;
     assert.deepEqual(state.validateJsonSchemaValue(schema, args), []);
+    for (const content of ['data.structure', 'material.structure']) {
+      const catalog = await state.execute(agent, step, 'ue427_read', { action: 'discover', content });
+      assert.equal(catalog.value.contents[0].id, content);
+      assert.equal(catalog.value.contents[0].mayLoad, true);
+    }
+    const discovered = await state.execute(agent, step, 'ue427_read', { action: 'discover', editAction: 'batch', op: 'add_variable' });
+    assert.ok(discovered.value.operationSchema.required.includes('type'));
+    const preview = await state.execute(agent, step, 'ue427_read', { action: 'validate_edit', edit: args });
+    assert.equal(preview.value.published, false);
+    assert.equal(preview.value.compileAfter, true);
     for (const malformed of [{ ...args, batch: { expectedDirty: 'bad', operations: [] } }, { ...args, save: true }]) {
       const result = await state.execute(agent, step, 'ue427_edit', malformed);
       assert.equal(result.isError, true);

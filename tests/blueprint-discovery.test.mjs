@@ -119,6 +119,86 @@ test('fixed Blueprint structure reads preserve loading facts', async () => {
   assert.equal(calls, 1); assert.equal(value.facts['blueprint.structure'].complete_for_scope, true);
   for (const modified of [{ session: 'wrong' }, { asset: '/Game/Other.Other' }, { target_loaded_by_request: true }, { complete_for_scope: false }, { capabilities: [] }, { graphs: [null] }]) assert.throws(() => parseReceipt(JSON.stringify({ ...receipt, ...modified }), { request: plan.request, requestId: id }));
 });
+test('one oversized Blueprint observation supports graph, node and pin windows without live reacquisition', async () => {
+  const nodes = Array.from({ length: 120 }, (_, i) => ({
+    name: `节点_${i}`, guid: (i + 1).toString(16).padStart(32, '0'), class: '/Script/BlueprintGraph.K2Node_CallFunction', x: i * 150, y: 0,
+    pins: Array.from({ length: 4 }, (_, j) => ({ name: `Then_${j}`, guid: (i * 4 + j + 1).toString(16).padStart(32, '0'),
+      direction: 'output', category: 'exec', orphaned: false, links: [] })),
+  }));
+  const report = { ...receipt, graphs: [{ name: 'EventGraph', guid: '1'.repeat(32), function: false, nodes }] };
+  const text = JSON.stringify(report);
+  assert.ok(Buffer.byteLength(text) > 65536);
+  const receiptPath = resolve('structure.json');
+  const argsSmall = { ...args, maxOutputBytes: 4096 };
+  const first = await executeRead(planRead(argsSmall), { acquire: async () => ({ report, receiptPath }) });
+  assert.equal(first.output.complete, false);
+  assert.equal(first.facts[args.content].dirty, false);
+  assert.ok(Buffer.byteLength(JSON.stringify(first)) <= 4096);
+  const source = JSON.parse(JSON.stringify(first.source));
+  const forbidden = () => assert.fail('Offline projection cannot access Editor, load, authorize or compile');
+  let reads = 0;
+  const service = createUE427Service({ editorRequest: forbidden, manageBridge: forbidden, prepareQuery: forbidden,
+    policy: { authorize: forbidden, assertWritable: forbidden }, readReceipt: async file => { assert.equal(file, receiptPath); reads++; return text; } });
+  const read = input => service.execute('ue427_read', { source, maxOutputBytes: 4096, ...input });
+  const graph = first.graphIndex[0];
+  assert.equal(graph.count, 120);
+  const page = await read({ projection: { pointer: graph.pointer, offset: 5, limit: 2 } });
+  assert.equal(page.status, 'ok', JSON.stringify(page.error));
+  assert.equal(page.freshness, 'historical');
+  assert.deepEqual(page.facts[args.content].value, nodes.slice(5, 7));
+  const next = await read({ projection: page.nextProjection });
+  assert.deepEqual(next.facts[args.content].value, nodes.slice(7, 9));
+  const pins = await read({ projection: { pointer: `${graph.pointer}/7/pins`, offset: 2, limit: 1 } });
+  assert.deepEqual(pins.facts[args.content].value, [nodes[7].pins[2]]);
+  assert.equal(reads, 3);
+  for (const invalid of [{ build: 'unknown' }, { asset: '/Game/BP.Wrong' }, { view: 'full' }, { selection: { propertyNames: ['x'] } }]) {
+    await assert.rejects(read({ source: { ...source, ...invalid } }));
+  }
+  assert.equal(reads, 3);
+  for (const mismatch of [{ session: 'stale' }, { requestId: 'wrong' }, { asset: '/Game/Other.Other' }]) {
+    const failure = await read({ source: { ...source, ...mismatch } });
+    assert.equal(failure.status, 'failed');
+    assert.equal(failure.facts, undefined);
+  }
+});
+
+test('native incompleteness survives every Blueprint projection without losing its continuation', async () => {
+  const graphs = ['1', '2'].map(name => ({ name, guid: name.repeat(32), function: false, nodes: [] }));
+  const report = { ...receipt, graphs, complete_for_scope: false, truncated: true };
+  const acquire = async () => ({ report, receiptPath: resolve('partial.json') });
+  const partial = await executeRead(planRead(args), { acquire });
+  const read = projection => executeRead(planRead({ source: partial.source, projection }), { readReceipt: async () => JSON.stringify(report) });
+  const first = await read({ pointer: '/graphs', offset: 0, limit: 1 });
+  assert.equal(first.nextProjection.offset, 1);
+  const last = await read(first.nextProjection);
+  assert.deepEqual(last.facts[args.content].value, graphs.slice(1));
+  for (const result of [partial, first, last, await read({ pointer: '/graphs' })]) {
+    assert.equal(result.coverage.completeForScope, false);
+    assert.equal(result.output.complete, false);
+    assert.equal(result.output.omissions[0].reason, 'native_structure_limit');
+  }
+});
+
+test('a Blueprint window can use the last byte of its budget before optional recovery text', async () => {
+  const nodes = Array.from({ length: 12 }, (_, i) => ({ name: 'N'.repeat(220) + i, class: 'Node',
+    guid: (i + 1).toString(16).padStart(32, '0'), x: i, y: 0, pins: [] }));
+  const report = { ...receipt, graphs: [{ name: 'Graph', guid: 'a'.repeat(32), function: false, nodes }] };
+  const projection = { pointer: '/graphs/0/nodes', offset: 0, limit: 11 };
+  const read = maxOutputBytes => executeRead(planRead({ ...args, projection, maxOutputBytes }), {
+    acquire: async () => ({ report, receiptPath: resolve('window.json') }),
+  });
+  const { recovery, ...page } = await read(9000);
+  const exact = Buffer.byteLength(JSON.stringify(page));
+  assert.ok(exact > 4096 && exact < 9000);
+  for (const maxBytes of [exact - 1, exact, exact + 1]) {
+    const result = await read(maxBytes);
+    assert.ok(Buffer.byteLength(JSON.stringify(result)) <= maxBytes);
+    assert.equal(result.status, 'ok');
+    assert.equal(result.nextProjection?.offset, maxBytes < exact ? undefined : 11);
+    assert.equal(result.output.complete, maxBytes >= exact);
+  }
+});
+
 test('WidgetTree receipts preserve edges and explicit incompleteness', () => {
   const request = planRead(args).request, parse = value => parseReceipt(JSON.stringify(value), { request, requestId: id });
   const tree = { scope: 'reachable_from_root', root: '/root', widgets: [{ name: 'Root', path: '/root', class: '/Script/UMG.CanvasPanel', is_variable: false }, { name: 'Child', path: '/child', class: '/Script/UMG.Button', is_variable: true }], edges: [{ parent: '/root', child: '/child', kind: 'panel', index: 0, slot_class: '/Script/UMG.CanvasPanelSlot' }], complete_for_scope: true, invalid: false, cycle: false, ownership_conflict: false, budget_exhausted: false, unsupported_named_host: false, shared_edges: 0 };

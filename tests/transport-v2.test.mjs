@@ -49,6 +49,29 @@ test('invalid mailbox acknowledgement cannot turn an older receipt into success'
   await rejection; await assert.rejects(readdir(resolve(dir, 'lookups')), { code: 'ENOENT' });
 });
 
+test('pending snapshots poll promptly, back off and never resubmit', async t => {
+  const requests = [];
+  const states = ['accepted', 'running', 'running', 'running', 'running', 'completed'];
+  const server = createServer(async (req, res) => {
+    const chunks = []; for await (const chunk of req) chunks.push(chunk);
+    const value = JSON.parse(Buffer.concat(chunks));
+    const body = value.request ?? value;
+    const state = states[requests.length];
+    requests.push({ url: req.url, id: body.request_id });
+    const receipt = { schema: 'ue427-editor-receipt-v1', project: body.project, session, request_id: body.request_id, status: 'ready' };
+    res.end(JSON.stringify(snapshot(body, state, state === 'completed' ? { receipt } : {})));
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => new Promise(done => server.close(done)));
+  const { project } = await fixture(t, server.address().port);
+  const timer = t.mock.method(globalThis, 'setTimeout');
+  const result = await editorRequest(statusRequest(project));
+  assert.equal(result.report.status, 'ready');
+  assert.deepEqual(requests.map(r => r.url), ['/request', ...Array(5).fill('/lookup')]);
+  assert.ok(requests.every(r => r.id === result.report.request_id));
+  assert.deepEqual(timer.mock.calls.map(c => c.arguments[1]), [16, 32, 64, 100, 100]);
+});
+
 test('connection loss after publication uses lookup without another submit', async t => {
   let submitted, submits = 0, lookups = 0;
   const server = createServer(async (req, res) => {

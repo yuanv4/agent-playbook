@@ -1,5 +1,7 @@
 import path from 'node:path';
 
+const METADATA_BATCH = 8;
+
 export function createInventoryDirectoryReader(ctx, exec) {
   const roots = new Map();
   const visited = new Set();
@@ -22,13 +24,23 @@ export function createInventoryDirectoryReader(ctx, exec) {
     visited.add(target.targetKey);
     const listing = await ctx.fs.listDir(target, signal);
     signal?.throwIfAborted();
-    for (const entry of listing) {
+    async function inspectEntry(entry) {
       signal?.throwIfAborted();
       if (typeof entry.name !== 'string' || !entry.name || entry.name === '.' || entry.name === '..' || /[\\/:\x00-\x1f]/.test(entry.name)) throw new TypeError('invalid host directory entry name');
-      if (!ctx.fs.contains(root, entry.target)) { skipped.outsideRoot++; continue; }
+      if (!ctx.fs.contains(root, entry.target)) return 'outsideRoot';
       const info = await ctx.fs.lstat(path.join(directory, entry.name), { cwd }, signal);
-      if (info?.type === 'symlink') { skipped.reparse++; continue; }
-      entries.push({ name: entry.name, type: info?.type === entry.type ? entry.type : 'other' });
+      if (info?.type === 'symlink') return 'reparse';
+      return { name: entry.name, type: info?.type === entry.type ? entry.type : 'other' };
+    }
+    // Only overlap probes within this directory. Consume results and errors in listing order.
+    for (let i = 0; i < listing.length; i += METADATA_BATCH) {
+      const batch = await Promise.allSettled(listing.slice(i, i + METADATA_BATCH).map(inspectEntry));
+      signal?.throwIfAborted();
+      for (const result of batch) {
+        if (result.status === 'rejected') throw result.reason;
+        if (typeof result.value === 'string') skipped[result.value]++;
+        else entries.push(result.value);
+      }
     }
     signal?.throwIfAborted();
     return { entries, skipped };

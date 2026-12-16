@@ -110,6 +110,30 @@ test('deploy installs shared engine plugin, leaves project unchanged when enable
   assert.equal((await f.manage(f.args)).installed, 'cache_verified');
 });
 
+test('a read-only check hashes the installed source and DLL once and observes changes on the next call', async t => {
+  const f = await fixture(t);
+  const deployed = await f.manage({ ...f.args, action: 'deploy' }, { approve: f.approve });
+  assert.equal(deployed.outcome, 'deployed', deployed.error);
+  const source = path.join(deployed.pluginPath, 'Source/Test.cpp');
+  const dll = path.join(deployed.pluginPath, 'Binaries/Win64/UE4Editor-UE427EditorBridge.dll');
+  const cacheDll = path.join(deployed.cachePath, 'package', path.relative(deployed.pluginPath, dll));
+  const readFile = fs.readFile;
+  let replaceDuringCheck = false;
+  const reads = t.mock.method(fs, 'readFile', async (file, ...options) => {
+    if (replaceDuringCheck && file === cacheDll) await fs.writeFile(dll, 'changed-dll');
+    return readFile(file, ...options);
+  });
+  const count = file => reads.mock.calls.filter(call => call.arguments[0] === file).length;
+  assert.equal((await f.manage(f.args)).installed, 'cache_verified');
+  assert.deepEqual([count(source), count(dll)], [1, 1]);
+  replaceDuringCheck = true;
+  assert.equal((await f.manage(f.args)).installed, 'current_unverified');
+  replaceDuringCheck = false;
+  await fs.writeFile(source, 'changed-source');
+  assert.equal((await f.manage(f.args)).installed, 'outdated_or_incompatible');
+  assert.deepEqual([count(source), count(dll)], [3, 3]);
+});
+
 test('shared engine installation is visible to two projects', async t => {
   const f = await fixture(t);
   const deployed = await f.manage({ ...f.args, action: 'deploy' }, { approve: f.approve });

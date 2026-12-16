@@ -5,6 +5,7 @@ import Ajv from 'ajv/dist/2019.js';
 import { isAbsolute } from 'node:path';
 import { realpathSync, statSync } from 'node:fs';
 import { callTool, toolDefinitions } from './ue427/run.mjs';
+import { batchSchemas } from '../src/edit-catalog.mjs';
 import manifest from './package.json' with { type: 'json' };
 
 const { UE427_ROOT, UE427_IPC, UE427_MANIFEST, UE427_ARTIFACT_ROOT } = process.env;
@@ -12,7 +13,7 @@ if (!UE427_ROOT || !isAbsolute(UE427_ROOT) || !statSync(UE427_ROOT).isDirectory(
 const root = realpathSync(UE427_ROOT);
 const server = new Server({ name: 'ue427', version: manifest.version }, { capabilities: { tools: {} } });
 const tools = toolDefinitions.map(({ name, description, parameters }) => ({ name, description, inputSchema: parameters }));
-const ajv = new Ajv({ strict: false, ownProperties: true });
+const ajv = new Ajv({ strict: false, ownProperties: true, discriminator: true });
 const validators = new Map(tools.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
 
 server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
@@ -23,6 +24,12 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, req
   if (!validate) return result('Unknown UE4.27 tool', true);
   if (Buffer.byteLength(JSON.stringify(args)) > 1048576) return result('Tool input exceeds 1 MiB', true);
   if (!validate(args)) return result(ajv.errorsText(validate.errors?.slice(0, 4)), true);
+  const edit = params.name === 'ue427_edit' ? args : params.name === 'ue427_read' && args.action === 'validate_edit' ? args.edit : undefined;
+  // Keep full nested validation, compiling only the requested batch on first use (Ajv caches by schema).
+  if (edit?.batch && typeof edit.action === 'string' && Object.hasOwn(batchSchemas, edit.action)) {
+    const validateBatch = ajv.compile(batchSchemas[edit.action]);
+    if (!validateBatch(edit.batch)) return result(`Invalid ${edit.action}. ${ajv.errorsText(validateBatch.errors?.slice(0, 4))}. Use ue427_read with action=discover and editAction=${edit.action}.`, true);
+  }
   const { json, category } = await callTool(params.name, args, {
     root, signal, ipc: UE427_IPC === '1', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
     async confirm(scope, stepSignal) {

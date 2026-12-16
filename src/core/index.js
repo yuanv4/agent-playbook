@@ -135,20 +135,6 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       const { action: _a, ...rest } = snapshot(args, 0, 'inventory request', 16);
       return inventoryAssets(rest, { readReceipt, listDirectory }, { signal });
     }
-    if (toolName === 'ue427_read' && args && typeof args === 'object' && ['data.structure', 'material.structure'].includes(Object.getOwnPropertyDescriptor(args, 'content')?.value)) {
-      const input = snapshot(args, 0, 'structure read request', 16);
-      const asset = input.asset ?? input.target;
-      if (input.content === 'data.structure') {
-        const allowed = ['content', 'project', 'session', 'asset', 'target', 'row'];
-        const extra = Object.keys(input).filter(k => !allowed.includes(k));
-        if (extra.length > 0) throw new TypeError(`invalid data.structure read arguments: unexpected key(s) ${extra.join(', ')}; allowed keys: ${allowed.join(', ')}`);
-        return execute('ue427_data_inspect', { project: input.project, session: input.session, asset, ...(input.row !== undefined ? { row: input.row } : {}) }, { signal });
-      }
-      const allowed = ['content', 'project', 'session', 'asset', 'target', 'name', 'kind', 'association', 'index'];
-      const extra = Object.keys(input).filter(k => !allowed.includes(k));
-      if (extra.length > 0) throw new TypeError(`invalid material.structure read arguments: unexpected key(s) ${extra.join(', ')}; allowed keys: ${allowed.join(', ')}`);
-      return execute('ue427_material_inspect', { project: input.project, session: input.session, asset, name: input.name, kind: input.kind, association: input.association, index: input.index }, { signal });
-    }
     if (toolName === 'ue427_read') {
       let plan;
       try { plan = planRead(args); }
@@ -156,6 +142,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
         if (error.name !== 'QueryError' || !error.diagnostic) throw error;
         return { content: 'cpp.query', status: 'failed', diagnostic: { ...error.diagnostic, message: String(error.diagnostic.message).slice(0, 2048) }, recovery: { automaticRetry: false, nextAction: 'Correct the constrained query at the reported source offset, then explicitly submit it again.' } };
       }
+      if (plan.structureTool) return execute(plan.structureTool, plan.params, { signal });
       return executeRead(plan, { readReceipt, prepareQuery: resolveQuery, async acquire(request) {
         await authorize({ toolName, request, signal, operation: request.operation, viewOnly: !plan.native, denial: 'Mailbox access not approved',
           reason: plan.native ? `Read authored Blueprint structure for ${request.project} (${request.asset}). The target and dependencies may load and run PostLoad or plugin callbacks, even if it is already resident. No save, bridge preparation, deployment or automatic retry.` : `Read resident UE4.27 facts for ${request.project} (${request.asset}). Write local communication files only. Never load, compile, save, prepare or deploy.`,

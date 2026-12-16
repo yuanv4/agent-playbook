@@ -99,8 +99,13 @@ export function parseEditBatch(input) {
   const batch = snapshot(input, 0, 'batch', 12);
   if (!exact(batch, ['expectedDirty', 'operations'], ['compileAfter']) || typeof batch.expectedDirty !== 'boolean' || (batch.compileAfter !== undefined && typeof batch.compileAfter !== 'boolean') || !Array.isArray(batch.operations) || batch.operations.length < 1 || batch.operations.length > 64) fail('invalid edit batch');
   const previous = new Map();
-  for (const item of batch.operations) {
-    if (!item || !identifier(item.opId) || previous.has(item.opId) || !Object.hasOwn(cases, item.op) || !cases[item.op](item, previous) || (batch.compileAfter === false && (item.op === 'widget_slot_add' || item.op === 'widget_slot_clear'))) fail('invalid edit operation or reference');
+  for (const [i, item] of batch.operations.entries()) {
+    const at = `batch.operations[${i}]`;
+    if (!identifier(item?.opId)) fail(`invalid edit operation or reference at ${at}. Use a unique ASCII identifier for opId`);
+    if (previous.has(item.opId)) fail(`invalid edit operation or reference at ${at}. Duplicate opId ${item.opId}`);
+    if (typeof item.op !== 'string' || !Object.hasOwn(cases, item.op)) fail(`invalid edit operation or reference at ${at}. Discover editAction=batch for supported operations`);
+    if (batch.compileAfter === false && (item.op === 'widget_slot_add' || item.op === 'widget_slot_clear')) fail(`invalid edit operation or reference at ${at}. ${item.op} requires compileAfter=true`);
+    if (!cases[item.op](item, previous)) fail(`invalid edit operation or reference at ${at}. Discover editAction=batch, op=${item.op} and check references to earlier operations`);
     previous.set(item.opId, exportsByOperation[item.op]);
   }
   return Object.freeze({ expectedDirty: batch.expectedDirty, compileAfter: batch.compileAfter ?? true, operations: batch.operations });

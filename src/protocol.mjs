@@ -138,7 +138,7 @@ function assertNameFilterEcho(value, requested, names, label) {
   }
 }
 
-const asciiLower = (value) => value.replace(/[A-Z]/g, (char) => char.toLowerCase());
+const asciiLower = (value) => /[^\x00-\x7f]/.test(value) ? value.replace(/[A-Z]/g, char => char.toLowerCase()) : value.toLowerCase();
 
 const finiteTuple = (value, length) => Array.isArray(value) && value.length === length && value.every(Number.isFinite);
 
@@ -413,9 +413,10 @@ const PAYLOAD_VALIDATORS = {
     const data = value.cached_subpaths;
     if (value.operation !== 'cached_registry_subpaths' || value.source !== 'cached_registry_paths' || value.load_if_needed !== false || value.truncated !== false || value.scope !== 'cached-registry-strict-subpaths' || !isObject(data) || Object.keys(data).sort().join(',') !== 'package_path,paths,recursive,source' || typeof data.package_path !== 'string' || asciiLower(data.package_path) !== asciiLower(request.packagePath) || data.recursive !== request.recursive || data.source !== 'cached_registry_paths' || !Array.isArray(data.paths)) fail();
     const seen = new Set(); let previous = null;
+    const root = asciiLower(request.packagePath);
     for (const path of data.paths) {
       if (typeof path !== 'string' || !/^\/(?:[^.\/\\*?\x00-\x1f\x7f-\x9f]+\/)*[^.\/\\*?\x00-\x1f\x7f-\x9f]+$/.test(path) || /[^\S ]|[:"<>|,;'\[\]{}()&!~@#%^=+]/.test(path)) fail();
-      const root = asciiLower(request.packagePath); const lower = asciiLower(path);
+      const lower = asciiLower(path);
       if (!lower.startsWith(root + '/') || (!request.recursive && path.slice(root.length + 1).includes('/')) || seen.has(lower) || (previous !== null && previous > path)) fail();
       seen.add(lower); previous = path;
     }

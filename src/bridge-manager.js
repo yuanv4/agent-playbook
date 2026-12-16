@@ -10,32 +10,35 @@ const NAME = 'UE427EditorBridge';
 const OWNED_SOURCE = fileURLToPath(new URL('../native/UE427EditorBridge/', import.meta.url));
 const hash = value => createHash('sha256').update(value).digest('hex');
 const abort = signal => { if (signal?.aborted) throw Object.assign(new Error('Operation cancelled'), { code: CODES.cancelled }); };
-const exists = async p => { try { await fs.lstat(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } };
+const pathInfo = async p => { try { return await fs.lstat(p); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+const exists = async p => !!await pathInfo(p);
 const json = async p => JSON.parse(await fs.readFile(p, 'utf8'));
 
 // Reject all links, not just links known to escape. Never follow a junction during copying.
 async function safePath(p) {
   let cursor = path.resolve(p);
+  let canonical;
   for (;;) {
     const parent = path.dirname(cursor);
-    if (await exists(cursor)) {
-      if ((await fs.lstat(cursor)).isSymbolicLink()) fail(CODES.unsafePath, `Symbolic link or junction refused: ${cursor}`);
+    const info = await pathInfo(cursor);
+    if (info) {
+      if (info.isSymbolicLink()) fail(CODES.unsafePath, `Symbolic link or junction refused: ${cursor}`);
       // Some Windows environments resolve junctions in lstat as ordinary directories.
       // Compare against the canonical parent so unrelated parent aliases are harmless.
       if (parent !== cursor) {
-        const actual = await fs.realpath(cursor);
-        const expected = path.join(await fs.realpath(parent), path.basename(cursor));
+        const actual = canonical ?? await fs.realpath(cursor);
+        canonical = await fs.realpath(parent);
+        const expected = path.join(canonical, path.basename(cursor));
         const comparable = p => process.platform === 'win32' ? path.normalize(p).toLowerCase() : path.normalize(p);
         if (comparable(actual) !== comparable(expected)) fail(CODES.unsafePath, `Symbolic link or junction refused: ${cursor}`);
       }
-    }
+    } else canonical = undefined;
     if (parent === cursor) break;
     cursor = parent;
   }
 }
 async function findPluginCopies(root) {
   if (!await exists(root)) return [];
-  await safePath(root);
   const found = [];
   async function visit(dir) {
     await safePath(dir);
@@ -112,8 +115,8 @@ const defaults = {
   unlinkDeployLock: p => fs.unlink(p),
 };
 
-async function validatePackage(root, engine, sourceFiles, sourceDescriptor) {
-  const files = await tree(root);
+async function validatePackage(root, engine, sourceFiles, sourceDescriptor, checkedFiles) {
+  const files = checkedFiles ?? await tree(root);
   const descriptor = await json(path.join(root, NAME + '.uplugin'));
   // UAT reserializes descriptors and sets Installed; compare semantic owned fields.
   for (const [key, value] of Object.entries(sourceDescriptor)) {
@@ -184,7 +187,7 @@ export function createBridgeManager(overrides = {}) {
       const inside = (child, parent) => { const relative = path.relative(parent, child); return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative)); };
       if (inside(cacheRoot, engineRoot) || inside(cacheRoot, sourceRoot) || inside(cacheRoot, path.join(projectDir, 'Plugins')) || inside(plugin, cacheRoot)) fail(CODES.unsafeCache, 'Cache must be outside engine, owned source, and project Plugins, and must not contain the deployment target');
       if (inside(projectDir, engineRoot)) fail(CODES.engineTargetRefused, 'Projects inside the engine installation cannot be deployed');
-      const pluginBefore = await treeHash(plugin);
+      const pluginBefore = action === 'check' ? null : await treeHash(plugin);
       const projectPluginBefore = await treeHash(projectPlugin);
       if (projectData.AdditionalPluginDirectories !== undefined && (!Array.isArray(projectData.AdditionalPluginDirectories) || projectData.AdditionalPluginDirectories.some(p => typeof p !== 'string' || !p))) fail(CODES.invalidProject, 'AdditionalPluginDirectories must be an array of non-empty paths');
       const additionalRoots = (projectData.AdditionalPluginDirectories || []).map(p => path.resolve(projectDir, p));
@@ -211,10 +214,6 @@ export function createBridgeManager(overrides = {}) {
       const explicitDisabled = projectOverride?.Enabled === false;
       const pluginEnabled = projectOverride ? projectOverride.Enabled === true : projectData.DisableEnginePluginsByDefault !== true;
       state = { ...state, outcome: 'checked', conflicts, project, engineRoot, cacheRoot, cachePath: cache, pluginPath: plugin, projectPluginPath: projectPlugin, fingerprint, engineBuildId: buildId, nativeVersion: sourceDescriptor.VersionName, pluginScanScopeLimitations: ['All platform directories are scanned conservatively, including platforms not active in this Editor; dynamically added ExtraSearchPaths cannot be known offline.'], pluginEnabled, pluginExplicitlyDisabled: explicitDisabled };
-      let installed = 'missing';
-      if (pluginBefore) {
-        try { await validatePackage(plugin, engine, sourceFiles, sourceDescriptor); installed = 'current_unverified'; } catch (e) { if (e.code === 'unsafe_path') throw e; installed = 'outdated_or_incompatible'; }
-      }
       async function readCache() {
         try {
           const manifest = await json(path.join(cache, 'manifest.json'));
@@ -225,7 +224,19 @@ export function createBridgeManager(overrides = {}) {
         } catch (e) { if (e.code === 'unsafe_path') throw e; return null; }
       }
       let validated = await readCache();
-      if (validated && pluginBefore && JSON.stringify(await tree(plugin)) === JSON.stringify(validated.files)) installed = 'cache_verified';
+      let installed = 'missing';
+      // Scan the installation after cache validation so changes during the cache read are visible.
+      const checkedFiles = action === 'check' && await exists(plugin) ? await tree(plugin) : undefined;
+      if (checkedFiles || pluginBefore) {
+        try {
+          await validatePackage(plugin, engine, sourceFiles, sourceDescriptor, checkedFiles);
+          installed = 'current_unverified';
+        } catch (e) {
+          if (e.code === 'unsafe_path') throw e;
+          installed = 'outdated_or_incompatible';
+        }
+      }
+      if (validated && installed === 'current_unverified' && JSON.stringify(checkedFiles ?? await tree(plugin)) === JSON.stringify(validated.files)) installed = 'cache_verified';
       const editors = await ops.editors();
       if (!Array.isArray(editors)) fail(CODES.processProbeFailed, 'Editor process probe did not return a process list');
       state = { ...state, installed, cacheValid: !!validated, editorCount: editors.length };
