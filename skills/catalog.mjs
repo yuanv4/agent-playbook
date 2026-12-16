@@ -11,6 +11,20 @@ export const workflowGroups = {
   },
 };
 
+export const ue427StandaloneFiles = [
+  'docs/workflows/ue427-toolkit.md',
+  'scripts/ue427/audio/README.md',
+  'scripts/ue427/audio/soundwave.py',
+  'scripts/ue427/performance/README.md',
+  'scripts/ue427/performance/build_capture_probe.py',
+  'scripts/ue427/performance/native_capture_query.cpp',
+  'scripts/ue427/performance/native_engine_state.cpp',
+  'scripts/ue427/performance/native_frame_capture.cpp',
+  'scripts/ue427/performance/standalone_session.py',
+  'scripts/ue427/platform/compact_apk.py',
+  'scripts/ue427/platform/device_profiles.py',
+];
+
 // DSH registers native tools. Other hosts also need the MCP setup guide.
 export function skillSelection(host, group) {
   if (!['dsh', 'codex', 'claude', 'antigravity'].includes(host) ||

@@ -9,6 +9,8 @@ DSH 用原生工具，其他宿主用同名 MCP 工具。 [MCP 指南](../../../
 
 优先通过 `ue427_build`（`check` / `plan` / `compile` / `diagnose_log`）完成 UE4.27 静态预检、受控构建与结构化首错诊断；绝不静默回退 Hot Reload。
 
+核对 Android 或 iOS 设备档案、或压缩已签名 APK 时，使用 [平台独立工具](../../../docs/workflows/ue427-toolkit.md#平台)。
+
 ## 输入
 
 从完整原始命令、Target/平台/配置、引擎位置、失败日志路径与首错上下文开始。缺日志时保留该缺口，先从现有脚本和配置确定命令，不能猜一个 UAT 参数组合。

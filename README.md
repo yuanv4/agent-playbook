@@ -1,6 +1,6 @@
 # 个人工作手册 · 工作流与 UE4.27 工具
 
-[手动命令](#手动命令) · [UE 开发与诊断](#专项工作流--ue427) · [编辑预检](docs/mcp.md#查编辑参数和预检请求) · [大蓝图续读](docs/mcp.md#分段读取大型蓝图) · [验证入口](#验证入口)
+[手动命令](#手动命令) · [UE 开发与诊断](#专项工作流--ue427) · [UE 独立工具](docs/workflows/ue427-toolkit.md) · [编辑预检](docs/mcp.md#查编辑参数和预检请求) · [大蓝图续读](docs/mcp.md#分段读取大型蓝图) · [验证入口](#验证入口)
 
 模型、并发和子代理由宿主管理。无法并行时按清单顺序执行，注明未独立复核。
 
@@ -70,10 +70,10 @@ node skills/export.mjs codex ./codex-workflows all
 - [ue427-build-package](skills/ue427/ue427-build-package/SKILL.md) 定位 UHT、UBT、Cook、UAT 和 Gradle 首错。
 - [ue427-bridge](skills/ue427/ue427-bridge/SKILL.md) 检查、预检、准备和部署原生桥。
 
-反射、GC、模块和版本差异见 [UE4.27 参考](docs/workflows/ue427-reference.md)。
+反射、GC、模块和版本差异见 [UE4.27 参考](docs/workflows/ue427-reference.md)。可直接运行的编辑器辅助模块和终端脚本见 [UE4.27 独立工具](docs/workflows/ue427-toolkit.md)。
 
 ## 验证入口
 
-[CI](.github/workflows/check.yml) 在 Windows 上依次执行 `npm run check`（类型、约束、读取覆盖和测试）及 `npm run check:package`（解包验证）。[安装版 DSH 验证](scripts/test-runtime.mjs)依赖 `DSH_INSTALL_DIR`，读取桌面归档还需 `DSH_NODE_EXECUTABLE`。
+[CI](.github/workflows/check.yml) 在 Windows 上运行 `npm run check`（类型、约束、读取覆盖和测试）、`npm run check:package`（解包验证）及独立工具的 [Python 回归](docs/workflows/ue427-toolkit.md#源码仓库回归)。[安装版 DSH 验证](scripts/test-runtime.mjs)依赖 `DSH_INSTALL_DIR`，读取桌面归档还需 `DSH_NODE_EXECUTABLE`。
 
 [工具基准](scripts/benchmark-ue427.mjs)用 `npm run bench:ue`。对照另一份源码可运行 `npm run bench:ue -- C:/baseline`。测试使用内存回执和目录，计时不含 Editor。更多命令见 [npm 脚本](package.json)。

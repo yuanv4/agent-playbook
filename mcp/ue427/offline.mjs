@@ -1,7 +1,7 @@
 import { lstat, opendir } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { INVENTORY_LIMITS } from '../../src/asset-inventory.mjs';
-import { analyzePerformanceEvidence } from '../../src/performance-evidence.mjs';
+import { analyzePerformanceEvidence, summarizeFrameCsv } from '../../src/performance-evidence.mjs';
 import { inside, localPath, readBytes, utf8 } from './files.mjs';
 
 async function readLocal(file, root, limit, signal) {
@@ -42,12 +42,26 @@ export function offlineIO(root) {
 }
 
 export async function performance(args, root, signal) {
-  const input = { ...args };
+  const { action = 'verify', trimEdgeMs, ...input } = args;
+  if (!['verify', 'summarize'].includes(action)) throw new TypeError('Unknown performance action');
+  const evidenceFiles = ['log', 'metadata', 'observationLog'];
+  if (typeof input.csv !== 'string' || !input.csv.trim()) throw new TypeError('Performance requires csv');
+  if (action === 'summarize' && Object.keys(input).some(key => !['csv', 'maxInputBytes', 'maxOutputBytes'].includes(key))) {
+    throw new TypeError('Summarize accepts CSV, trimming and input/output budgets');
+  }
+  if (action === 'verify' && (trimEdgeMs !== undefined || evidenceFiles.slice(0, 2).some(key => typeof input[key] !== 'string' || !input[key].trim()))) {
+    throw new TypeError('Verify requires csv, log and metadata, with trim settings in metadata');
+  }
   let remaining = input.maxInputBytes ?? 16 * 1024 * 1024;
   if (!Number.isSafeInteger(remaining) || remaining < 1 || remaining > 64 * 1024 * 1024) throw new RangeError('Invalid performance input budget');
   const output = input.maxOutputBytes ?? 16 * 1024;
   if (!Number.isSafeInteger(output) || output < 256 || output > 64 * 1024) throw new RangeError('Invalid performance output budget');
-  for (const key of ['csv', 'log', 'metadata', 'observationLog']) {
+  if (action === 'summarize') {
+    if (trimEdgeMs !== undefined && (!Number.isFinite(trimEdgeMs) || trimEdgeMs < 0)) throw new RangeError('Invalid trimEdgeMs');
+    const csv = await readLocal(input.csv, root, remaining, signal);
+    return summarizeFrameCsv(csv, { trimEdgeMs, maxInputBytes: remaining, maxOutputBytes: output });
+  }
+  for (const key of ['csv', ...evidenceFiles]) {
     if (key === 'observationLog' && input[key] === undefined) continue;
     const limit = key === 'metadata' ? Math.min(remaining, 64 * 1024) : remaining;
     input[key] = await readLocal(input[key], root, limit, signal);

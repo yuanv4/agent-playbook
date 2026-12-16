@@ -10,6 +10,7 @@ import { verifyPackedHost } from '../../scripts/smoke-package.mjs';
 import { allSkills, skillFile } from '../fixtures/bundled-skills.mjs';
 import { buildRoot } from '../fixtures/build-paths.mjs';
 import { fixture as performanceFixture, args as performanceArgs } from '../fixtures/performance-evidence.mjs';
+import { ue427StandaloneFiles } from '../../skills/catalog.mjs';
 
 function unpack(t, name) {
   const npmCli = process.env.npm_execpath;
@@ -48,6 +49,7 @@ test('Agent Skills archive exports workflows without server or host dependencies
   assert.equal(manifest.peerDependencies, undefined);
   assert.equal(manifest.bin, undefined);
   assert.ok(files.has('skills/ue427-mcp/SKILL.md'));
+  for (const path of ue427StandaloneFiles) assert.ok(files.has(path), `missing ${path}`);
   for (const path of files) assert.doesNotMatch(path, /^(mcp|native|adapters|node_modules|src\/core)\//);
   const exportedRoot = join(output, 'portable');
   const exportResult = runNode([join(extracted, 'package/skills/export.mjs'), 'codex', exportedRoot], { cwd: output });
@@ -67,6 +69,7 @@ test('DSH archive includes public modules, skills, performance and query sources
     'skills/ue427/ue427-diagnose/references/performance.md',
     'scripts/generate-query-module.mjs', 'src/query/index.mjs', 'src/query/policy.mjs', 'native/QueryRecipes/Source/RecipeEntry.cpp',
     'native/UE427EditorBridge/Source/UE427EditorBridge/QueryHost.cpp', 'native/UE427EditorBridge/Source/UE427EditorBridge/QueryImagePolicy.cpp',
+    ...ue427StandaloneFiles,
     ...exported,
   ];
   for (const path of required) assert.ok(files.has(path), `missing ${path}`);

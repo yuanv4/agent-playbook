@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
-import { parseWorkflow, skillSelection, workflowGroups } from './catalog.mjs';
+import { parseWorkflow, skillSelection, ue427StandaloneFiles, workflowGroups } from './catalog.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -46,7 +46,7 @@ function exportSkills(host, destination, group = 'all', ...extra) {
   add('SOURCES.md', sources.join('\n\n') + '\n');
   add('LICENSE', readFileSync(checkedPath('LICENSE')));
   if (ue) {
-    for (const path of ['docs/mcp.md', 'src/performance-evidence.mjs']) add(path, readFileSync(checkedPath(path)));
+    for (const path of ['docs/mcp.md', 'src/performance-evidence.mjs', ...ue427StandaloneFiles]) add(path, readFileSync(checkedPath(path)));
     const guide = 'docs/workflows/ue427-reference.md';
     const links = readFileSync(checkedPath(guide), 'utf8').replaceAll('../../skills/ue427/', `../../${discovery}/`);
     add(guide, links);

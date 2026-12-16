@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { agentSkills, agentUeSkills, allSkills, manualSkills, skillFile } from './fixtures/bundled-skills.mjs';
 import { runNode } from './subprocess.mjs';
+import { ue427StandaloneFiles } from '../skills/catalog.mjs';
 
 const script = 'skills/export.mjs';
 const root = resolve(import.meta.dirname, '..');
@@ -16,8 +17,8 @@ const performance = 'src/performance-evidence.mjs';
 const guide = 'docs/mcp.md';
 const appendix = 'ue427-diagnose/references/performance.md';
 
-const mcpResources = ['skills/ue427-mcp', performance];
-function fixture(t, resources = [general, ue, guide, reference, performance]) {
+const mcpResources = ['skills/ue427-mcp', performance, ...ue427StandaloneFiles];
+function fixture(t, resources = [general, ue, guide, reference, performance, ...ue427StandaloneFiles]) {
   const cwd = mkdtempSync(join(tmpdir(), 'playbook-skills-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const pkg = join(cwd, '解包 目录');
@@ -71,7 +72,7 @@ test('four isolated project exports preserve complete skills, UE backlinks and m
     assert.deepEqual(readFileSync(join(skills, appendix)), readFileSync(join(root, ue, appendix)));
     assert.ok(!existsSync(join(output, 'skills')), 'backlinks must point to discovered skills without extra copies');
     assert.match(readFileSync(join(output, reference), 'utf8'), /skills\/ue427-develop\/SKILL.md/);
-    for (const file of ['LICENSE', guide, performance]) {
+    for (const file of ['LICENSE', guide, performance, ...ue427StandaloneFiles]) {
       assert.deepEqual(readFileSync(join(output, file)), readFileSync(join(root, file)));
     }
     assert.match(readFileSync(join(output, 'SOURCES.md'), 'utf8'), /backnotprop\/pstack\/tree\/[a-f0-9]{40}/);

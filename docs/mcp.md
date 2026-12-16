@@ -2,7 +2,7 @@
 
 Codex、Claude Code 和 Antigravity 共用本地 stdio 服务。DSH 可使用原生适配器。
 
-[工具清单](#工具与参数) · [离线发现](#离线使用) · [编辑预检](#查编辑参数和预检请求) · [蓝图续读](#分段读取大型蓝图) · [连接 Editor](#连接-editor-与确认操作) · [结果不明时的处理](#执行边界与恢复)
+[工具清单](#工具与参数) · [离线发现](#离线使用) · [编辑预检](#查编辑参数和预检请求) · [蓝图续读](#分段读取大型蓝图) · [连接 Editor](#连接-editor-与确认操作) · [结果不明时的处理](#执行边界与恢复) · [独立脚本](workflows/ue427-toolkit.md)
 
 ## 注册服务
 
@@ -38,7 +38,7 @@ agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp
 | `ue427_python` | 在启用 PythonScriptPlugin 的 Editor 内运行 Python |
 | `ue427_build` | 构建计划、静态预检、编译或离线日志首错诊断 |
 | `ue427_lookup` | 用 `project`、`session`、`requestId` 查询原请求状态和回执 |
-| `ue427_performance` | 用 `csv`、`log`、`metadata` 及可选 `observationLog` 核验离线性能证据 |
+| `ue427_performance` | 核验离线性能证据，或汇总单份帧耗 CSV |
 
 ## 离线使用
 
@@ -48,7 +48,7 @@ agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp
 - **续读**时原样传回 `source`，保留内容和选择条件。若有 `nextCursor`，将它传给 `cursor`。[固定蓝图结构](#分段读取大型蓝图)用 `projection`。编辑前重新读取当前值。
 - **盘点资产**用 `ue427_search` 的 `inventory`。`roots` 指定项目内绝对目录，例如 `[{"directory":"C:/Projects/Demo/Content","mountPath":"/Game"}]`。跳过链接子目录，拒绝越界、链接根及重叠目录。查 `coverage.reasons`、`coverage.truncated` 和 `counts.omittedEntries`。
 - **诊断构建**用 `ue427_build`，传 `{"action":"diagnose_log","logPath":"logs/build.log"}`。诊断成功后仍须查 `succeeded` 和 `firstCausalError`。`plan` 可检查本机进程，不接收 `session`。
-- **核验性能**用 `ue427_performance`，依据已有样本的原始字节、身份和可比性判断。
+- **核验性能**用 `ue427_performance`，传 `csv`、`log`、`metadata` 及可选 `observationLog`。已有调用可省略 `action`，默认 `verify`。只有 CSV 时传 `{"action":"summarize","csv":"sample.csv","trimEdgeMs":1000}`，获取帧耗分位数、帧预算和长帧分布。CSV 摘要只描述本文件的观测，环境身份和收益需配套证据。
 
 ## 查编辑参数和预检请求
 

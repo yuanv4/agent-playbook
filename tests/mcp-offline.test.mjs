@@ -106,6 +106,20 @@ test('Validates the original performance bytes and carries invalid samples in th
   assert.equal((await invoke('ue427_performance', { csv: 'csv', log: 'log', metadata: 'metadata' })).result.validation.state, 'valid');
 });
 
+test('Summarizes an existing CSV without a project or corroborating evidence', async t => {
+  const { put, invoke } = workspace(t);
+  put('frame.csv', 'EVENTS,FrameTime\n,10\n,30\n');
+  const args = { action: 'summarize', csv: 'frame.csv', trimEdgeMs: 0 };
+  const { result } = await invoke('ue427_performance', args);
+  assert.equal(result.window.count, 2);
+  assert.equal(result.window.p95Ms, 30);
+  assert.equal(result.conclusions, undefined);
+  assert.equal((await invoke('ue427_performance', { ...args, maxOutputBytes: 256 }, 'failed')).code, 'OUTPUT_BUDGET');
+  assert.equal((await invoke('ue427_performance', { ...args, log: 'other.log' }, 'invalid')).error.code, 'invalid_args');
+  assert.equal((await invoke('ue427_performance', { ...args, unknownInput: true }, 'invalid')).error.code, 'invalid_args');
+  assert.equal((await invoke('ue427_performance', { ...args, csv: put('../outside.csv', '') }, 'invalid')).error.code, 'invalid_args');
+});
+
 test('Diagnoses the first causal error offline and rejects logs outside the working directory', async t => {
   const { put, invoke } = workspace(t);
   put('编译 日志.log', 'Demo.cpp(7): error C2065: missing variable\nLINK : fatal error LNK1120: 1 unresolved externals');

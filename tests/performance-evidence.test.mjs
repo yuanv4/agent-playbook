@@ -1,9 +1,52 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzePerformanceEvidence as analyze } from '../src/performance-evidence.mjs';
+import { analyzePerformanceEvidence as analyze, summarizeFrameCsv } from '../src/performance-evidence.mjs';
 import { fixture, nativeFooterFixture, args, sha, id } from './fixtures/performance-evidence.mjs';
 const run = f => analyze(args(f));
 const code = f => run(f).validation.errors[0]?.code;
+
+test('summarizes standalone UE frame CSV with native footer and optional counters', () => {
+  const header = 'EVENTS,Timing/FrameTime,Timing/GameThreadTime,GPUTime';
+  const csv = Buffer.from(`\ufeff${header}\r\n,1000,5,7\r\n,16,4,0\r\n"quoted,event",35,6,n/a\r\n,1000,5,7\r\n${header}\r\n[HasHeaderRowAtEnd],1,[CommandLine],""quoted project" -someFlag"\r\n`);
+  const result = summarizeFrameCsv(csv);
+  assert.equal(result.validation.state, 'valid');
+  assert.equal(result.csvSha256, sha(csv));
+  assert.equal(result.footerRows, 2);
+  assert.equal(result.raw.count, 4);
+  assert.deepEqual(result.window, { durationMs: 51, count: 2, meanMs: 25.5, p50Ms: 16, p95Ms: 35, p99Ms: 35, maxMs: 35 });
+  assert.equal(result.thresholds[60].overFrameFraction, .5);
+  assert.deepEqual(result.thresholds[40].segments, [{ startMs: 16, endMs: 51, durationMs: 35, frames: 1 }]);
+  assert.deepEqual(result.longFrames.map(entry => entry.count), [1, 0, 0]);
+  assert.equal(result.threads.GameThreadTime.stats.meanMs, 5);
+  assert.equal(result.threads.GPUTime.stats.meanMs, 0);
+  assert.equal(result.threads.RenderThreadTime.stats, null);
+});
+
+test('rejects malformed standalone time axes and handles header-only exports', () => {
+  const summarize = (source, trimEdgeMs = 0) => summarizeFrameCsv(Buffer.from(source), { trimEdgeMs });
+  for (const [source, error] of [
+    ['FrameTime,Path/FrameTime\n10,2\n', 'CSV_FRAME_COLUMN'],
+    ['FrameTime,Other\n10\n', 'CSV_ROW_LENGTH'],
+    ['FrameTime\n0\n', 'CSV_FRAME_TIME'],
+    ['FrameTime\nNaN\n', 'CSV_FRAME_TIME'],
+    ['FrameTime\n10\n[HasHeaderRowAtEnd],1\n', 'CSV_HEADER'],
+    ['FrameTime\n', 'CSV_FRAME_COUNT'],
+  ]) assert.equal(summarize(source).validation.errors[0].code, error);
+  assert.equal(summarize('FrameTime\n1000\n', 1000).validation.errors[0].code, 'WINDOW_TOO_SHORT');
+  const result = summarize('FrameTime\n' + '25\n'.repeat(50));
+  assert.deepEqual(result.thresholds[60].rollingBelow, [[1000, 1250]]);
+  assert.deepEqual(result.thresholds[40].rollingBelow, []);
+});
+
+test('bounds standalone CSV parsing and rejects oversized reports without partial metrics', () => {
+  const summarize = (source, limits = {}) => summarizeFrameCsv(Buffer.from(source), { trimEdgeMs: 0, ...limits });
+  assert.equal(summarize('FrameTime\n1\n', { maxInputBytes: 1 }).validation.errors[0].code, 'INPUT_BUDGET');
+  assert.equal(summarize('FrameTime\n1\n'.replace('1\n', '1\n'.repeat(250_002))).validation.errors[0].code, 'CSV_ROW_BUDGET');
+  assert.deepEqual(summarize('FrameTime\n' + '19\n15\n'.repeat(10_000), { maxOutputBytes: 256 }),
+    { validation: { state: 'invalid', errors: [{ code: 'OUTPUT_BUDGET', location: 'output' }] } });
+  assert.equal(summarize('FrameTime\n1e-320\n').validation.errors[0].code, 'METRICS_RANGE');
+});
+
 function change(f, key, transform) { f[key] = Buffer.from(transform(f[key].toString())); f.metadata.files[key + 'Sha256'] = sha(f[key]); }
 const observation = atMs => ({atMs,pid:42,hwnd:43,minimized:false,width:800,height:600});
 const focus = () => ({policy:'foreground',captureStartMs:10,captureEndMs:30,maxGapMs:15,targetPid:42,targetHwnd:43,width:800,height:600,observations:[observation(5),observation(20),observation(35)]});

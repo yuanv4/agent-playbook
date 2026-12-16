@@ -7,8 +7,6 @@ description: UE4.27 日常开发闭环（资产搜索、蓝图/UMG/数据/材质
 
 DSH 用原生工具，其他宿主用同名 MCP 工具。 [MCP 指南](../../../docs/mcp.md)
 
-用 8 个工具观察资产、修改并编译和验证运行行为。
-
 ## 工具分工
 
 | 工具 | 用途 | 关键边界 |
@@ -20,7 +18,7 @@ DSH 用原生工具，其他宿主用同名 MCP 工具。 [MCP 指南](../../../
 | `ue427_inspect_runtime` | `logs`、`state`（含 `dirty_packages` 与编译诊断）、`screenshot`（落盘返回路径，DSH 可附图） | 不隐式编译或启 PIE；`-NullRHI` 拒绝截图 |
 | `ue427_build` | `plan`、`check`（UE4.27 静态预检）、`compile`（UBT/Live Coding）、`diagnose_log` | 单并发锁；禁静默 Hot Reload；关重开 Editor 需显式传参 |
 | `ue427_play` | `pie_start` / `pie_status` / `pie_stop`、`automation_list` / `automation_run` / `automation_status` / `automation_stop` | 仅停止桥接自有 PIE，尊重用户已有 PIE；取消不误报已停止 |
-| `ue427_python` | 可选编辑器内 Python（`IPythonScriptPlugin::ExecPythonCommandEx`） | 无安全沙箱、可能有磁盘/外部副作用、默认单撤销组但不保证完全回滚、PIE 期间禁用 |
+| `ue427_python` | 编辑器内 Python，如 [SoundWave 导入与校验](../../../scripts/ue427/audio/README.md) | 无沙箱。核对写入范围，PIE 期间禁用，撤销组不保证回滚 |
 
 ## 步骤
 

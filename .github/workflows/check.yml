@@ -12,12 +12,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - uses: pnpm/action-setup@v4
         with:
           version: 10
       - run: pnpm install --frozen-lockfile
       - run: npm run check
       - run: npm run check:package
+      - run: python -B -m unittest discover -s tests/audio
+      - run: python -B -m unittest discover -s tests/platform
       - name: Check whitespace in submitted changes
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

@@ -9,6 +9,7 @@ const integer = x => Number.isSafeInteger(x) && x > 0;
 const text = x => typeof x === 'string' && x.trim().length > 0;
 const digest = x => createHash('sha256').update(x).digest('hex');
 const hex = (x, n) => typeof x === 'string' && new RegExp('^[0-9a-fA-F]{' + n + '}$').test(x);
+const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 function fault(code, location) { throw { evidenceFault: true, code, location }; }
 function shape(value, required, optional, location) {
   if (!isObject(value)) fault('METADATA_SCHEMA', location);
@@ -79,20 +80,30 @@ function metadataCheck(m, hasObservation) {
     }
   }
 }
-function csvRows(source) {
+function csvRows(source, maxRows = Infinity, maxFields = Infinity) {
   if (source.charCodeAt(0) === 0xfeff) source = source.slice(1);
   const rows = []; let row = [], field = '', quoted = false, afterQuote = false, atStart = true;
+  let fieldCount = 0;
+  function pushField() {
+    if (++fieldCount > maxFields) fault('CSV_FIELD_BUDGET', 'csv');
+    row.push(field);
+  }
+  function pushRow() {
+    if (rows.length === maxRows) fault('CSV_ROW_BUDGET', 'csv');
+    pushField();
+    rows.push(row);
+  }
   for (let i = 0; i < source.length; i++) {
     const c = source[i];
     if (quoted) { if (c === '"') { if (source[i+1] === '"') { field += '"'; i++; } else { quoted = false; afterQuote = true; } } else field += c; continue; }
     if (afterQuote && c !== ',' && c !== '\r' && c !== '\n') fault('CSV_SYNTAX', 'csv');
     if (c === '"') { if (!atStart) fault('CSV_SYNTAX', 'csv'); quoted = true; atStart = false; }
-    else if (c === ',') { row.push(field); field = ''; atStart = true; afterQuote = false; }
-    else if (c === '\r' || c === '\n') { if (c === '\r' && source[i+1] === '\n') i++; row.push(field); rows.push(row); row = []; field = ''; atStart = true; afterQuote = false; }
+    else if (c === ',') { pushField(); field = ''; atStart = true; afterQuote = false; }
+    else if (c === '\r' || c === '\n') { if (c === '\r' && source[i+1] === '\n') i++; pushRow(); row = []; field = ''; atStart = true; afterQuote = false; }
     else { field += c; atStart = false; }
   }
   if (quoted) fault('CSV_SYNTAX', 'csv');
-  if (row.length || field.length || afterQuote) { row.push(field); rows.push(row); }
+  if (row.length || field.length || afterQuote) pushRow();
   return rows;
 }
 function csvCheck(source, m) {
@@ -129,7 +140,7 @@ function csvCheck(source, m) {
   const times = [];
   for (let i=1; i<rows.length-1; i++) {
     const row = rows[i]; if (row.length !== header.length) fault('CSV_ROW_LENGTH', 'csv.row.' + (i+1));
-    for (let j=1; j<row.length; j++) if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(row[j].trim()) || !Number.isFinite(Number(row[j]))) fault('CSV_NUMBER', 'csv.row.' + (i+1));
+    for (let j=1; j<row.length; j++) if (!decimal.test(row[j].trim()) || !Number.isFinite(Number(row[j]))) fault('CSV_NUMBER', 'csv.row.' + (i+1));
     const t = Number(row[index]); if (t <= 0) fault('CSV_FRAME_TIME', 'csv.row.' + (i+1)); times.push(t);
   }
   return times;
@@ -176,27 +187,144 @@ function focusCheck(f) {
   }
   return { state:'declared_window_consistent' };
 }
-function metricsFor(times, method) {
-  const cumulative = values => {
-    let sum = 0, correction = 0;
-    return values.map(value => { const adjusted = value - correction, next = sum + adjusted; correction = (next - sum) - adjusted; return sum = next; });
-  };
-  const atLeast = (a,b,...scale) => a >= b || b-a <= 4 * Number.EPSILON * Math.max(Math.abs(a),Math.abs(b),...scale.map(Math.abs));
+function cumulative(values) {
+  let sum = 0, correction = 0;
+  return values.map(value => { const adjusted = value - correction, next = sum + adjusted; correction = (next - sum) - adjusted; return sum = next; });
+}
+const atLeast = (a,b,...scale) => a >= b || b-a <= 4 * Number.EPSILON * Math.max(Math.abs(a),Math.abs(b),...scale.map(Math.abs));
+
+function frameWindow(times, trimStartMs, trimEndMs, minimumWindowMs) {
   const rawEnds = cumulative(times), duration = rawEnds.at(-1);
   if (!Number.isFinite(duration)) fault('METRICS_RANGE', 'csv');
-  const retained = times.filter((t,i) => atLeast(i ? rawEnds[i-1] : 0,method.trimStartMs) && atLeast(duration - method.trimEndMs,rawEnds[i],duration,method.trimEndMs));
+  const first = rawEnds.findIndex((_, i) => atLeast(i ? rawEnds[i-1] : 0, trimStartMs));
+  const last = rawEnds.findLastIndex(end => atLeast(duration - trimEndMs, end, duration, trimEndMs));
+  const retained = first >= 0 && last >= first ? times.slice(first, last + 1) : [];
   const ends = cumulative(retained), windowDuration = ends.at(-1) ?? 0;
-  if (!retained.length || !atLeast(windowDuration,method.minimumWindowMs)) fault('WINDOW_TOO_SHORT', 'metadata.method');
-  const sorted = [...retained].sort((a,b) => a-b), quantile = p => sorted[Math.ceil(p * sorted.length)-1];
+  if (!retained.length || !atLeast(windowDuration, minimumWindowMs)) fault('WINDOW_TOO_SHORT', 'metadata.method');
+  return { first, last, duration, retained, ends, windowDuration };
+}
+
+function distribution(values, durationMs = cumulative(values).at(-1)) {
+  if (!Number.isFinite(durationMs)) fault('METRICS_RANGE', 'csv');
+  const sorted = [...values].sort((a,b) => a-b), quantile = p => sorted[Math.ceil(p * sorted.length)-1];
+  return { count: sorted.length, meanMs: durationMs / sorted.length, p50Ms: quantile(.5), p95Ms: quantile(.95), p99Ms: quantile(.99), maxMs: sorted.at(-1) };
+}
+
+function forEachCompleteWindow(ends, width, observe) {
+  let left = 0;
+  for (const [index, end] of ends.entries()) {
+    if (!atLeast(end, width)) continue;
+    while (left <= index && atLeast(end - width, ends[left], end, width)) left++;
+    observe(index + 1 - left, end);
+  }
+}
+
+function metricsFor(times, method) {
+  const { duration, retained, ends, windowDuration } = frameWindow(times, method.trimStartMs, method.trimEndMs, method.minimumWindowMs);
+  const { count, meanMs, p50Ms, p95Ms, p99Ms } = distribution(retained, windowDuration);
   let overCount = 0, overTime = 0, run = 0, longest = 0;
   for (const t of retained) { if (t > method.budgetMs) { overCount++; overTime += t; run += t; longest = Math.max(longest,run); } else run = 0; }
-  let left = 0, minimum = Infinity, below = 0, complete = 0;
-  for (let i=0; i<ends.length; i++) {
-    const elapsed = ends[i];
-    while (left <= i && atLeast(elapsed - method.rollingWindowMs,ends[left],elapsed,method.rollingWindowMs)) left++;
-    if (atLeast(elapsed,method.rollingWindowMs)) { const count = i + 1 - left; complete++; minimum = Math.min(minimum,count); if (count < method.rollingMinimumFrames) below++; }
+  let minimum = Infinity, below = 0, complete = 0;
+  forEachCompleteWindow(ends, method.rollingWindowMs, windowCount => {
+    complete++;
+    minimum = Math.min(minimum, windowCount);
+    if (windowCount < method.rollingMinimumFrames) below++;
+  });
+  return { raw: { count: times.length, durationMs: duration, maxMs: times.reduce((a,b) => Math.max(a,b),0), longFrameCount: times.filter(t => t > method.longFrameMs).length }, window: { count, durationMs: windowDuration, meanMs, p50Ms, p95Ms, p99Ms, overBudgetFrameFraction: overCount/count, overBudgetTimeFraction: overTime/windowDuration, longestOverBudgetMs: longest }, rolling: { completeWindowCount: complete, minimumFrames: minimum === Infinity ? null : minimum, belowThresholdWindowCount: below } };
+}
+
+/** Summarize FrameTime (ms) from a UE CSV profiler export. The SHA-256 identifies the supplied bytes.
+ * Rows and cells are capped at 250,002 and 3,000,000 respectively. Results over budget fail untruncated.
+ */
+export function summarizeFrameCsv(csv, { trimEdgeMs = 1000, maxInputBytes = 16 * MiB, maxOutputBytes = 16 * 1024 } = {}) {
+  if (!(csv instanceof Uint8Array)) throw new TypeError('Expected CSV bytes');
+  if (!nonnegative(trimEdgeMs)) throw new RangeError('Expected nonnegative trimEdgeMs');
+  if (!integer(maxInputBytes) || maxInputBytes > 64 * MiB || !integer(maxOutputBytes) || maxOutputBytes < 256 || maxOutputBytes > 64 * 1024) throw new RangeError('INVALID_BUDGET');
+  const fail = (code, location) => ({ validation: { state: 'invalid', errors: [{ code, location }] } });
+  if (csv.byteLength > maxInputBytes) return fail('INPUT_BUDGET', 'csv');
+  let source;
+  try { source = decoder.decode(csv); } catch { return fail('INVALID_UTF8', 'csv'); }
+  try {
+    // Native metadata can include a literal quoted command line. Parse data rows separately.
+    const footer = /(?:\r\n|\r|\n)\[HasHeaderRowAtEnd\],1(?:,[^\r\n]*)?(?:\r\n|\r|\n)?$/.exec(source);
+    const rows = csvRows(footer ? source.slice(0, footer.index) : source, 250_002, 3_000_000);
+    const header = rows.shift();
+    if (!header?.length || header.some(name => !name) || new Set(header).size !== header.length) fault('CSV_HEADER', 'csv.header');
+    const lastRow = rows.at(-1);
+    const repeatedHeader = lastRow?.length === header.length && header.every((column, index) => column === lastRow[index]);
+    if (footer && !repeatedHeader) fault('CSV_HEADER', 'csv.footer');
+    if (repeatedHeader) rows.pop();
+    const findColumn = name => {
+      const matches = header.flatMap((column, index) => column.toLowerCase().split('/').at(-1) === name.toLowerCase() ? [index] : []);
+      return matches.length === 1 ? matches[0] : -1;
+    };
+    const frame = findColumn('FrameTime');
+    if (frame < 0) fault('CSV_FRAME_COLUMN', 'csv.header');
+    if (rows.length === 0) fault('CSV_FRAME_COUNT', 'csv');
+    const times = rows.map((row, index) => {
+      const location = 'csv.row.' + (index + 2);
+      if (row.length !== header.length) fault('CSV_ROW_LENGTH', location);
+      const value = Number(row[frame]);
+      if (!decimal.test(row[frame].trim()) || !positive(value)) fault('CSV_FRAME_TIME', location);
+      return value;
+    });
+    const { first, last, duration, retained, ends, windowDuration } = frameWindow(times, trimEdgeMs, trimEdgeMs, Number.MIN_VALUE);
+    const threads = Object.fromEntries(['GameThreadTime', 'RenderThreadTime', 'GPUTime'].map(name => {
+      const index = findColumn(name);
+      const values = index < 0 ? [] : rows.slice(first, last + 1).flatMap(row => {
+        const value = Number(row[index]);
+        return decimal.test(row[index].trim()) && nonnegative(value) ? [value] : [];
+      });
+      return [name, { column: header[index] ?? null, stats: values.length ? distribution(values) : null }];
+    }));
+    let detailCount = 0;
+    function addDetail(list, detail) {
+      // Every JSON detail uses at least five bytes. The precise limit is checked on the final result.
+      if (++detailCount * 5 > maxOutputBytes) fault('OUTPUT_BUDGET', 'output');
+      list.push(detail);
+    }
+    function overBudget(budgetMs) {
+      const segments = [];
+      let overFrames = 0, overTime = 0, start = 0;
+      for (const [index, duration] of retained.entries()) {
+        if (duration <= budgetMs) continue;
+        if (index === 0 || retained[index - 1] <= budgetMs) start = index;
+        overFrames++;
+        overTime += duration;
+        if (index === retained.length - 1 || retained[index + 1] <= budgetMs) {
+          const startMs = ends[start - 1] ?? 0, endMs = ends[index];
+          addDetail(segments, { startMs, endMs, durationMs: endMs - startMs, frames: index - start + 1 });
+        }
+      }
+      return { overFrames, overTime, segments };
+    }
+    const thresholds = Object.fromEntries([60, 40].map(fps => {
+      const budgetMs = 1000 / fps, { overFrames, overTime, segments } = overBudget(budgetMs);
+      let start;
+      const rollingBelow = [];
+      forEachCompleteWindow(ends, 1000, (windowCount, end) => {
+        if (windowCount < fps) start ??= end;
+        else if (start !== undefined) { addDetail(rollingBelow, [start, end]); start = undefined; }
+      });
+      if (start !== undefined) addDetail(rollingBelow, [start, ends.at(-1)]);
+      return [fps, { budgetMs, overFrames, overFrameFraction: overFrames / retained.length, overTimeFraction: overTime / windowDuration,
+        segments, longestMs: segments.reduce((max, segment) => Math.max(max, segment.durationMs), 0), rollingBelow }];
+    }));
+    const longFrames = [1000 / 30, 50, 100].map(budgetMs => {
+      const { overFrames, segments } = overBudget(budgetMs);
+      return { budgetMs, count: overFrames, segments };
+    });
+    const meanFps = retained.length * 1000 / windowDuration;
+    if (!Number.isFinite(meanFps)) fault('METRICS_RANGE', 'csv');
+    const result = { validation: { state: 'valid', errors: [] }, csvSha256: digest(csv), frameColumn: header[frame], trimEdgeMs,
+      footerRows: Number(Boolean(footer)) + Number(repeatedHeader), raw: { durationMs: duration, ...distribution(times, duration) },
+      window: { durationMs: windowDuration, ...distribution(retained, windowDuration) }, meanFps,
+      thresholds, longFrames, threads };
+    return Buffer.byteLength(JSON.stringify(result)) <= maxOutputBytes ? result : fail('OUTPUT_BUDGET', 'output');
+  } catch (error) {
+    if (error?.evidenceFault) return fail(error.code, error.location.replace('metadata.method', 'trimEdgeMs'));
+    throw error;
   }
-  return { raw: { count: times.length, durationMs: duration, maxMs: times.reduce((a,b) => Math.max(a,b),0), longFrameCount: times.filter(t => t > method.longFrameMs).length }, window: { count: retained.length, durationMs: windowDuration, meanMs: windowDuration/retained.length, p50Ms: quantile(.5), p95Ms: quantile(.95), p99Ms: quantile(.99), overBudgetFrameFraction: overCount/retained.length, overBudgetTimeFraction: overTime/windowDuration, longestOverBudgetMs: longest }, rolling: { completeWindowCount: complete, minimumFrames: minimum === Infinity ? null : minimum, belowThresholdWindowCount: below } };
 }
 function invalid(code, location) {
   return { validation:{ state:'invalid', errors:[{ code, location }] }, conclusions:{ protocol:'unverified', environment:'unverified', sample:'invalid', benefit:'unverified', gameplay:'unverified', target:'unverified' } };

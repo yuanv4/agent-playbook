@@ -2,10 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { workflowGroups } from '../skills/catalog.mjs'
+import { ue427StandaloneFiles, workflowGroups } from '../skills/catalog.mjs'
 
 const guides = ['docs/mcp.md', 'docs/workflows']
-const skills = [...Object.values(workflowGroups).map(group => `skills/${group.directory}`), 'skills/catalog.mjs', ...guides]
+const skills = [...Object.values(workflowGroups).map(group => `skills/${group.directory}`), 'skills/catalog.mjs', ...guides,
+  ...ue427StandaloneFiles.filter(path => path.startsWith('scripts/'))]
 const bridge = ['native/UE427EditorBridge/Source', 'native/UE427EditorBridge/UE427EditorBridge.uplugin']
 
 function assemble(source, output, entries, overrides = {}) {
@@ -110,7 +111,7 @@ try {
     assemble('skills', skillsOutput, [...skills, 'skills/ue427-mcp', 'skills/export.mjs', 'skills/package.json', 'src/performance-evidence.mjs'], {
       exports: './skills/catalog.mjs', scripts: { export: 'node skills/export.mjs' },
     })
-    assemble('mcp', mcpOutput, [...bridge, 'docs/mcp.md'], { main: 'bin/server.mjs', dependencies: undefined })
+    assemble('mcp', mcpOutput, [...bridge, 'docs/mcp.md', ...ue427StandaloneFiles], { main: 'bin/server.mjs', dependencies: undefined })
     bundleMcp(mcpOutput)
     publish(skillsOutput, join(dist, 'skills'))
     publish(mcpOutput, join(dist, 'mcp'))

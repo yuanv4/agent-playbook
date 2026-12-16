@@ -31,8 +31,18 @@ export const toolDefinitions = [
   },
   {
     name: 'ue427_performance',
-    description: 'Analyze existing local performance CSV, engine log, and metadata evidence, with an optional observation log. Offline. Does not start a capture.',
-    parameters: { type: 'object', properties: { csv: path, log: path, metadata: path, observationLog: path, maxInputBytes: integer, maxOutputBytes: integer }, required: ['csv', 'log', 'metadata'], additionalProperties: false },
+    description: 'Verify existing local CSV, engine log and capture metadata, or summarize an existing frame CSV offline.',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['csv'],
+      properties: {
+        action: { enum: ['verify', 'summarize'], default: 'verify' },
+        csv: path, log: path, metadata: path, observationLog: path, maxInputBytes: integer, maxOutputBytes: integer,
+        trimEdgeMs: { type: 'number', minimum: 0, description: 'Milliseconds removed from each edge for summarize. Defaults to 1000.' },
+      },
+      if: { required: ['action'], properties: { action: { const: 'summarize' } } },
+      then: { not: { anyOf: [{ required: ['log'] }, { required: ['metadata'] }, { required: ['observationLog'] }] } },
+      else: { required: ['log', 'metadata'], not: { required: ['trimEdgeMs'] } },
+    },
   },
 ];
 
@@ -79,7 +89,6 @@ export async function callTool(name, input, options = {}) {
     if (group === 'search') args.action ??= 'assets';
     if (group === 'read' && args.asset !== undefined && (args.target !== undefined || args.action === 'discover')) throw new TypeError('Use target for discovery. Choose either asset or target for a structure read');
     if (group === 'read' && args.recipe === 'blueprint.structure' && args.content === undefined) args.content = args.recipe;
-    if (group === 'performance' && !['csv', 'log', 'metadata'].every(key => args[key])) throw new TypeError('Performance requires csv, log and metadata');
     const localRoot = await localPath(root);
     if (!(await stat(localRoot)).isDirectory()) throw new TypeError('root must be a directory');
     const needsProject = !(group === 'read' && isOfflineRead(args) || group === 'build' && args.action === 'diagnose_log' || group === 'performance');

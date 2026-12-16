@@ -58,6 +58,8 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.equal(existsSync(join(installed, 'skills')), false);
   assert.equal(existsSync(join(installed, 'adapters')), false);
   assert.ok(existsSync(join(installed, 'native/UE427EditorBridge/UE427EditorBridge.uplugin')));
+  assert.ok(existsSync(join(installed, 'scripts/ue427/platform/compact_apk.py')));
+  assert.ok(existsSync(join(installed, 'scripts/ue427/audio/soundwave.py')));
   const project = join(cwd, 'demo', 'Demo.uproject');
   mkdirSync(dirname(project));
   writeFileSync(project, '{}');
@@ -105,6 +107,12 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   };
   const offline = await invoke('ue427_read', { action: 'discover' });
   assert.equal(offline.result.freshness, 'offline_catalog');
+  writeFileSync(join(dirname(project), 'frames.csv'), 'FrameTime\n10\n30\n');
+  const summary = await invoke('ue427_performance', { action: 'summarize', csv: 'frames.csv', trimEdgeMs: 0 });
+  assert.equal(summary.result.window.p95Ms, 30);
+  const incomplete = await client.callTool({ name: 'ue427_performance', arguments: { csv: 'frames.csv' } });
+  assert.equal(incomplete.isError, true);
+  assert.match(incomplete.content[0].text, /required property 'log'/);
   const schema = await invoke('ue427_read', { action: 'discover', editAction: 'batch', op: 'add_function' });
   assert.ok(schema.result.operationSchema.required.includes('name'));
   const edit = { action: 'batch', asset: '/Game/Test', project, session: 'example', batch: { expectedDirty: false, operations: [{ op: 'add_function', opId: 'f', name: 'Calculate' }] } };
