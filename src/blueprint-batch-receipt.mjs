@@ -1,6 +1,6 @@
 import { componentScalar } from './blueprint-batch.mjs';
 
-const kinds = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
+const kinds = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, delete_nodes: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
 const guid = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value) && /[1-9a-f]/i.test(value);
 const optionalGuid = value => value === '' || guid(value);
 const normGuid = value => value.replace(/-/g, '').toUpperCase();
@@ -53,6 +53,7 @@ function buildProjection(ops, results) {
     else if (op.op === 'add_function') pushKey(op, 'graph|id:' + normGuid(id));
     else if (op.op === 'add_getter' || op.op === 'add_call') pushKey(op, 'node|' + selectorKey(op.graph, 'graph', completed) + '|id:' + normGuid(id));
     else if (op.op === 'connect') pushKey(op, 'connect|' + selectorKey(op.graph, 'graph', completed) + '|' + pinKey(op.a, completed) + '|' + pinKey(op.b, completed));
+    else if (op.op === 'delete_nodes') pushKey(op, 'delete_nodes|' + op.opId);
     else if (op.op === 'widget_add') pushKey(op, 'widget|id:' + id);
     else if (op.op === 'widget_detach') {
       const wKey = selectorKey(op.widget, 'widget', completed);
@@ -89,6 +90,13 @@ function validObservationValue(v, op) {
     return v.kind === 'call' && exactKeys(v, ['kind', 'graph_guid', 'node_guid', 'pos_x', 'pos_y', 'function_name', 'member_guid', 'target_function_path'])
       && guid(v.graph_guid) && guid(v.node_guid) && Number.isInteger(v.pos_x) && Number.isInteger(v.pos_y)
       && typeof v.function_name === 'string' && optionalGuid(v.member_guid) && typeof v.target_function_path === 'string';
+  }
+  if (op.op === 'delete_nodes') {
+    return v.kind === 'nodes_absent' && exactKeys(v, ['kind', 'graph_guid', 'graph_name', 'node_guids', 'remaining_count'])
+      && guid(v.graph_guid) && typeof v.graph_name === 'string' && Number.isInteger(v.remaining_count) && v.remaining_count >= 0
+      && (op.graph.guid ? normGuid(v.graph_guid) === normGuid(op.graph.guid) : v.graph_name.toLowerCase() === op.graph.name.toLowerCase())
+      && Array.isArray(v.node_guids) && v.node_guids.length === op.nodeGuids.length
+      && v.node_guids.every((id, i) => guid(id) && normGuid(id) === normGuid(op.nodeGuids[i]));
   }
   if (op.op === 'connect') {
     return v.kind === 'connect' && exactKeys(v, ['kind', 'graph_guid', 'a_node_guid', 'a_pin', 'a_dir', 'b_node_guid', 'b_pin', 'b_dir', 'linked'])

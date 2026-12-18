@@ -4,7 +4,7 @@ import { parseEditBatch, batchEffects } from '../src/blueprint-batch.mjs';
 import { publicRequest } from '../src/request.mjs';
 import { createUE427Service } from '../src/core/index.js';
 import { resolve } from 'node:path';
-import { BLUEPRINT_UNLUA_BIND_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../src/contract/wire.mjs';
+import { BLUEPRINT_DELETE_NODES_CAPABILITY, BLUEPRINT_UNLUA_BIND_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../src/contract/wire.mjs';
 
 const ref = (opId, field) => ({ $ref: { opId, field } });
 const fixture = () => ({ expectedDirty: false, operations: [
@@ -152,7 +152,7 @@ test('UnLua binding validates the expected and new module names', () => {
   assert.throws(() => parse({ save: true }), TypeError);
 });
 
-test('only UnLua batches require the binding capability before dispatch', async () => {
+test('batch dispatch requires the capabilities of every requested operation', async () => {
   const args = { action: 'batch', project: resolve('Fixture.uproject'), session: 'session-1', asset: '/Game/BP' };
   const operation = { opId: 'bind', op: 'unlua_bind', expectedModule: '', module: 'Game.Flight' };
   const bindingArgs = { ...args, batch: { expectedDirty: false, operations: [operation] } };
@@ -171,4 +171,13 @@ test('only UnLua batches require the binding capability before dispatch', async 
   await service.execute('ue427_edit', bindingArgs);
   assert.deepEqual(calls.map(request => request.operation), ['status', 'status', 'blueprint_batch', 'status', 'blueprint_batch']);
   assert.deepEqual({ ...calls.at(-1).batch.operations[0] }, operation);
+  const deletion = { opId: 'remove', op: 'delete_nodes', graph: { name: 'EventGraph' }, expectedNodeCount: 1, nodeGuids: ['a'.repeat(32)] };
+  assert.equal(batchEffects(parseEditBatch({ expectedDirty: false, operations: [deletion] })).implicitStructuralCompile, true);
+  const mixed = { ...args, batch: { expectedDirty: false, operations: [operation, deletion] } };
+  await assert.rejects(service.execute('ue427_edit', mixed), /capability mismatch/);
+  assert.equal(calls.at(-1).operation, 'status');
+  capabilities.push(BLUEPRINT_DELETE_NODES_CAPABILITY);
+  await service.execute('ue427_edit', mixed);
+  assert.equal(calls.at(-1).operation, 'blueprint_batch');
+  assert.deepEqual(calls.at(-1).batch.operations[1].nodeGuids, deletion.nodeGuids);
 });

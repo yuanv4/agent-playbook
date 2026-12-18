@@ -92,6 +92,20 @@ agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp
 
 `ue427_search` 的 `graph` 以及 `ue427_read` 的 `blueprint.structure`、`data.structure` 和 `material.structure` 可能加载目标与依赖并触发 PostLoad 或回调。`properties`、`widget.tree` 等查询还需配置 `UE427_MANIFEST`。清单格式为 `ue427-query-artifacts-v1`，以 `recipeId` 和 `queryHash` 唯一匹配。服务核对会话、引擎标识格式、桥版本、工具链与策略字段、导入列表、预算、DLL 路径和 SHA-256，Editor 再核对批准清单与运行时身份。缺少适用清单时检查 `query_artifact_unavailable`。查询不会自动编译或部署，`registry` 族和 `static_mesh` 禁用实时读取。
 
+## 删除事件图节点
+
+握手须报告 `blueprint_delete_nodes_v1`。从最新 `blueprint.structure` 回执中选定一张可编辑的顶层 K2 事件图。`graph` 传 `{ "name": "EventGraph" }` 或 `{ "guid": "图的 GUID" }`。填写该图删除前的节点总数 `expectedNodeCount`（含注释，1 至 256），再从该图 `nodes[].guid` 复制要删除的节点 GUID。以下操作可放入 `batch.operations`。
+
+```json
+{
+  "opId": "remove_events", "op": "delete_nodes",
+  "graph": { "name": "EventGraph" }, "expectedNodeCount": 2,
+  "nodeGuids": ["0123456789ABCDEF0123456789ABCDEF", "11111111111111111111111111111111"]
+}
+```
+
+清空整张图时，先核对采集完整性，再将全部 GUID 放进同一条操作。GUID 必须非零且不重复。节点删除会断开相应连线，拒绝函数图、受保护节点、折叠图节点和时间轴。`compileAfter` 须为 `true`（默认）。执行后核对 `end_boundary`、`remaining_count` 和编译结果，重新读取确认后另行 `save`。
+
 ## 绑定 UnLua 模块
 
 握手须报告 `blueprint_unlua_bind_v1`，项目须加载 UnLua。可先把以下对象作为 `edit` [离线预检](#查编辑参数和预检请求)，核实当前值后再传给 `ue427_edit`。

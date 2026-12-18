@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BUILD_ID, MAX_REQUEST_BYTES, VIEW_CONTRACTS, RUNTIME_IDENTITY_CAPABILITY, DIRTY_PACKAGES_CAPABILITY, OPERATION_CAPABILITIES } from '../src/contract/wire.mjs';
+import { BLUEPRINT_DELETE_NODES_CAPABILITY, BUILD_ID, MAX_REQUEST_BYTES, VIEW_CONTRACTS, RUNTIME_IDENTITY_CAPABILITY, DIRTY_PACKAGES_CAPABILITY, OPERATION_CAPABILITIES } from '../src/contract/wire.mjs';
 
 // Cross-language parity for the mailbox wire contract. The JS table is the host's
 // single source; the native module's single source is ViewContract.cpp (plus the
@@ -109,7 +109,7 @@ test('FindViewContract maps each view to the exact JS contract scope', () => {
 
 test('native announces no capability the JS contract does not know', () => {
   const announced = new Set([...contract.matchAll(/TEXT\("([a-z][a-z0-9_]*_v\d)"\)/g)].map((match) => match[1]));
-  const editCapabilities = ['datatable_scalar_edit_v1', 'blueprint_float_default_edit_v1', 'blueprint_bool_default_edit_v1', 'blueprint_int_default_edit_v1', 'blueprint_edit_v1', 'widget_tree_edit_v1', 'widget_click_event_v1', 'blueprint_unlua_bind_v1'];
+  const editCapabilities = ['datatable_scalar_edit_v1', 'blueprint_float_default_edit_v1', 'blueprint_bool_default_edit_v1', 'blueprint_int_default_edit_v1', 'blueprint_edit_v1', 'widget_tree_edit_v1', 'widget_click_event_v1', 'blueprint_unlua_bind_v1', BLUEPRINT_DELETE_NODES_CAPABILITY];
   const known = new Set([RUNTIME_IDENTITY_CAPABILITY, DIRTY_PACKAGES_CAPABILITY, ...editCapabilities, ...Object.values(OPERATION_CAPABILITIES), ...Object.values(VIEW_CONTRACTS).flatMap((view) => [...view.receiptCapabilities, ...view.liveCapabilities, ...(view.optionalCapabilities ?? [])])]);
   assert.equal(announced.has('static_mesh_inspect_v1'), false);
   assert.ok(announced.has(RUNTIME_IDENTITY_CAPABILITY), 'optional runtime identity capability is announced');

@@ -54,6 +54,32 @@ async function operationValidator(editAction, op) {
   return new Ajv({ strict: false, ownProperties: true }).compile(operationSchema);
 }
 
+test('delete_nodes discovers and validates a full event graph without publishing', async () => {
+  const validate = await operationValidator('batch', 'delete_nodes');
+  const nodeGuids = Array.from({ length: 67 }, (_, i) => (i + 1).toString(16).padStart(32, '0'));
+  const operation = { opId: 'clear', op: 'delete_nodes', graph: { name: 'EventGraph' }, expectedNodeCount: 67, nodeGuids };
+  const args = (change, compileAfter) => ({ ...edit, batch: { ...edit.batch, ...(compileAfter === undefined ? {} : { compileAfter }), operations: [{ ...operation, ...change }] } });
+  const preview = (change, compileAfter) => read({ action: 'validate_edit', edit: args(change, compileAfter) });
+  assert.equal(validate(operation), true);
+  const result = await preview();
+  assert.equal(result.status, 'valid');
+  assert.equal(result.published, false);
+  assert.equal(result.compileAfter, true);
+  assert.equal((await preview({ graph: { guid: 'a'.repeat(32) }, nodeGuids: [nodeGuids[0]] })).status, 'valid');
+  const parsed = publicRequest('ue427_edit', args()).batch.operations[0];
+  assert.ok(Object.isFrozen(parsed.nodeGuids));
+  assert.deepEqual(parsed.nodeGuids, nodeGuids);
+  for (const change of [{ graph: {} }, { graph: { name: 'EventGraph', guid: 'a'.repeat(32) } }, { graph: { guid: 'bad' } },
+    { nodeGuids: [] }, { nodeGuids: ['0'.repeat(32)] }, { nodeGuids: [nodeGuids[0], nodeGuids[0]] }, { nodeGuids: ['bad'] },
+    { expectedNodeCount: 0 }, { expectedNodeCount: 257 }, { expectedNodeCount: 67.5 }, { deleteAll: true }]) {
+    assert.equal(validate({ ...operation, ...change }), false);
+    await assert.rejects(preview(change));
+  }
+  await assert.rejects(preview({ expectedNodeCount: 66 }));
+  await assert.rejects(preview({ nodeGuids: ['a'.repeat(32), 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA'] }));
+  await assert.rejects(preview({}, false), /compileAfter/);
+});
+
 test('discovered map types enforce the same value type and key restrictions as editing', async () => {
   const validate = await operationValidator('batch', 'add_variable');
   assert.equal(validate({ ...variable, opId: 'bad id' }), false);

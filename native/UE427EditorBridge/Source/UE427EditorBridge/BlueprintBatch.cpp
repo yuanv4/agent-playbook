@@ -8,6 +8,9 @@
 #include "EdGraphToken.h"
 #include "Engine/Blueprint.h"
 #include "K2Node_CallFunction.h"
+#include "K2Node_Composite.h"
+#include "K2Node_FunctionTerminator.h"
+#include "K2Node_Timeline.h"
 #include "K2Node_VariableGet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/CompilerResultsLog.h"
@@ -229,6 +232,73 @@ bool AddCall(FBatchContext& Context, const FAddBatchCall& Data, FOperationResult
     FBatchSelector ByGuid; ByGuid.Kind = FBatchSelector::EKind::Guid; ByGuid.Value = NodeGuid.ToString(); if (Node(Context, G.Get(), ByGuid) != N.Get()) return Fail(Error, TEXT("node_identity_ambiguous"));
     Result.IdentityKind = TEXT("node"); Result.Identity = ByGuid.Value; return true;
 }
+bool DeleteNodes(FBatchContext& Context, const FBatchDeleteNodes& Data, FOperationResult& Result, FString& Error)
+{
+    UBlueprint* BP = Context.Blueprint();
+    const TWeakObjectPtr<UEdGraph> G(Graph(Context, Data.Graph));
+    if (!BP || !G.IsValid() || G->GetOuter() != BP || !BP->UbergraphPages.Contains(G.Get()) || !G->bEditable
+        || !Cast<UEdGraphSchema_K2>(G->GetSchema())) return Fail(Error, TEXT("delete_nodes_requires_event_graph"));
+    if (G->Nodes.Num() != Data.ExpectedNodeCount) return Fail(Error, TEXT("delete_nodes_count_mismatch"));
+    const FGuid GraphGuid = G->GraphGuid;
+    const FString GraphName = G->GetName();
+    TMap<FGuid, TWeakObjectPtr<UEdGraphNode>> Remaining;
+    for (UEdGraphNode* N : G->Nodes)
+    {
+        if (!IsValid(N) || N->GetOuter() != G.Get() || !N->NodeGuid.IsValid() || Remaining.Contains(N->NodeGuid))
+            return Fail(Error, TEXT("delete_nodes_invalid_identity"));
+        Remaining.Add(N->NodeGuid, TWeakObjectPtr<UEdGraphNode>(N));
+    }
+    // Engine deletion can invoke graph callbacks. Never retarget a replacement node.
+    const auto Stable = [&]()
+    {
+        if (!GraphStable(Context, Data.Graph, G, GraphGuid, GraphName) || G->GetOuter() != BP || !BP->UbergraphPages.Contains(G.Get())
+            || !G->bEditable || !Cast<UEdGraphSchema_K2>(G->GetSchema()) || G->Nodes.Num() != Remaining.Num()) return false;
+        TSet<FGuid> Seen;
+        for (UEdGraphNode* N : G->Nodes)
+        {
+            if (!IsValid(N) || N->GetOuter() != G.Get() || Remaining.FindRef(N->NodeGuid).Get() != N || Seen.Contains(N->NodeGuid)) return false;
+            Seen.Add(N->NodeGuid);
+        }
+        return true;
+    };
+    const auto Deletable = [&](const FGuid& Id)
+    {
+        UEdGraphNode* N = Remaining.FindRef(Id).Get();
+        if (!N || N->IsA<UK2Node_FunctionTerminator>() || N->IsA<UK2Node_Composite>() || N->IsA<UK2Node_Timeline>()) return false;
+        for (UEdGraphPin* P : N->Pins)
+        {
+            if (!P || P->WasTrashed() || P->GetOwningNodeUnchecked() != N) return false;
+            for (UEdGraphPin* Link : P->LinkedTo)
+            {
+                UEdGraphNode* Owner = Link ? Link->GetOwningNodeUnchecked() : nullptr;
+                if (!IsValid(Owner) || Link->WasTrashed() || Remaining.FindRef(Owner->NodeGuid).Get() != Owner
+                    || !Owner->Pins.Contains(Link) || !Link->LinkedTo.Contains(P)) return false;
+            }
+        }
+        return N->CanUserDeleteNode() && Stable();
+    };
+    if (!Stable()) return Fail(Error, TEXT("delete_nodes_invalid_graph"));
+    for (const FGuid& Id : Data.NodeGuids)
+        if (!Deletable(Id)) return Fail(Error, TEXT("delete_nodes_missing_or_protected"));
+
+    Result.bMutationAttempted = true;
+    BP->Modify();
+    if (!Stable()) return Fail(Error, TEXT("delete_nodes_context_changed"));
+    G->Modify();
+    for (const FGuid& Id : Data.NodeGuids)
+    {
+        if (!Stable() || !Deletable(Id)) return Fail(Error, TEXT("delete_nodes_context_changed"));
+        Remaining.FindChecked(Id)->Modify();
+        if (!Stable() || !Deletable(Id)) return Fail(Error, TEXT("delete_nodes_context_changed"));
+        // RemoveNode clears watches and breakpoints, then DestroyNode calls Graph->RemoveNode and breaks links.
+        FBlueprintEditorUtils::RemoveNode(BP, Remaining.FindChecked(Id).Get(), /*bDontRecompile=*/true);
+        Remaining.Remove(Id);
+    }
+    if (!Stable()) return Fail(Error, TEXT("delete_nodes_postcondition_failed"));
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+    return Stable() || Fail(Error, TEXT("delete_nodes_changed_after_notification"));
+}
+
 bool Connect(FBatchContext& Context, const FBatchConnect& Data, FOperationResult& Result, FString& Error)
 {
     UEdGraph* Current = Graph(Context, Data.Graph); if (!Current) return Fail(Error, TEXT("selector_not_unique_or_missing"));

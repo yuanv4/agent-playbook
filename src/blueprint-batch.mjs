@@ -1,5 +1,5 @@
 import { snapshot } from './edit-operations.mjs';
-import { BLUEPRINT_UNLUA_BIND_CAPABILITY, OPERATION_CAPABILITIES, UNLUA_MODULE_MAX_LENGTH, UNLUA_MODULE_PATTERN } from './contract/wire.mjs';
+import { BLUEPRINT_DELETE_NODES_CAPABILITY, MAX_DELETE_NODES, BLUEPRINT_UNLUA_BIND_CAPABILITY, OPERATION_CAPABILITIES, UNLUA_MODULE_MAX_LENGTH, UNLUA_MODULE_PATTERN } from './contract/wire.mjs';
 
 const identifier = value => typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(value);
 const name = value => typeof value === 'string' && value.length > 0 && value.length <= 256 && value.trim() === value && !/[\x00-\x1f\x7f-\x9f]/.test(value);
@@ -10,7 +10,7 @@ const fail = message => { throw new TypeError(message); };
 const unluaModulePattern = new RegExp(UNLUA_MODULE_PATTERN);
 const unluaModule = value => typeof value === 'string' && value.length <= UNLUA_MODULE_MAX_LENGTH && unluaModulePattern.test(value);
 
-const exportsByOperation = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
+const exportsByOperation = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, delete_nodes: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
 
 function selector(value, kind, previous) {
   if (!exact(value, [], kind === 'widget' ? ['name', 'path', '$ref'] : ['name', 'guid', '$ref'])) return false;
@@ -64,6 +64,10 @@ const cases = {
   add_getter: (item, previous) => exact(item, ['opId', 'op', 'graph', 'variable', 'x', 'y']) && selector(item.graph, 'graph', previous) && selector(item.variable, 'variable', previous) && position(item.x) && position(item.y),
   add_call: (item, previous) => exact(item, ['opId', 'op', 'graph', 'function', 'x', 'y']) && selector(item.graph, 'graph', previous) && functionSelector(item.function, previous) && position(item.x) && position(item.y),
   connect: (item, previous) => exact(item, ['opId', 'op', 'graph', 'a', 'b']) && selector(item.graph, 'graph', previous) && pin(item.a, previous) && pin(item.b, previous),
+  delete_nodes: item => exact(item, ['opId', 'op', 'graph', 'expectedNodeCount', 'nodeGuids']) && selector(item.graph, 'graph', new Map())
+    && Number.isInteger(item.expectedNodeCount) && item.expectedNodeCount <= MAX_DELETE_NODES
+    && Array.isArray(item.nodeGuids) && item.nodeGuids.length > 0 && item.nodeGuids.length <= item.expectedNodeCount
+    && item.nodeGuids.every(guid) && new Set(item.nodeGuids.map(id => id.replace(/-/g, '').toUpperCase())).size === item.nodeGuids.length,
   widget_add: (item, previous) => exact(item, ['opId', 'op', 'name', 'class'], ['parent', 'index']) && name(item.name) && item.name.length <= 100 && typeof item.class === 'string' && item.class.length > 0 && item.class.length <= 1024 && item.class.trim() === item.class && !/[\x00-\x1f\x7f-\x9f]/.test(item.class) && item.class.startsWith('/') && (item.parent === undefined ? item.index === undefined : selector(item.parent, 'widget', previous) && Number.isInteger(item.index) && item.index >= 0 && item.index <= 1024),
   widget_detach: (item, previous) => exact(item, ['opId', 'op', 'widget'], ['expectedParent']) && selector(item.widget, 'widget', previous) && (item.expectedParent === undefined || selector(item.expectedParent, 'widget', previous)),
   widget_slot_add: (item, previous) => exact(item, ['opId', 'op', 'host', 'slot', 'name', 'class'], ['expectedContent']) && selector(item.host, 'widget', previous) && name(item.slot) && name(item.name) && item.name.length <= 100 && typeof item.class === 'string' && item.class.length > 0 && item.class.length <= 1024 && item.class.trim() === item.class && !/[\x00-\x1f\x7f-\x9f]/.test(item.class) && item.class.startsWith('/') && (item.expectedContent === undefined || selector(item.expectedContent, 'widget', previous)),
@@ -78,15 +82,21 @@ export function preflightBatchInput(input) {
   const operations = input && typeof input === 'object' ? Object.getOwnPropertyDescriptor(input, 'operations')?.value : undefined;
   if (Array.isArray(operations) && operations.length > 64) fail('invalid edit batch');
   const seen = new WeakSet(); let remaining = 4096;
-  function visit(value, allowArray = false) {
+  function visit(value, arrayLimit = 0) {
     if (--remaining < 0) fail('invalid edit batch size');
     if (typeof value === 'string' && value.length > 2048) fail('invalid edit batch size');
     if (!value || typeof value !== 'object') return;
     if (seen.has(value)) fail('invalid edit batch data'); seen.add(value);
-    if (Array.isArray(value) && (!allowArray || value.length > 64)) fail('invalid edit batch data');
+    if (Array.isArray(value) && (!arrayLimit || value.length > arrayLimit)) fail('invalid edit batch data');
     const descriptors = Object.getOwnPropertyDescriptors(value), keys = Reflect.ownKeys(descriptors);
     if (!Array.isArray(value) && keys.length > 16) fail('invalid edit batch data');
-    for (const key of keys) { if (key === 'length' && Array.isArray(value)) continue; const descriptor = descriptors[key]; if (!Object.hasOwn(descriptor, 'value')) fail('invalid edit batch data'); visit(descriptor.value, value === input && key === 'operations'); }
+    for (const key of keys) {
+      if (key === 'length' && Array.isArray(value)) continue;
+      const descriptor = descriptors[key];
+      if (!Object.hasOwn(descriptor, 'value')) fail('invalid edit batch data');
+      const nodeList = key === 'nodeGuids' && descriptors.op?.value === 'delete_nodes';
+      visit(descriptor.value, value === input && key === 'operations' ? 64 : nodeList ? MAX_DELETE_NODES : 0);
+    }
     seen.delete(value);
   }
   visit(input);
@@ -104,7 +114,7 @@ export function parseEditBatch(input) {
     if (!identifier(item?.opId)) fail(`invalid edit operation or reference at ${at}. Use a unique ASCII identifier for opId`);
     if (previous.has(item.opId)) fail(`invalid edit operation or reference at ${at}. Duplicate opId ${item.opId}`);
     if (typeof item.op !== 'string' || !Object.hasOwn(cases, item.op)) fail(`invalid edit operation or reference at ${at}. Discover editAction=batch for supported operations`);
-    if (batch.compileAfter === false && (item.op === 'widget_slot_add' || item.op === 'widget_slot_clear')) fail(`invalid edit operation or reference at ${at}. ${item.op} requires compileAfter=true`);
+    if (batch.compileAfter === false && (item.op === 'delete_nodes' || item.op === 'widget_slot_add' || item.op === 'widget_slot_clear')) fail(`invalid edit operation or reference at ${at}. ${item.op} requires compileAfter=true`);
     if (!cases[item.op](item, previous)) fail(`invalid edit operation or reference at ${at}. Discover editAction=batch, op=${item.op} and check references to earlier operations`);
     previous.set(item.opId, exportsByOperation[item.op]);
   }
@@ -112,11 +122,12 @@ export function parseEditBatch(input) {
 }
 
 export function batchEffects(batch) {
-  return Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, widgetCreationCallbacks: batch.operations.some(item => item.op === 'widget_add' || item.op === 'widget_slot_add'), implicitStructuralCompile: batch.operations.some(item => item.op === 'add_variable' || item.op === 'add_function' || item.op === 'widget_add' || item.op === 'widget_detach' || item.op === 'widget_slot_add' || item.op === 'widget_slot_clear' || item.op === 'widget_move' || item.op === 'component_add' || item.op === 'unlua_bind'), explicitCompile: batch.compileAfter, save: false });
+  return Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, widgetCreationCallbacks: batch.operations.some(item => item.op === 'widget_add' || item.op === 'widget_slot_add'), implicitStructuralCompile: batch.operations.some(item => item.op === 'delete_nodes' || item.op === 'add_variable' || item.op === 'add_function' || item.op === 'widget_add' || item.op === 'widget_detach' || item.op === 'widget_slot_add' || item.op === 'widget_slot_clear' || item.op === 'widget_move' || item.op === 'component_add' || item.op === 'unlua_bind'), explicitCompile: batch.compileAfter, save: false });
 }
 
 export function blueprintBatchCapabilities(batch) {
   const capabilities = [OPERATION_CAPABILITIES.blueprint_batch];
   if (batch.operations.some(item => item.op === 'unlua_bind')) capabilities.push(BLUEPRINT_UNLUA_BIND_CAPABILITY);
+  if (batch.operations.some(item => item.op === 'delete_nodes')) capabilities.push(BLUEPRINT_DELETE_NODES_CAPABILITY);
   return capabilities;
 }

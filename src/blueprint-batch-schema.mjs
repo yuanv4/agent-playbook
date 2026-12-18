@@ -1,9 +1,10 @@
-import { UNLUA_MODULE_MAX_LENGTH, UNLUA_MODULE_PATTERN } from './contract/wire.mjs';
+import { MAX_DELETE_NODES, UNLUA_MODULE_MAX_LENGTH, UNLUA_MODULE_PATTERN } from './contract/wire.mjs';
 
 const object = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const text = { type: 'string', minLength: 1, maxLength: 256 };
 const creationName = { ...text, maxLength: 100 };
 export const opId = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,99}$' };
+const deletionGuid = { type: 'string', pattern: '^(?=.*[1-9a-fA-F])(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})$' };
 const reference = field => object({ $ref: object({ opId, field: { type: 'string', enum: [field] } }, ['opId', 'field']) }, ['$ref']);
 const selector = field => ({ oneOf: [object({ name: text }, ['name']), object({ guid: text }, ['guid']), reference(field)] });
 const widgetSelector = { oneOf: [object({ name: text }, ['name']), object({ path: { ...text, maxLength: 1024 } }, ['path']), reference('widget')] };
@@ -40,6 +41,12 @@ export const batchSchema = object({
     object({ ...common('add_getter'), ...placed, variable: selector('variable') }, ['opId', 'op', 'graph', 'variable', 'x', 'y']),
     object({ ...common('add_call'), ...placed, function: { oneOf: [object({ local: selector('graph') }, ['local']), object({ external: object({ owner: text, name: text }, ['owner', 'name']) }, ['external'])] } }, ['opId', 'op', 'graph', 'function', 'x', 'y']),
     object({ ...common('connect'), graph: selector('graph'), a: pin, b: pin }, ['opId', 'op', 'graph', 'a', 'b']),
+    object({ ...common('delete_nodes'),
+      graph: { oneOf: [object({ name: text }, ['name']), object({ guid: deletionGuid }, ['guid'])], description: 'One editable top-level K2 event graph. Function and nested graphs are excluded.' },
+      expectedNodeCount: { type: 'integer', minimum: 1, maximum: MAX_DELETE_NODES, description: 'Total nodes in this graph before deletion, including comments.' },
+      nodeGuids: { type: 'array', minItems: 1, maxItems: MAX_DELETE_NODES, uniqueItems: true, items: deletionGuid,
+        description: 'Unique nonzero node GUIDs from blueprint.structure. Deletes these nodes and their links. Supply all GUIDs to empty the graph. Requires compileAfter=true.' },
+    }, ['opId', 'op', 'graph', 'expectedNodeCount', 'nodeGuids']),
     object({ ...common('widget_add'), name: creationName, class: { ...text, maxLength: 1024 }, parent: widgetSelector, index: { type: 'integer', minimum: 0, maximum: 1024 } }, ['opId', 'op', 'name', 'class']),
     object({ ...common('widget_detach'), widget: widgetSelector, expectedParent: widgetSelector }, ['opId', 'op', 'widget']),
     object({ ...common('widget_slot_add'), host: widgetSelector, slot: text, name: creationName, class: { ...text, maxLength: 1024 }, expectedContent: widgetSelector }, ['opId', 'op', 'host', 'slot', 'name', 'class']),

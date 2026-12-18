@@ -238,6 +238,10 @@ void BuildBlueprintEndProjection(const FBatchContext& Context, const TArray<FBat
             const auto& D = Op.Data.Get<FAddBatchCall>();
             PushKey(I, TEXT("node|") + SelectorKey(D.Graph, TEXT("graph"), Context) + TEXT("|id:") + NormalizeGuidKey(Res.Identity));
         }
+        else if (Op.Data.IsType<FBatchDeleteNodes>())
+        {
+            PushKey(I, TEXT("delete_nodes|") + Op.OpId);
+        }
         else if (Op.Data.IsType<FBatchConnect>())
         {
             const auto& D = Op.Data.Get<FBatchConnect>();
@@ -295,6 +299,24 @@ TSharedPtr<FJsonObject> ObserveBlueprintEndOperation(const FBatchContext& Contex
     if (!BP) return nullptr;
 
     if (Op.Data.IsType<FBatchUnLuaBind>()) return ObserveUnLuaBinding(BP);
+
+    if (Op.Data.IsType<FBatchDeleteNodes>())
+    {
+        const auto& D = Op.Data.Get<FBatchDeleteNodes>();
+        UEdGraph* G = Graph(Context, D.Graph);
+        if (!G || G->GetOuter() != BP || !BP->UbergraphPages.Contains(G) || !G->GraphGuid.IsValid()) return nullptr;
+        for (UEdGraphNode* N : G->Nodes)
+            if (!IsValid(N) || N->GetOuter() != G || D.NodeGuids.Contains(N->NodeGuid)) return nullptr;
+        auto Out = MakeShared<FJsonObject>();
+        Out->SetStringField(TEXT("kind"), TEXT("nodes_absent"));
+        Out->SetStringField(TEXT("graph_guid"), G->GraphGuid.ToString());
+        Out->SetStringField(TEXT("graph_name"), G->GetName());
+        Out->SetNumberField(TEXT("remaining_count"), G->Nodes.Num());
+        TArray<TSharedPtr<FJsonValue>> Guids;
+        for (const FGuid& Id : D.NodeGuids) Guids.Add(MakeShared<FJsonValueString>(Id.ToString()));
+        Out->SetArrayField(TEXT("node_guids"), Guids);
+        return Out;
+    }
 
     if (Op.Data.IsType<FAddBatchVariable>())
     {

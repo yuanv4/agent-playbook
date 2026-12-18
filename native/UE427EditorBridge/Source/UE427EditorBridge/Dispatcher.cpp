@@ -248,10 +248,13 @@ void DispatchRequest(const FValidatedRequest& Request, FReceiptBuilder& Receipt)
     {
         const TSharedRef<FJsonObject> Out = Receipt.Get();
         Out->SetStringField(TEXT("build_id"), BridgeIdentity::BuildId());
+        TArray<const TCHAR*> Capabilities = { TEXT("blueprint_batch_v4") };
         const bool bIncludesUnLuaBind = Request.EditBatch.IsValid() && Request.EditBatch->Operations.ContainsByPredicate(
             [](const FBatchOperation& Op) { return Op.Data.IsType<FBatchUnLuaBind>(); });
-        if (bIncludesUnLuaBind) WriteCapabilities(Out, { TEXT("blueprint_batch_v4"), TEXT("blueprint_unlua_bind_v1") });
-        else WriteCapabilities(Out, { TEXT("blueprint_batch_v4") });
+        if (bIncludesUnLuaBind) Capabilities.Add(TEXT("blueprint_unlua_bind_v1"));
+        if (Request.EditBatch.IsValid() && Request.EditBatch->Operations.ContainsByPredicate(
+            [](const FBatchOperation& Op) { return Op.Data.IsType<FBatchDeleteNodes>(); })) Capabilities.Add(TEXT("blueprint_delete_nodes_v1"));
+        WriteCapabilities(Out, Capabilities);
         FString Error;
         if (!Request.EditBatch.IsValid() || !ExecuteBlueprintBatch(Request.Asset, *Request.EditBatch, Out, Error)) { Receipt.Fail(Error.IsEmpty() ? TEXT("invalid_edit_batch") : Error); return; }
         Receipt.SetStatus(TEXT("ok"));

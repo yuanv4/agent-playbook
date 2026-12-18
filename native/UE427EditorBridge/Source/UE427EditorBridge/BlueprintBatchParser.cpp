@@ -145,6 +145,22 @@ bool ParseBlueprintBatch(const TSharedRef<FJsonObject>& Input, FEditBatch& Out, 
             FBatchConnect Data; TSharedPtr<FJsonObject> Graph, A, B;
             if (!Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("graph"), TEXT("a"), TEXT("b")}) || !Object(Obj, TEXT("graph"), Graph) || !Selector(Graph, TEXT("graph"), Previous, Data.Graph) || !Object(Obj, TEXT("a"), A) || !Pin(A, Previous, Data.A) || !Object(Obj, TEXT("b"), B) || !Pin(B, Previous, Data.B)) return false;
             Item.Data.Set<FBatchConnect>(MoveTemp(Data));
+        } else if (Op == TEXT("delete_nodes")) {
+            FBatchDeleteNodes Data; TSharedPtr<FJsonObject> Graph;
+            const TArray<TSharedPtr<FJsonValue>>* Guids = nullptr;
+            if (!Out.bCompileAfter || !Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("graph"), TEXT("expectedNodeCount"), TEXT("nodeGuids")})
+                || !Object(Obj, TEXT("graph"), Graph) || !ParseBlueprintGraphSelector(Graph.ToSharedRef(), Data.Graph)
+                || !Obj->HasTypedField<EJson::Number>(TEXT("expectedNodeCount")) || !Integer(Obj, TEXT("expectedNodeCount"), Data.ExpectedNodeCount)
+                || Data.ExpectedNodeCount < 1 || Data.ExpectedNodeCount > 256 || !Obj->TryGetArrayField(TEXT("nodeGuids"), Guids)
+                || !Guids || Guids->Num() < 1 || Guids->Num() > Data.ExpectedNodeCount) return false;
+            for (const auto& Id : *Guids)
+            {
+                FGuid Guid;
+                if (!Id.IsValid() || Id->Type != EJson::String || !FGuid::Parse(Id->AsString(), Guid) || !Guid.IsValid()
+                    || (Id->AsString().Len() != 32 && Id->AsString().Len() != 36) || Data.NodeGuids.Contains(Guid)) return false;
+                Data.NodeGuids.Add(Guid);
+            }
+            Item.Data.Set<FBatchDeleteNodes>(MoveTemp(Data));
         } else if (Op == TEXT("widget_add")) {
             FBatchWidgetAdd Data; TSharedPtr<FJsonObject> Parent;
             if (!Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("name"), TEXT("class")}, {TEXT("parent"), TEXT("index")}) || !Obj->TryGetStringField(TEXT("name"), Data.Name) || !Text(Data.Name, 100) || !Obj->TryGetStringField(TEXT("class"), Data.ClassPath) || !Text(Data.ClassPath, 1024) || !Data.ClassPath.StartsWith(TEXT("/"))) return false;

@@ -54,6 +54,7 @@ bool ExecuteBlueprintBatch(const FString& AssetPath, const FEditBatch& Batch, co
             else if (Op.Data.IsType<FAddBatchGetter>()) Ok = AddGetter(Context, Op.Data.Get<FAddBatchGetter>(), Item, OperationError);
             else if (Op.Data.IsType<FAddBatchCall>()) Ok = AddCall(Context, Op.Data.Get<FAddBatchCall>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchConnect>()) Ok = Connect(Context, Op.Data.Get<FBatchConnect>(), Item, OperationError);
+            else if (Op.Data.IsType<FBatchDeleteNodes>()) Ok = DeleteNodes(Context, Op.Data.Get<FBatchDeleteNodes>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchWidgetAdd>()) Ok = WidgetAdd(Context, Op.Data.Get<FBatchWidgetAdd>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchWidgetDetach>()) Ok = WidgetDetach(Context, Op.Data.Get<FBatchWidgetDetach>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchWidgetSlotAdd>()) Ok = WidgetSlotAdd(Context, Op.Data.Get<FBatchWidgetSlotAdd>(), Item, OperationError);

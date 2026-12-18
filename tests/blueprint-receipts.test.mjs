@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { publicRequest } from '../src/request.mjs';
 import { parseReceipt } from '../src/protocol.mjs';
-import { BLUEPRINT_UNLUA_BIND_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../src/contract/wire.mjs';
+import { BLUEPRINT_DELETE_NODES_CAPABILITY, BLUEPRINT_UNLUA_BIND_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../src/contract/wire.mjs';
 
 const project = resolve('Fixture.uproject'), session = 'session-A', requestId = 'request-A', asset = '/Game/NewBP';
 const base = capability => ({ schema: 'ue427-editor-receipt-v1', request_id: requestId, project, session, source: 'editor_memory', status: 'ok', build_id: BUILD_ID, capabilities: [capability] });
@@ -104,6 +104,23 @@ test('blueprint_batch_v4 enforces end_boundary status, observations, undo, and c
   assert.equal(parseReceipt(JSON.stringify({ ...connectBase, end_boundary: { mode: 'end_boundary', status: 'stable', observations: [{ op_id: 'link', status: 'observed', baseline: connectObs, actual: connectObs }] } }), { request: connectReq, requestId }).end_boundary.status, 'stable');
   assert.throws(() => parseReceipt(JSON.stringify({ ...connectBase, status: 'error', error: 'blueprint_batch_end_boundary_changed', end_boundary: { mode: 'end_boundary', status: 'changed', observations: [{ op_id: 'link', status: 'observed', baseline: connectObs, actual: { ...connectObs, a_node_guid: '00000000000000000000000000000000' } }] } }), { request: connectReq, requestId }));
   assert.equal(parseReceipt(JSON.stringify({ ...connectBase, status: 'error', error: 'blueprint_batch_end_boundary_changed', end_boundary: { mode: 'end_boundary', status: 'unobservable', observations: [{ op_id: 'link', status: 'unobservable', baseline: connectObs }] } }), { request: connectReq, requestId }).end_boundary.status, 'unobservable');
+});
+
+test('delete_nodes receipts require the capability and all requested identities to be absent', () => {
+  const op = { opId: 'remove', op: 'delete_nodes', graph: { name: 'EventGraph' }, expectedNodeCount: 1, nodeGuids: [varGuid] };
+  const request = publicRequest('ue427_edit', { action: 'batch', project, session, asset, batch: { expectedDirty: false, operations: [op] } });
+  const parse = value => parseReceipt(JSON.stringify(value), { request, requestId });
+  const value = { kind: 'nodes_absent', graph_guid: 'a'.repeat(32), graph_name: 'EventGraph', remaining_count: 0, node_guids: [varGuid.toUpperCase()] };
+  const observation = { op_id: op.opId, status: 'observed', baseline: value, actual: value };
+  const receipt = { ...inputs[0][1], capabilities: [OPERATION_CAPABILITIES.blueprint_batch, BLUEPRINT_DELETE_NODES_CAPABILITY],
+    operation_results: [{ opId: op.opId, status: 'ok', mutation_attempted: true, dependency_load_attempted: false }],
+    end_boundary: { ...stableBoundary, observations: [observation] } };
+  assert.equal(parse(receipt).end_boundary.status, 'stable');
+  assert.throws(() => parse({ ...receipt, capabilities: [OPERATION_CAPABILITIES.blueprint_batch] }), /capability/);
+  for (const change of [{ graph_name: 'GetModuleName' }, { node_guids: [] }, { node_guids: ['1'.repeat(32)] }, { remaining_count: -1 }]) {
+    const invalid = { ...value, ...change };
+    assert.throws(() => parse({ ...receipt, end_boundary: { ...stableBoundary, observations: [{ ...observation, baseline: invalid, actual: invalid }] } }), /end boundary/);
+  }
 });
 
 test('UnLua batch receipts bind the final module and retain end-boundary drift', () => {

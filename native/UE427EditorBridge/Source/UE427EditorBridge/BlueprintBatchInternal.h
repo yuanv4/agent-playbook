@@ -32,6 +32,7 @@ bool AddFunction(FBatchContext&, const FAddBatchFunction&, FOperationResult&, FS
 bool AddGetter(FBatchContext&, const FAddBatchGetter&, FOperationResult&, FString&);
 bool AddCall(FBatchContext&, const FAddBatchCall&, FOperationResult&, FString&);
 bool Connect(FBatchContext&, const FBatchConnect&, FOperationResult&, FString&);
+bool DeleteNodes(FBatchContext&, const FBatchDeleteNodes&, FOperationResult&, FString&);
 bool WidgetAdd(FBatchContext&, const FBatchWidgetAdd&, FOperationResult&, FString&);
 bool WidgetDetach(FBatchContext&, const FBatchWidgetDetach&, FOperationResult&, FString&);
 bool WidgetSlotAdd(FBatchContext&, const FBatchWidgetSlotAdd&, FOperationResult&, FString&);

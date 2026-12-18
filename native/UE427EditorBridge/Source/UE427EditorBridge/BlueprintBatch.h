@@ -14,6 +14,7 @@ struct FAddBatchFunction { FString Name; };
 struct FAddBatchGetter { FBatchSelector Graph, Variable; int32 X = 0, Y = 0; };
 struct FAddBatchCall { FBatchSelector Graph, LocalFunction; FString Owner, FunctionName; bool bExternal = false; int32 X = 0, Y = 0; };
 struct FBatchConnect { FBatchSelector Graph; FBatchPinSelector A, B; };
+struct FBatchDeleteNodes { FBatchSelector Graph; int32 ExpectedNodeCount = 0; TArray<FGuid> NodeGuids; };
 struct FBatchWidgetAdd { FString Name, ClassPath; FBatchSelector Parent; bool bHasParent = false; int32 Index = 0; };
 struct FBatchWidgetDetach { FBatchSelector Widget, ExpectedParent; bool bHasParent = false; };
 struct FBatchWidgetSlotAdd { FBatchSelector Host, ExpectedContent; FString Slot, Name, ClassPath; bool bHasExpectedContent = false; };
@@ -23,7 +24,7 @@ struct FBatchWidgetPadding { FBatchSelector Widget, ExpectedParent; FMargin Expe
 struct FBatchComponentSet { FBatchSelector Component; FString Property; FComponentScalar Expected, Value; };
 struct FBatchComponentAdd { FString Name, ClassPath; FBatchSelector Parent; bool bHasParent = false; };
 struct FBatchUnLuaBind { FString ExpectedModule, Module; };
-using FBatchOperationData = TVariant<FAddBatchVariable, FAddBatchFunction, FAddBatchGetter, FAddBatchCall, FBatchConnect, FBatchWidgetAdd, FBatchWidgetDetach, FBatchWidgetSlotAdd, FBatchWidgetSlotClear, FBatchWidgetMove, FBatchComponentSet, FBatchComponentAdd, FBatchWidgetPadding, FBatchUnLuaBind>;
+using FBatchOperationData = TVariant<FAddBatchVariable, FAddBatchFunction, FAddBatchGetter, FAddBatchCall, FBatchConnect, FBatchDeleteNodes, FBatchWidgetAdd, FBatchWidgetDetach, FBatchWidgetSlotAdd, FBatchWidgetSlotClear, FBatchWidgetMove, FBatchComponentSet, FBatchComponentAdd, FBatchWidgetPadding, FBatchUnLuaBind>;
 struct FBatchOperation { FString OpId; FBatchOperationData Data; };
 struct FEditBatch { bool bExpectedDirty = false, bCompileAfter = true; TArray<FBatchOperation> Operations; };
 struct FOperationResult { FString OpId, Status = TEXT("not_executed"), Error, IdentityKind, Identity; bool bMutationAttempted = false, bDependencyLoadAttempted = false; };
