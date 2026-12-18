@@ -1,6 +1,6 @@
 # 性能调查与证据核验
 
-本流程用于性能故障、既有采集文件核验和 A/B 证据解释。先保留原始文件，以其字节重算。已有 PIE、Automation 和日志工具按现有入口调用。需要原生采集探针时查阅 [UE4.27 独立工具](../../../../docs/workflows/ue427-toolkit.md#性能)。
+本流程用于性能故障、既有采集文件核验和 A/B 证据解释。先保留原始文件，以其字节重算。已有 PIE、Automation 和日志工具按现有入口调用。需要原生采集探针或独立会话脚本时查阅 [Windows 性能探针](performance-probes.md)。
 
 ## 确认任务和权限
 
@@ -12,7 +12,7 @@
 
 1. 明确帧指标的产生位置、单位和时钟。GameThread EndFrame 间隔可包含等待，不能当成显示器 Present 间隔。没有实际 profile 或计数器证据时，限制因素保持未定位。
 2. 用带阶段标记、调用钩子或轨迹的运行定位热点。嵌套阶段不能相加。正式帧测量单列观察负载，并排除未声明的取证干预。证明发生在计时后时，只报告后置证明的范围。
-3. 已有文件优先离线核验。只有帧耗 CSV 时，用 `ue427_performance` 的 `summarize` 或 [离线 API](../../../../src/performance-evidence.mjs) 的 `summarizeFrameCsv` 汇总。可提供原生日志和采集元数据时，用默认 `verify` 或 `analyzePerformanceEvidence` 核验采集身份、时间窗和文件哈希。宿主负责按文件权限读取原始字节。
+3. 已有文件优先离线核验。只有帧耗 CSV 时，用 `ue427_performance` 的 `summarize`（或仓库 `src/performance-evidence.mjs` 的 `summarizeFrameCsv`）汇总。可提供原生日志和采集元数据时，用默认 `verify` 或 `analyzePerformanceEvidence` 核验采集身份、时间窗和文件哈希。宿主负责按文件权限读取原始字节。
 4. 需要新的观测但缺少能力时，保留断点、所缺事实和 allowed_io，交回原任务。资产读取缺口可交 `ue427-develop`（读取能力缺口恢复规则）；连续运行时采集属于另行设计的基础设施，现有同步 Editor query 不承担跨帧任务。
 
 ## 准备可比较的实验

@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { apply, inject } from '../adapters/dsh/dsh.js';
 import { BUILD_ID, CAPABILITIES, mountFixture as mount, tool, operationSchema, domainReport } from './support.mjs';
 
 const capabilities = [...CAPABILITIES, 'niagara_inspect_v1', 'niagara_selective_v1'];
 
 test('register tools with owned cleanup and render contracts', () => {
-  assert.deepEqual(inject, ['tools', 'approval', 'permissionPresets', 'workingDirectory', 'fs']);
   const mounted = mount();
   assert.deepEqual(mounted.definitions.map((d) => d.name), ['ue427_search', 'ue427_read', 'ue427_inspect_runtime', 'ue427_edit', 'ue427_play', 'ue427_python', 'ue427_bridge', 'ue427_build']);
   assert.match(tool(mounted, 'ue427_bridge').description, /engine-wide shared/);

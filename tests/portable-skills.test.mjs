@@ -1,13 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir, access, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { runNode } from './subprocess.mjs';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFile, readdir, access } from 'node:fs/promises';
 import { parseSkillMarkdown } from '../skills/catalog.mjs';
-import { agentSkills, allSkills, skillFile, skillRoots, ueSkills } from './fixtures/bundled-skills.mjs';
+import { allSkills, manualSkills, skillFile, ueWorkflowSkills } from './fixtures/bundled-skills.mjs';
 
 const root = new URL('../', import.meta.url);
 
@@ -50,7 +45,8 @@ function validateCases(cases, names) {
 }
 
 function links(text, base) {
-  return [...text.matchAll(/\]\(<?([^)>]+)>?\)/g)].map(([, destination]) => {
+  const stripped = text.replace(/```[\s\S]*?```/g, '');
+  return [...stripped.matchAll(/\]\(<?([^)>]+)>?\)/g)].map(([, destination]) => {
     const target = new URL(destination, base);
     target.hash = '';
     return { destination, target };
@@ -67,13 +63,13 @@ async function filesUnder(directory, prefix = '') {
   return files;
 }
 
-function validateInventory(folder, directory, files, directLinks) {
+function validateInventory(folder, directory, files, reachableHrefs) {
   for (const file of files) {
+    if (file.startsWith('evals/')) continue;
     assert.ok(file === 'SKILL.md' || !file.endsWith('/SKILL.md'), `${folder}: nested SKILL.md ${file}`);
-    if (file !== 'SKILL.md') {
-      const resource = new URL(file, directory);
-      assert.ok(directLinks.some(({ destination, target }) => !/^(?:[a-z][a-z\d+.-]*:|\/|\\)/i.test(destination) && target.href === resource.href), `${folder}: resource ${file} needs a relative link from SKILL.md`);
-    }
+    if (file === 'SKILL.md' || file.startsWith('agents/')) continue;
+    const resource = new URL(file, directory);
+    assert.ok(reachableHrefs.has(resource.href), `${folder}: resource ${file} needs a relative link reachable from SKILL.md`);
   }
 }
 
@@ -83,16 +79,38 @@ async function validateSkill(folder) {
   const text = await readFile(url, 'utf8');
   const name = validateMetadata(folder, text);
   const files = await filesUnder(directory);
-  validateInventory(folder, directory, files, links(text, url));
-  for (const file of files) {
+  const runtimeFiles = files.filter(file => !file.startsWith('evals/'));
+  const mdMap = new Map();
+  for (const file of runtimeFiles) {
     if (/\.md$/i.test(file)) {
       const resource = new URL(file, directory);
       const content = file === 'SKILL.md' ? text : await readFile(resource, 'utf8');
       assert.ok(content.length <= 8192, `${folder}: ${file} exceeds 8192 characters`);
-      for (const { target } of links(content, resource)) {
-        if (target.protocol === 'file:') await access(target);
+      mdMap.set(resource.href, { file, resource, content });
+    }
+  }
+  // BFS local links starting from SKILL.md and enforce strict directory self-containment.
+  const reachable = new Set([url.href]);
+  const queue = [url.href];
+  while (queue.length > 0) {
+    const currentHref = queue.shift();
+    const node = mdMap.get(currentHref);
+    if (!node) continue;
+    for (const { destination, target } of links(node.content, node.resource)) {
+      if (target.protocol !== 'file:') continue;
+      assert.ok(!/^(?:[a-z][a-z\d+.-]*:|\/|\\)/i.test(destination), `${folder}: ${node.file} must use relative link (${destination})`);
+      assert.ok(target.href.startsWith(directory.href), `${folder}: ${node.file} link escapes skill directory (${destination})`);
+      await access(target);
+      if (!reachable.has(target.href)) {
+        reachable.add(target.href);
+        queue.push(target.href);
       }
     }
+  }
+  validateInventory(folder, directory, runtimeFiles, reachable);
+  if (manualSkills.includes(folder)) {
+    const yaml = await readFile(new URL('agents/openai.yaml', directory), 'utf8');
+    assert.match(yaml, /allow_implicit_invocation:\s*false/, `${folder}: manual skill must set allow_implicit_invocation: false in agents/openai.yaml`);
   }
   return name;
 }
@@ -123,19 +141,19 @@ test('parseSkillMarkdown handles frontmatter flags and rejects invalid metadata'
   assert.equal(frontmatter.modelInvocable, true);
 });
 
-test('portable skills have discoverable metadata and resolvable bundled references', async () => {
+test('portable skills have discoverable metadata, self-contained references, and static openai.yaml', async () => {
   const files = await filesUnder(root, 'skills/');
-  const entries = files.filter(file => file.endsWith('/SKILL.md'));
-  assert.deepEqual(entries.sort(), agentSkills.map(skillFile).sort());
-  await Promise.all(agentSkills.map(validateSkill));
+  const entries = files.filter(file => !file.includes('/evals/') && file.endsWith('/SKILL.md'));
+  assert.deepEqual(entries.sort(), allSkills.map(skillFile).sort());
+  await Promise.all(allSkills.map(validateSkill));
 });
 
-test('trigger examples cover each skill with valid contrasting targets', async () => {
+test('trigger examples cover each UE workflow skill with valid contrasting targets', async () => {
   const cases = JSON.parse(await readFile(new URL('tests/fixtures/skill-trigger-cases.json', root), 'utf8'));
-  validateCases(cases, new Set(ueSkills));
+  validateCases(cases, new Set(ueWorkflowSkills));
 });
 
-test('skill contract rejects invalid metadata and trigger examples', () => {
+test('skill contract rejects invalid metadata, unlinked resources, and trigger examples', () => {
   const metadata = description => `---\nname: example\ndescription: ${description}\n---\nbody`;
   assert.doesNotThrow(() => validateMetadata('example', metadata('valid')));
   assert.throws(() => validateMetadata('example', metadata('x'.repeat(501))));
@@ -143,10 +161,10 @@ test('skill contract rejects invalid metadata and trigger examples', () => {
   assert.throws(() => validateMetadata('example', metadata('valid').replace('---\nbody', 'whenToUse: never\n---\nbody')));
   assert.throws(() => validateMetadata('example', metadata('valid').replace('---\nbody', 'user-invocable: "false"\n---\nbody')));
   const directory = new URL('skills/example/', root);
-  const directLinks = links('[guide](references/guide.md)', new URL('SKILL.md', directory));
-  assert.doesNotThrow(() => validateInventory('example', directory, ['SKILL.md', 'references/guide.md'], directLinks));
-  assert.throws(() => validateInventory('example', directory, ['SKILL.md', 'references/missing.md'], directLinks));
-  assert.throws(() => validateInventory('example', directory, ['SKILL.md', 'nested/SKILL.md'], directLinks));
+  const reachable = new Set([new URL('SKILL.md', directory).href, new URL('references/guide.md', directory).href]);
+  assert.doesNotThrow(() => validateInventory('example', directory, ['SKILL.md', 'references/guide.md', 'agents/openai.yaml', 'evals/evals.json'], reachable));
+  assert.throws(() => validateInventory('example', directory, ['SKILL.md', 'references/missing.md'], reachable));
+  assert.throws(() => validateInventory('example', directory, ['SKILL.md', 'nested/SKILL.md'], reachable));
   const names = new Set(['example', 'other']);
   const valid = [
     { name: 'example', trigger: ['one', 'two'], nearMiss: [{ prompt: 'other', expectedSkill: 'other' }] },
@@ -157,56 +175,3 @@ test('skill contract rejects invalid metadata and trigger examples', () => {
   assert.throws(() => validateCases([{ ...valid[0], trigger: ['one'] }, valid[1]], names));
   assert.throws(() => validateCases([{ ...valid[0], nearMiss: [{ prompt: 'other', expectedSkill: 'example' }] }, valid[1]], names));
 });
-
-const installation = process.env.DSH_INSTALL_DIR;
-
-test('installed DSH discovers and loads portable skills from the configured skill roots', { skip: !installation }, async () => {
-  await verifyRoots(fileURLToPath(root), skillRoots.map(dir => fileURLToPath(new URL(dir, root))));
-});
-
-test('installed DSH loads exported project skills outside the repository', { skip: !installation }, async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'ue427-dsh-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const cwd = join(dir, '示例 project');
-  const result = runNode([fileURLToPath(new URL('skills/export.mjs', root)), 'dsh', cwd], { cwd: dir });
-  assert.equal(result.status, 0, result.stderr);
-  await verifyRoots(cwd, [join(cwd, '.agents', 'skills')]);
-});
-
-async function verifyRoots(cwd, customSkillDirs) {
-  const requireInstalled = createRequire(join(installation, 'package.json'));
-  const { Context } = await import(pathToFileURL(requireInstalled.resolve('@deepseek-ai/cordis')));
-  const { FileSystemSkillProvider } = await import(pathToFileURL(requireInstalled.resolve('@deepseek-ai/dsh-skill-filesystem')));
-  const ctx = new Context();
-  const controller = new AbortController();
-  const provider = new FileSystemSkillProvider(ctx, { signal: controller.signal, invalidate() {} }, {
-    includeDefaultRoots: false,
-    customSkillDirs,
-    watch: false,
-  });
-  try {
-    const options = { cwd, signal: controller.signal };
-    const observation = await provider.list(options);
-    const candidates = Array.isArray(observation) ? observation : observation.candidates;
-    if (!Array.isArray(observation)) assert.equal(observation.complete, true);
-    assert.deepEqual(candidates.map(item => item.name).sort(), allSkills);
-    for (const candidate of candidates) {
-      const definition = await provider.get(candidate, options);
-      assert.equal(definition.name, candidate.name);
-      assert.equal(definition.invocation.modelInvocable, ueSkills.includes(candidate.name), candidate.name);
-      assert.equal(definition.invocation.userInvocable, true);
-      assert.equal(definition.resourceBase.kind, 'directory');
-      assert.ok(definition.content.length > 0);
-      for (const [, destination] of definition.content.matchAll(/\]\(<?([^)>]+)>?\)/g)) {
-        const target = new URL(destination, pathToFileURL(join(definition.resourceBase.path, 'SKILL.md')));
-        if (target.protocol !== 'file:') continue;
-        target.hash = '';
-        await access(target);
-      }
-    }
-  } finally {
-    controller.abort();
-    await provider.dispose();
-    await ctx.fiber.dispose();
-  }
-}

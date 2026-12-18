@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { apply } from '../adapters/dsh/dsh.js';
+import { mount } from './support.mjs';
 import { createUE427Service, renderToolResult, toolDefinitions, planRead } from '../src/core/index.js';
 import { readArguments, readCatalog, recipes } from '../src/reading/registry.mjs';
 import { BUILD_ID, HISTORICAL_BUILD_ID, BASE_CAPABILITIES, contractFor } from '../src/contract/wire.mjs';
@@ -43,11 +43,8 @@ function fixture({ report, fail, readText } = {}) {
 }
 function reference(report, selection = {}) { return { receiptPath, project: report.project, asset: report.asset, session: report.session, build: report.build_id, requestId: report.request_id, operation: report.view === 'properties' ? 'read' : report.report_version === 'ue427-niagara-report-v2' ? 'inspect_niagara' : 'inspect', view: report.view, selection }; }
 function mounted(dependencies, reportText) {
-  const definitions = [], approvals = [];
-  const ctx = { effect: fn => fn(), tools: { register: d => definitions.push(d) }, approval: { request: async v => { approvals.push(v); return 'allowed-once'; } },
-    workingDirectory: { ensure: async () => process.cwd() }, fs: { resolve: async file => file, streamText: async function* () { yield reportText; } } };
-  apply(ctx, undefined, dependencies);
-  return { definition: definitions.find(d => d.name === 'ue427_read'), definitions, approvals };
+  const m = mount('allowed-once', { ...dependencies, readReceipt: async () => reportText });
+  return { definition: m.definitions.find(d => d.name === 'ue427_read'), definitions: m.definitions, approvals: m.requests };
 }
 
 test('registers converged 7 logical tools and omits legacy tool names', () => {

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { READ_ANALYSES } from '../src/read-analyses.mjs';
 import { contents, recipes, readCatalog, readArguments } from '../src/reading/registry.mjs';
-import { toolDefinitions } from '../adapters/dsh/core.js';
+import { createUE427Service, renderToolResult, toolDefinitions } from '../src/core/index.js';
 import { prepareQuery, queryEnvelope } from '../tests/fixtures/query-envelope.mjs';
 import { planRead } from '../src/reading/reader.mjs';
 
@@ -13,15 +13,11 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const replaced = ['ue427_editor_inspect', 'ue427_niagara_inspect', 'ue427_receipt_query', 'ue427_widget_query', 'ue427_registry_discover', 'ue427_registry_cached_subpaths'];
 assert.equal(toolDefinitions.filter(tool => tool.name === 'ue427_read').length, 1);
 assert.ok(!toolDefinitions.some(tool => replaced.includes(tool.name)));
-const manifest = JSON.parse(await readFile(new URL('../adapters/dsh/package.json', import.meta.url), 'utf8'));
 for (const [id, spec] of Object.entries(READ_ANALYSES)) {
   assert.equal(contents[id], spec);
   assert.equal(typeof spec.execute, 'function', id);
   assert.equal(typeof spec.mapInput, 'function', id);
 }
-for (const old of ['graph-link-index', 'widget-tree-index', 'widget-event-index', 'widget-first-hop', 'widget-animation-index', 'blueprint-variable-index', 'blueprint-variable-diff', 'widget-tree-diff', 'data-asset-field-index', 'data-table-field-index', 'niagara-structure-index', 'material-parent-evidence', 'world-relationships', 'world-collision-index', 'world-collision-diff', 'world-render-diff', 'world-scene-visibility-diff', 'world-relative-transform-diff', 'world-dependencies', 'registry-consistency', 'registry-metadata-diff', 'impact-graph']) assert.equal(manifest.exports[`./${old}`], undefined, `${old} has one public reading route`);
-assert.equal(manifest.exports['./receipt-query'], undefined);
-assert.equal(manifest.exports['./widget-query'], undefined);
 for (const content of readCatalog().contents) for (const example of content.examples) readArguments(example);
 const projectionPlan = planRead({ project: path.resolve('Fixture.uproject'), target: '/Game/Test', fields: ['Speed'], projection: { pointer: '/fields/0/value' } });
 assert.equal(Object.hasOwn(projectionPlan.request, 'projection'), false, 'output projection never changes native acquisition');
@@ -40,31 +36,26 @@ for (const file of await readdir(path.join(root, 'tests'))) if (file.endsWith('p
   assert.equal(checked.status, 0, `invalid probe syntax in ${file}`);
 }
 
-async function replay(directory, legacy) {
+async function replay(directory) {
   const url = name => pathToFileURL(path.join(directory, name)).href;
-  const { apply } = await import(url(legacy ? 'index.js' : 'adapters/dsh/dsh.js'));
+  const core = await import(url('src/core/index.js'));
   const wire = await import(url('src/contract/wire.mjs'));
   const { parseReceipt } = await import(url('src/protocol.mjs'));
   const corpus = await import(url('tests/fixtures/receipts.mjs'));
-  const definitions = [], trace = [], receipts = new Map();
+  const trace = [], receipts = new Map();
   let serial = 0;
   const project = corpus.dataAsset.project;
-  const ctx = {
-    effect: fn => fn(),
-    tools: { register: definition => { definitions.push(definition); return () => {}; } },
-    permissionPresets: { current: () => 'danger-full-access' },
-    approval: { request: async () => { throw new Error('unexpected permission prompt'); } },
-    workingDirectory: { ensure: async () => directory },
-    fs: { resolve: async file => file, streamText: async function* (file) { trace.push('receipt_read'); assert.ok(receipts.has(file)); yield receipts.get(file); } },
-  };
-  apply(ctx, undefined, {
-    ...(legacy ? {} : { prepareQuery }),
+  const service = core.createUE427Service({
+    prepareQuery,
+    policy: { authorize: () => true, assertWritable: () => true },
+    readReceipt: async file => { trace.push('receipt_read'); assert.ok(receipts.has(file)); return receipts.get(file); },
     manageBridge: async args => { assert.equal(args.action, 'check'); trace.push('disk_check'); return { outcome: 'checked', installed: 'current_unverified', pluginEnabled: true, editorCount: 1, conflicts: [] }; },
     editorRequest: async request => {
       trace.push(request.operation);
       if (request.operation === 'status') return { report: { status: 'ready', build_id: wire.BUILD_ID, session: 'fixture-session', capabilities: [...wire.BASE_CAPABILITIES, 'cpp_query_v1', 'data_assets_v1', 'material_inspect_v1', 'property_read_v1'] }, receiptPath: 'C:/Fixture/status.json', elapsedMs: 0 };
       const acquisition = request;
-      if (!legacy) { assert.equal(acquisition.operation, 'query'); request = { ...acquisition, ...acquisition.parameters }; }
+      assert.equal(acquisition.operation, 'query');
+      request = { ...acquisition, ...acquisition.parameters };
       let report;
       if (request.operation === 'read') {
         const texture = request.asset.startsWith('/Game/Textures/');
@@ -79,7 +70,7 @@ async function replay(directory, legacy) {
         report.requested_field_sets = request.fieldSets;
       } else report = structuredClone(corpus.dataAsset);
       report.load_if_needed = false;
-      const envelope = legacy ? report : queryEnvelope(acquisition, report);
+      const envelope = queryEnvelope(acquisition, report);
       const validated = parseReceipt(JSON.stringify(envelope), { request: acquisition, requestId: report.request_id });
       const receiptPath = `C:/Fixture/${report.request_id}.json`;
       receipts.set(receiptPath, JSON.stringify(envelope));
@@ -88,21 +79,8 @@ async function replay(directory, legacy) {
   });
   async function invoke(name, args) {
     trace.push(name);
-    const tool = definitions.find(definition => definition.name === name);
-    assert.ok(tool, name);
-    const result = await tool.execute(args, { agent: { id: 'offline-verifier', session: {} } });
-    return { value: result, model: JSON.parse(tool.output.render(args, result)[0].text) };
-  }
-  if (legacy) {
-    const { value, model } = await invoke('ue427_editor_inspect', { project, asset: '/Game/Data/DA_Test', view: 'data', propertyNames: ['Speed'] });
-    assert.equal(model.data.omitted, true);
-    trace.push('manual_receipt_read', 'manual_data_projection');
-    const extracted = JSON.parse(receipts.get(value.receiptPath)).data.properties.find(field => field.name === 'Speed').value;
-    assert.equal(extracted, 1.5);
-    let refusal;
-    try { await invoke('ue427_editor_inspect', { project, asset: '/Game/Textures/T_Read', propertyNames: ['SRGB', 'LODBias'] }); } catch (error) { refusal = error.message; }
-    assert.match(refusal, /propertyNames/);
-    return { kind: 'isolated_baseline_adapter_replay', value: extracted, modelReturnedValue: false, trace, genericFields: 'request_rejected' };
+    const result = await service.execute(name, args);
+    return { value: result, model: JSON.parse(renderToolResult(name, args, result)[0].text) };
   }
   const data = await invoke('ue427_read', { project, target: '/Game/Data/DA_Test', fields: ['Speed'] });
   assert.equal(data.model.facts.properties.fields[0].value, 1.5);
@@ -119,9 +97,8 @@ async function replay(directory, legacy) {
   const missing = await invoke('ue427_read', { project, target: '/Game/Textures/T_Read', fields: ['Typo'] });
   assert.equal(missing.model.facts.properties.fields[0].state, 'missing');
   assert.equal(missing.model.recovery.suggestedCall.action, 'discover');
-  return { kind: 'current_adapter_replay', scalar: 1.5, texture: [false, '0', '2'], unlistedField: 'Filter', materialRelationships: 'preserved', historicalExpansion: 'no_native_request', missingField: 'explicit_with_discovery_recovery', trace };
+  return { kind: 'current_core_replay', scalar: 1.5, texture: [false, '0', '2'], unlistedField: 'Filter', materialRelationships: 'preserved', historicalExpansion: 'no_native_request', missingField: 'explicit_with_discovery_recovery', trace };
 }
-const baselineIndex = process.argv.indexOf('--baseline');
-const baseline = baselineIndex < 0 ? undefined : await replay(path.resolve(process.argv[baselineIndex + 1]), true);
-const current = await replay(root, false);
-console.log(JSON.stringify({ coverage: 'passed', nativeExecution: 'not_run', ...(baseline ? { baseline } : {}), current }, null, 2));
+
+const current = await replay(root);
+console.log(JSON.stringify({ coverage: 'passed', nativeExecution: 'not_run', current }, null, 2));

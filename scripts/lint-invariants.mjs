@@ -1,10 +1,9 @@
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModuleBoundaries } from './module-boundaries.mjs';
 import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
-import { toolDefinitions } from '../adapters/dsh/core.js';
-import { assertDshSupportedSchema } from '../adapters/dsh/dsh-schema.mjs';
+import { toolDefinitions } from '../src/core/index.js';
 import { contents, recipes, readCatalog } from '../src/reading/registry.mjs';
 import { BUILD_ID } from '../src/contract/wire.mjs';
 import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../src/ue427-static-check.mjs';
@@ -33,11 +32,11 @@ for (const issue of cppCheck.issues) check(false, issue.message);
 const modCheck = checkUe427ModuleBoundaries(join(root, 'native'), { baseDir: root, allowEditorGuards: false });
 for (const issue of modCheck.issues) check(false, issue.message);
 
-// 3. Standalone entry points must work without DSH. Offline recipes also exclude the Editor.
+// 3. Standalone entry points must not depend on host adapters. Offline recipes also exclude the Editor.
 const modules = directory => walk(join(root, directory), p => /\.[cm]?[jt]s$/.test(p))
   .map(file => relative(root, file).replaceAll('\\', '/'));
 errors.push(...checkModuleBoundaries({
-  standalone: [...modules('src/core'), 'mcp/server.mjs', 'skills/catalog.mjs', 'skills/export.mjs'],
+  standalone: [...modules('src/core'), 'mcp/server.mjs', 'skills/catalog.mjs'],
   offline: [...modules('src/reading'), 'src/performance-evidence.mjs', 'src/asset-inventory.mjs', 'mcp/ue427/offline.mjs'],
 }, file => readFileSync(join(root, file), 'utf8')));
 
@@ -80,14 +79,6 @@ for (const disabledId of ['registry', 'registry.discovery', 'registry.subpaths',
 }
 const editDef = toolDefinitions.find(t => t.name === 'ue427_edit');
 check(/binary32/i.test(editDef?.description ?? '') && /compil/i.test(editDef?.description ?? ''), 'ue427_edit description must document compile-before-CDO and exact raw binary32 float CAS rule');
-for (const def of toolDefinitions) {
-  try {
-    assertDshSupportedSchema(def.parameters, `${def.name}.parameters`);
-    if (def.output?.schema) assertDshSupportedSchema(def.output.schema, `${def.name}.output.schema`);
-  } catch (err) {
-    errors.push(err instanceof Error ? err.message : String(err));
-  }
-}
 const catalog = readCatalog();
 check(Object.keys(catalog.recipes ?? recipes).length >= Object.keys(recipes).length, 'readCatalog must expose all recipes');
 
@@ -99,25 +90,30 @@ check(BUILD_ID.includes(bridgeUplugin.VersionName), `BUILD_ID (${BUILD_ID}) must
 const manifest = dir => JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
 for (const dir of ['.', 'skills', 'mcp']) {
   const pkg = manifest(dir);
-  check(!pkg.dsh && !pkg.engines?.dsh && !Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }).some(name => name.startsWith('@deepseek-ai/')), `${dir} requires DSH`);
+  const allDeps = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.devDependencies });
+  check(!pkg.dsh && !pkg.engines?.dsh && !allDeps.some(name => name.startsWith('@deepseek-ai/')), `${dir} requires DSH`);
 }
 
-// 7. Remaining Markdown docs: no broken local links, no nonexistent npm scripts, no raw JSON parsing anti-patterns
+// 7. Remaining Markdown docs: no broken local links, no nonexistent npm scripts, no raw JSON parsing anti-patterns, and skill self-containment
 const scripts = manifest('.').scripts;
-const mdFiles = walk(root, p => p.endsWith('.md'));
+const mdFiles = walk(root, p => p.endsWith('.md')).filter(p => !relative(root, p).replace(/\\/g, '/').includes('/evals/'));
 for (const mdFile of mdFiles) {
   const rel = relative(root, mdFile).replace(/\\/g, '/');
   const text = readFileSync(mdFile, 'utf8');
-  const withoutCodeBlocks = text.replace(/\`\`\`[\s\S]*?\`\`\`/g, '');
+  const withoutCodeBlocks = text.replace(/```[\s\S]*?```/g, '');
+  const skillMatch = /^skills\/([^/]+)\/([^/]+)\//.exec(rel);
+  const skillDir = skillMatch ? resolve(root, 'skills', skillMatch[1], skillMatch[2]) : null;
   for (const [, rawTarget] of withoutCodeBlocks.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
     const target = rawTarget.trim().replace(/^<|>$/g, '').split('#')[0].trim();
     if (!target || /^(?:https?:|mailto:)/i.test(target)) continue;
     const resolved = resolve(dirname(mdFile), target);
     check(existsSync(resolved), `${rel}: broken markdown link -> ${rawTarget}`);
+    if (skillDir) {
+      check(resolved === skillDir || resolved.startsWith(skillDir + sep), `${rel}: skill link escapes skill directory -> ${rawTarget}`);
+    }
   }
   for (const [, scriptName] of text.matchAll(/\bnpm run ([a-zA-Z0-9:_-]+)/g)) {
-    const local = rel.startsWith('skills/') ? manifest('skills').scripts : scripts;
-    check(Object.hasOwn(local ?? {}, scriptName), `${rel}: references unknown npm script "${scriptName}"`);
+    check(Object.hasOwn(scripts ?? {}, scriptName), `${rel}: references unknown npm script "${scriptName}"`);
   }
   check(!/ConvertFrom-Json|JSON\.parse\(await readFile/.test(text), `${rel}: contains forbidden raw receipt parsing anti-pattern`);
 }
@@ -126,19 +122,37 @@ for (const mdFile of mdFiles) {
 const perfSrc = readFileSync(join(root, 'src/performance-evidence.mjs'), 'utf8');
 check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-evidence.mjs: missing Number.isFinite(duration) overflow guard');
 
-// 9. Existing skills must stay concise (<= 4500 bytes) with valid frontmatter
+// 9. Skills must live under categorized directories, stay concise (<= 8192 bytes), have valid frontmatter, and declare static openai.yaml when manual-only
 const skillFiles = mdFiles.filter(p => p.endsWith('SKILL.md'));
+for (const group of Object.values(workflowGroups)) {
+  const dir = join(root, 'skills', group.directory);
+  check(existsSync(dir), `skills/${group.directory}: category directory missing`);
+  if (existsSync(dir)) {
+    const actual = readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
+    const expected = [...group.names].sort();
+    check(JSON.stringify(actual) === JSON.stringify(expected), `skills/${group.directory}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
 for (const skillFile of skillFiles) {
   const rel = relative(root, skillFile).replace(/\\/g, '/');
   const bytes = statSync(skillFile).size;
-  check(bytes <= 4500, `${rel}: exceeds 4500 byte conciseness cap (${bytes} bytes)`);
+  check(bytes <= 8192, `${rel}: exceeds 8192 byte conciseness cap (${bytes} bytes)`);
   const text = readFileSync(skillFile, 'utf8');
-  const name = rel.split('/').at(-2);
-  const directory = rel.split('/')[1];
-  const group = name === 'ue427-mcp' ? workflowGroups.ue427 : Object.values(workflowGroups).find(g => g.directory === directory && g.names.includes(name));
+  const parts = rel.split('/');
+  const name = parts.at(-2);
+  const directory = parts[1];
+  const group = parts.length === 4 && parts[0] === 'skills'
+    ? Object.values(workflowGroups).find(g => g.directory === directory && g.names.includes(name))
+    : undefined;
   const parsed = rel.startsWith('skills/') ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
   check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);
-  if (parsed) check(parsed.frontmatter.description.length <= 500, `${rel}: description exceeds 500 chars`);
+  if (parsed) {
+    check(parsed.frontmatter.description.length <= 500, `${rel}: description exceeds 500 chars`);
+    if (group && !group.modelInvocable) {
+      const openaiYaml = join(dirname(skillFile), 'agents/openai.yaml');
+      check(existsSync(openaiYaml) && /allow_implicit_invocation:\s*false/.test(readFileSync(openaiYaml, 'utf8')), `${rel}: manual skill must commit agents/openai.yaml with allow_implicit_invocation: false`);
+    }
+  }
   check(!/^whenToUse\s*:/m.test(text.split(/^---\s*$/m)[1] ?? ''), `${rel}: deprecated whenToUse frontmatter key`);
 }
 

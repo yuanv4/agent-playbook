@@ -6,12 +6,19 @@ import { fileURLToPath } from 'node:url';
 import { buildRoot } from './fixtures/build-paths.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const documents = [join(root, 'README.md'), ...['adapters/dsh/build', 'dist/skills', 'dist/mcp'].flatMap(relative => {
-  const dir = join(buildRoot, relative);
-  return readdirSync(dir, { recursive: true }).filter(file => file.endsWith('.md')).map(file => join(dir, file));
-})];
+const walkMd = dir => readdirSync(dir, { recursive: true })
+  .map(file => file.replace(/\\/g, '/'))
+  .filter(file => file.endsWith('.md') && !file.includes('/evals/') && !file.startsWith('evals/'))
+  .map(file => join(dir, file));
 
-test('packaged documentation local links resolve to files and headings', () => {
+const documents = [
+  join(root, 'README.md'),
+  ...walkMd(join(root, 'docs')),
+  ...walkMd(join(root, 'skills')),
+  ...walkMd(join(buildRoot, 'dist/mcp')),
+];
+
+test('repository and packaged documentation local links resolve to files and headings', () => {
   for (const document of documents) {
     const text = readFileSync(document, 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```/gm, '');
     const links = [...text.matchAll(/\]\(<?([^)>]+)>?\)/g), ...text.matchAll(/^\[[^\]]+\]:\s*<?([^>\s]+)>?/gm)];

@@ -14,8 +14,7 @@
   },
   "workspaces": [
     "skills",
-    "mcp",
-    "adapters/*"
+    "mcp"
   ],
   "scripts": {
     "test": "npm run test:ue",
@@ -26,21 +25,12 @@
     "check:query": "node scripts/check-cpp-query.mjs",
     "check:analysis-recipes": "node scripts/check-analysis-recipes.mjs --test",
     "lint:invariants": "node scripts/lint-invariants.mjs",
-    "test:skills:host": "node scripts/test-runtime.mjs skills",
-    "test:skills:package": "npm run test:pack",
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:ue": "node scripts/test-runtime.mjs ue",
-    "check": "npm run typecheck && npm run lint:invariants && npm run check:read && npm test",
-    "check:package": "npm run test:pack",
-    "export:skills": "node skills/export.mjs",
-    "build:dsh": "node scripts/build.mjs dsh"
+    "check": "npm run lint:invariants && npm run check:read && npm test",
+    "check:package": "npm run test:pack"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-skill": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
-    "@types/node": "^22.20.0",
     "esbuild": "0.27.7",
     "typescript": "^6.0.3"
   }

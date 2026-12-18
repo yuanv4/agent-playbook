@@ -1,13 +1,28 @@
 export const workflowGroups = {
   general: {
-    directory: 'pstack',
+    directory: 'general',
     modelInvocable: false,
     names: ['architect', 'benchmark-checklist', 'how', 'swarm', 'tdd', 'typescript-best-practices', 'why'],
+  },
+  workflows: {
+    directory: 'workflows',
+    modelInvocable: true,
+    names: ['doc-ablation', 'doc-gardening', 'file-hygiene'],
   },
   ue427: {
     directory: 'ue427',
     modelInvocable: true,
-    names: ['ue427-bridge', 'ue427-build-package', 'ue427-develop', 'ue427-diagnose', 'ue427-system-change'],
+    names: ['ue427-bridge', 'ue427-build-package', 'ue427-develop', 'ue427-diagnose', 'ue427-mcp', 'ue427-system-change'],
+  },
+  dsh: {
+    directory: 'dsh',
+    modelInvocable: false,
+    names: ['dsh-grill-me', 'dsh-handoff'],
+  },
+  domain: {
+    directory: 'domain',
+    modelInvocable: true,
+    names: ['harmonyos-screen-events', 'ops-compose'],
   },
 };
 
@@ -24,15 +39,6 @@ export const ue427StandaloneFiles = [
   'scripts/ue427/platform/compact_apk.py',
   'scripts/ue427/platform/device_profiles.py',
 ];
-
-// DSH registers native tools. Other hosts also need the MCP setup guide.
-export function skillSelection(host, group) {
-  if (!['dsh', 'codex', 'claude', 'antigravity'].includes(host) ||
-      (group !== 'all' && !Object.hasOwn(workflowGroups, group))) return;
-  const groups = group === 'all' ? Object.values(workflowGroups) : [workflowGroups[group]];
-  const ue = groups.includes(workflowGroups.ue427);
-  return { groups, ue, includeMcp: ue && host !== 'dsh', discovery: host === 'claude' ? '.claude/skills' : '.agents/skills' };
-}
 
 export function isSkillName(name) {
   return typeof name === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);

@@ -1,12 +1,41 @@
 import { resolve } from 'node:path';
-import { apply } from '../adapters/dsh/dsh.js';
-import { createUE427Service, editSchemaLookup, renderToolResult } from '../src/core/index.js';
-import { createDshPolicy } from '../adapters/dsh/dsh.js';
+import { createUE427Service, editSchemaLookup, planRead, renderToolResult, toolDefinitions } from '../src/core/index.js';
 import { BUNDLED_BUILD_ID } from '../src/bridge-compatibility.js';
-import { createRequest } from '../src/request.mjs';
+import { CODES } from '../src/errors.mjs';
+import { createRequest, publicRequest } from '../src/request.mjs';
 import { parseReceipt } from '../src/protocol.mjs';
 import { prepareQuery, validatedQueryEnvelope } from './fixtures/query-envelope.mjs';
 import * as corpus from './fixtures/receipts.mjs';
+
+const MAINTENANCE_TOOL = 'ue427_bridge';
+
+function createTestPolicy(ctx, exec) {
+  const agent = exec?.agent;
+  const callId = exec?.callId;
+  const preset = agent?.session ? ctx.permissionPresets?.current(agent.session) : undefined;
+  return {
+    assertWritable() {
+      if (preset === 'read-only') {
+        throw Object.assign(new Error('UE4.27 bridge writes are unavailable in the read-only preset.'), { code: CODES.approvalDenied });
+      }
+      return true;
+    },
+    async authorize({ toolName, reason, displayReason, denial, effects, viewOnly = false, signal }) {
+      if (signal?.aborted) throw Object.assign(new Error('UE4.27 bridge operation cancelled'), { code: CODES.cancelled });
+      if (preset === 'read-only' && !viewOnly) {
+        throw Object.assign(new Error('Asset loading and bridge maintenance are unavailable in the read-only preset.'), { code: CODES.approvalDenied });
+      }
+      if (preset !== 'danger-full-access' && preset !== 'auto') {
+        const decision = await ctx.approval.request({ agent, toolName, callId, signal, reason, effects, displayReason: displayReason ?? { en: reason, zh: reason } });
+        if (decision !== 'allowed-once') {
+          throw Object.assign(new Error(`${denial}: ${decision}`), { code: CODES.approvalDenied });
+        }
+      }
+      if (signal?.aborted) throw Object.assign(new Error('UE4.27 bridge operation cancelled'), { code: CODES.cancelled });
+      return true;
+    },
+  };
+}
 
 export function domainReport(request, session = request.session ?? 's') {
   if (request.operation === 'query') return validatedQueryEnvelope(request, domainReport({ ...request, ...request.parameters }, session));
@@ -47,7 +76,7 @@ export function ready(overrides = {}) {
 }
 
 /**
- * Register the plugin against a fake DSH context; returns the four tool definitions.
+ * Mount the core UE4.27 tools against a lightweight in-memory policy harness.
  * `outcome` may be a function returning the approval outcome, so a test can act
  * between request publication and the approval decision.
  */
@@ -61,7 +90,38 @@ export function mount(outcome = 'allowed-once', dependencies, preset) {
     approval: { async request(request) { requests.push(request); return typeof outcome === 'function' ? outcome(request) : outcome; } },
   };
   if (preset !== undefined) ctx.permissionPresets = { current: (session) => session.preset ?? preset };
-  apply(ctx, undefined, dependencies);
+  for (const definition of toolDefinitions) {
+    ctx.effect(() => ctx.tools.register({
+      ...definition,
+      output: { ...definition.output, render: (args, value) => renderToolResult(definition.name, args, value) },
+      async execute(args, exec) {
+        const service = createUE427Service({
+          editorRequest: dependencies?.editorRequest,
+          manageBridge: dependencies?.manageBridge,
+          prepareQuery: dependencies?.prepareQuery,
+          queryManifestPath: dependencies?.queryManifestPath,
+          readReceipt: dependencies?.readReceipt,
+          listDirectory: dependencies?.listDirectory,
+          policy: createTestPolicy(ctx, exec),
+        });
+        const rawAction = args && typeof args === 'object' ? Object.getOwnPropertyDescriptor(args, 'action')?.value : undefined;
+        const isOfflineSearch = definition.name === 'ue427_search' && rawAction === 'inventory';
+        let readPlan;
+        try { readPlan = definition.name === 'ue427_read' ? planRead(args) : undefined; }
+        catch (error) {
+          if (error.name === 'QueryError') return service.execute(definition.name, args, { signal: exec?.signal });
+          throw error;
+        }
+        if (definition.effect !== 'offline' && !isOfflineSearch && !readPlan?.offline && !exec?.agent) {
+          if (!readPlan && definition.name !== MAINTENANCE_TOOL && definition.name !== 'ue427_bridge_manage' && definition.name !== 'ue427_runtime_preflight') publicRequest(definition.name, args);
+          throw new Error(definition.name === MAINTENANCE_TOOL || definition.name === 'ue427_bridge_manage'
+            ? 'An initiating agent is required for bridge maintenance approval.'
+            : 'An initiating agent is required for mailbox approval.');
+        }
+        return service.execute(definition.name, args, { signal: exec?.signal });
+      },
+    }));
+  }
   return { definitions, requests, disposers, _ctx: ctx, _deps: dependencies };
 }
 
@@ -73,7 +133,6 @@ export function tool(mounted, name) {
   if (LEGACY_INTERNAL_TOOLS.has(name) && mounted._ctx) {
     return {
       name,
-      presentCall: (args) => ({ card: 'generic', title: name, kind: 'write', rawInput: args }),
       output: { render: (args, value) => renderToolResult(name, args, value) },
       async execute(args, exec) {
         if (name === 'ue427_editor_edit_schema') return editSchemaLookup(args);
@@ -82,7 +141,7 @@ export function tool(mounted, name) {
           manageBridge: mounted._deps?.manageBridge,
           prepareQuery: mounted._deps?.prepareQuery,
           queryManifestPath: mounted._deps?.queryManifestPath,
-          policy: createDshPolicy(mounted._ctx, exec),
+          policy: createTestPolicy(mounted._ctx, exec),
         });
         return service.execute(name, args, { signal: exec?.signal });
       },
@@ -94,8 +153,6 @@ export function tool(mounted, name) {
 export async function operationSchema(_mounted, op) {
   return editSchemaLookup({ op }).schema;
 }
-
-
 
 export function mountFixture(outcome = 'allowed-once', dependencies, preset) {
   return mount(outcome, { prepareQuery, ...dependencies }, preset);

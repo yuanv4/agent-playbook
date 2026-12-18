@@ -5,11 +5,11 @@ description: UE4.27 拆分 Runtime 模块、迁移系统所有者，或改变客
 
 # 改一个系统边界
 
-DSH 用原生工具，其他宿主用同名 MCP 工具。 [MCP 指南](../../../docs/mcp.md)
+所有宿主均通过 UE4.27 MCP 服务调用 `ue427_*` 工具；工具缺失或服务未就绪时先按 `ue427-mcp` 技能排查。
 
 ## 输入
 
-从当前 owner、目标 owner、调用链或状态流开始。读取目标 checkout 的项目指令、相关 `.uproject`、`.uplugin`、Build.cs、Target.cs 和实现。按 [模块、宏与版本事实](../../../docs/workflows/ue427-reference.md) 核对 4.27 边界。
+从当前 owner、目标 owner、调用链或状态流开始。读取目标 checkout 的项目指令、相关 `.uproject`、`.uplugin`、Build.cs、Target.cs 和实现。按 [模块、宏与版本事实](references/ue427-reference.md) 核对 4.27 边界。
 
 ## 步骤
 

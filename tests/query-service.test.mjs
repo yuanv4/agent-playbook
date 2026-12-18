@@ -5,7 +5,7 @@ import { mkdtemp, readdir, readFile, writeFile, rename, rm } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { editorRequest } from '../src/client.js';
 import { installTransport } from './support-v2-transport.mjs';
-import { apply } from '../adapters/dsh/dsh.js';
+import { mount, tool } from './support.mjs';
 import { inventoryAssets } from '../src/asset-inventory.mjs';
 import { createUE427Service } from '../src/core/index.js';
 import { createRequest } from '../src/request.mjs';
@@ -152,10 +152,9 @@ test('missing artifact is an infrastructure diagnostic with no communication or 
 });
 
 test('registered widget read returns a lossless missing-manifest diagnostic', async () => {
-  const tools = [];
   const unexpected = () => { throw new Error('unexpected acquisition or approval'); };
-  apply({ effect: fn => fn(), tools: { register: tool => tools.push(tool) }, fs: {}, workingDirectory: {}, approval: { request: unexpected }, permissionPresets: { current: () => 'danger-full-access' } }, undefined, { editorRequest: unexpected, manageBridge: unexpected });
-  const result = await tools.find(tool => tool.name === 'ue427_read').execute({ project, target: '/Game/GameSeaplane/UI/WBP_SP_HUD', content: 'widget.tree', maxOutputBytes: 12000 }, { agent: { session: 's' } });
+  const mounted = mount(unexpected, { editorRequest: unexpected, manageBridge: unexpected }, 'danger-full-access');
+  const result = await tool(mounted, 'ue427_read').execute({ project, target: '/Game/GameSeaplane/UI/WBP_SP_HUD', content: 'widget.tree', maxOutputBytes: 12000 }, { agent: { session: {} } });
   assert.equal(result.error.code, 'query_artifact_unavailable');
   assert.equal(result.error.diagnostic.phase, 'load');
   assert.equal(result.error.diagnostic.recipeId, 'widget.tree');
@@ -295,13 +294,11 @@ test('oversized UTF-8 and escaped complete query requests fail before mailbox cr
 });
 
 test('registered query validation returns a structured source diagnostic without requiring communication', async () => {
-  const tools = [];
   const unexpected = () => { throw new Error('unexpected I/O'); };
-  apply({ effect: fn => fn(), tools: { register: tool => tools.push(tool) }, fs: {}, workingDirectory: {}, approval: { request: unexpected } }, undefined, { editorRequest: unexpected, manageBridge: unexpected });
-  const tool = tools.find(tool => tool.name === 'ue427_read');
+  const mounted = mount(unexpected, { editorRequest: unexpected, manageBridge: unexpected });
+  const readTool = tool(mounted, 'ue427_read');
   const args = { project, target, query: { version: 'ue427-cpp-query-v1', target: { type: 'UTexture2D' }, source: 'emit("bad", target.UpdateResource());' } };
-  assert.equal(tool.presentCall(args), undefined);
-  const result = await tool.execute(args, {});
+  const result = await readTool.execute(args, {});
   assert.equal(result.status, 'failed');
   assert.equal(result.diagnostic.stage, 'policy');
   assert.equal(result.diagnostic.code, 'unapproved_member');

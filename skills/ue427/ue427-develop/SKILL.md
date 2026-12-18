@@ -1,11 +1,11 @@
 ---
 name: ue427-develop
-description: UE4.27 日常开发闭环（资产搜索、蓝图/UMG/数据/材质/Actor 读取与批量编辑、日志/编译诊断/PIE/Automation/截图运行验证及可选编辑器内 Python）。常规读取、编辑与编译诊断直调 8 个逻辑工具，并在读取能力缺口时保留断点与授权按最小扩展恢复。系统边界或网络权威变更交 ue427-system-change；未知 Crash 或性能证据分析交 ue427-diagnose；UBT/Cook/打包首错交 ue427-build-package；桥接安装或版本不匹配交 ue427-bridge。
+description: UE4.27 日常开发闭环（资产搜索、蓝图/UMG/数据/材质/Actor 读取与批量编辑、日志/编译诊断/PIE/Automation/截图运行验证及可选编辑器内 Python）。常规读取、编辑与编译诊断直调 ue427_* MCP 工具，并在读取能力缺口时保留断点与授权按最小扩展恢复。系统边界或网络权威变更交 ue427-system-change；未知 Crash 或性能证据分析交 ue427-diagnose；UBT/Cook/打包首错交 ue427-build-package；桥接安装或版本不匹配交 ue427-bridge。
 ---
 
 # UE4.27 开发闭环
 
-DSH 用原生工具，其他宿主用同名 MCP 工具。 [MCP 指南](../../../docs/mcp.md)
+所有宿主均通过 UE4.27 MCP 服务调用 `ue427_*` 工具；工具缺失或服务未就绪时先按 `ue427-mcp` 技能排查，结果不明时用 `ue427_lookup` 回查。
 
 ## 工具分工
 
@@ -15,10 +15,10 @@ DSH 用原生工具，其他宿主用同名 MCP 工具。 [MCP 指南](../../../
 | `ue427_search` | `assets`（AssetRegistry 索引）、`graph`（蓝图节点调色板）、`inventory`（离线清单） | 目录查询不加载资产；`graph` 可能加载目标与依赖 |
 | `ue427_read` | 蓝图、UMG、`blueprint.structure`、`data.structure`、`material.structure`、World、Niagara 与离线回执展开 | 加载为显式标注副作用；Registry/StaticMesh 实时读取保持禁用 |
 | `ue427_edit` | `create_blueprint`、`batch`、`data_batch`、`material_batch`、`actor_batch`（含 spawn/delete）、`save` | 顺序单撤销组，不默认保存；`save` 需显式 `packages[]` 且禁 PIE |
-| `ue427_inspect_runtime` | `logs`、`state`（含 `dirty_packages` 与编译诊断）、`screenshot`（落盘返回路径，DSH 可附图） | 不隐式编译或启 PIE；`-NullRHI` 拒绝截图 |
+| `ue427_inspect_runtime` | `logs`、`state`（含 `dirty_packages` 与编译诊断）、`screenshot`（落盘返回路径） | 不隐式编译或启 PIE；`-NullRHI` 拒绝截图 |
 | `ue427_build` | `plan`、`check`（UE4.27 静态预检）、`compile`（UBT/Live Coding）、`diagnose_log` | 单并发锁；禁静默 Hot Reload；关重开 Editor 需显式传参 |
 | `ue427_play` | `pie_start` / `pie_status` / `pie_stop`、`automation_list` / `automation_run` / `automation_status` / `automation_stop` | 仅停止桥接自有 PIE，尊重用户已有 PIE；取消不误报已停止 |
-| `ue427_python` | 编辑器内 Python，如 [SoundWave 导入与校验](../../../scripts/ue427/audio/README.md) | 无沙箱。核对写入范围，PIE 期间禁用，撤销组不保证回滚 |
+| `ue427_python` | 编辑器内 Python，如 [SoundWave 导入与校验](references/audio-soundwave.md) | 无沙箱。核对写入范围，PIE 期间禁用，撤销组不保证回滚 |
 
 ## 步骤
 

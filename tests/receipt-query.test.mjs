@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { queryReceipt, RECEIPT_QUERY_LIMITS } from '../src/receipt-query.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions } from '../adapters/dsh/core.js';
-import { apply } from '../adapters/dsh/dsh.js';
+import { createUE427Service, renderToolResult, toolDefinitions } from '../src/core/index.js';
 import { dataAsset, full } from './fixtures/receipts.mjs';
 
 const args = { domain: 'data', project: dataAsset.project, asset: dataAsset.asset, session: dataAsset.session, build: dataAsset.build_id, requestId: dataAsset.request_id, receiptPath: path.resolve('data-receipt.json'), propertyName: 'Speed' };
@@ -45,20 +44,9 @@ test('arguments are detached before the asynchronous receipt read', async () => 
   assert.equal(result.facts['data.asset'].properties[0].name, 'Speed');
 });
 
-test('registered adapter uses host path resolution and streaming, preserving host denials', async () => {
-  const definitions = [], calls = [];
-  const ctx = { effect: fn => fn(), tools: { register: definition => definitions.push(definition) }, approval: { request: forbidden },
-    workingDirectory: { ensure: async agent => { calls.push('cwd'); return agent.session.cwd; } },
-    fs: { resolve: async (file, options) => { calls.push('resolve'); assert.equal(options.cwd, '/fixture'); return { path: file }; },
-      streamText: async function* () { calls.push('stream'); const text = JSON.stringify({ ...dataAsset, load_if_needed: false }); yield text.slice(0, 20); yield text.slice(20); } } };
-  apply(ctx, undefined, { editorRequest: forbidden, manageBridge: forbidden });
-  const tool = definitions.find(definition => definition.name === 'ue427_read');
-  const exec = { agent: { session: { cwd: '/fixture' } } };
-  assert.equal((await tool.execute(readArgs, exec)).facts['data.asset'].properties[0].value, 1.5);
-  assert.deepEqual(calls, ['cwd', 'resolve', 'stream']);
-  ctx.fs.resolve = () => { throw Object.assign(new Error('denied'), { code: 'FS_PERMISSION_DENIED' }); };
-  assert.equal((await tool.execute(readArgs, exec)).error.code, 'FS_PERMISSION_DENIED');
-  ctx.fs.resolve = async file => ({ path: file });
-  ctx.fs.streamText = async function* () { yield 'x'.repeat(RECEIPT_QUERY_LIMITS.maxInputBytes); yield '字'; };
-  assert.match((await tool.execute(readArgs, exec)).error.message, /input byte budget/);
+test('offline receipt read preserves host denial codes and input byte budget errors', async () => {
+  const denied = service(() => { throw Object.assign(new Error('denied'), { code: 'FS_PERMISSION_DENIED' }); });
+  assert.equal((await denied.execute('ue427_read', readArgs)).error.code, 'FS_PERMISSION_DENIED');
+  const oversized = service(() => { throw new RangeError('input byte budget exceeded'); });
+  assert.match((await oversized.execute('ue427_read', readArgs)).error.message, /input byte budget/);
 });

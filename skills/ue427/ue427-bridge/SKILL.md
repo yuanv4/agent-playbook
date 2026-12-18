@@ -5,7 +5,7 @@ description: UE4.27 原生桥缺失、过旧、版本不匹配或副本冲突，
 
 # 维护 UE4.27 原生桥接
 
-DSH 用原生工具，其他宿主用同名 MCP 工具。 [MCP 指南](../../../docs/mcp.md)
+所有宿主均通过 UE4.27 MCP 服务调用 `ue427_bridge`；工具缺失或服务未就绪时先按 `ue427-mcp` 技能排查。
 
 通过 `ue427_bridge` 执行桥接状态检查与维护。按原任务授权和宿主审批逐项执行；状态检查（`status` / `preflight` / `check` / `verify`）绝不扩大构建、关闭编辑器或部署（`prepare` / `deploy`）的授权。
 

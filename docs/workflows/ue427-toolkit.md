@@ -1,10 +1,10 @@
 # UE4.27 独立工具
 
-从源码仓库、UE 技能导出目录或 MCP、DSH 解包目录的根目录运行下文命令。项目地图、资产路径和设备策略由调用方提供。需要连接既有 Editor 时，可通过已配置的桥使用 [MCP 工具](../mcp.md)。
+从源码仓库或 MCP 解包目录的根目录运行下文命令。项目地图、资产路径和设备策略由调用方提供。需要连接既有 Editor 时，可通过已配置的桥使用 [MCP 工具](../mcp.md)。
 
 ## 性能
 
-- 有既有 CSV 时用 [MCP 离线性能入口](../mcp.md#离线使用) `ue427_performance`。用 `summarize` 汇总帧耗，配齐日志和采集元数据后可用 `verify`。源码仓库、UE 技能导出和 DSH 包中的 Node.js 调用方也可使用 `src/performance-evidence.mjs` 的 `summarizeFrameCsv` 和 `analyzePerformanceEvidence`。
+- 有既有 CSV 时用 [MCP 离线性能入口](../mcp.md#离线使用) `ue427_performance`。用 `summarize` 汇总帧耗，配齐日志和采集元数据后可用 `verify`。源码仓库中的 Node.js 调用方也可使用 `src/performance-evidence.mjs` 的 `summarizeFrameCsv` 和 `analyzePerformanceEvidence`。
 - PIE、Automation 和日志分别使用 `ue427_play` 和 `ue427_inspect_runtime`。需要直接观察 CSV 录制状态或构建原生帧探针时，参阅 [Windows 性能探针](../../scripts/ue427/performance/README.md)。
 
 ## 资产音频

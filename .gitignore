@@ -12,4 +12,3 @@ native/**/Saved/
 *.log
 /dist/
 .pnpm-store/
-/adapters/dsh/build/

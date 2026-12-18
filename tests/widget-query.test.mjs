@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { queryWidgetReceipt, WIDGET_QUERY_LIMITS } from '../src/widget-query.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions } from '../adapters/dsh/core.js';
+import { createUE427Service, renderToolResult, toolDefinitions } from '../src/core/index.js';
 import { HISTORICAL_BUILD_ID } from '../src/contract/wire.mjs';
 import { full } from './fixtures/receipts.mjs';
-import { apply } from '../adapters/dsh/dsh.js';
 
 function fixture() {
   return { ...structuredClone(full), capabilities: [...full.capabilities, 'blueprint_widget_cached_text_v1', 'blueprint_widget_stored_visibility_v1', 'blueprint_widget_stored_enabled_v1'], umg_applicable: true, tree_available: true, root_widget: 'Root', widgets: [
@@ -104,11 +103,9 @@ test('core exposes the offline query and model rendering without Editor or maint
   assert.equal(toolDefinitions.find(definition => definition.name === 'ue427_read').effect, 'read');
 });
 
-test('registered host tool reads through its filesystem and does not publish requests', async () => {
-  const definitions = [];
+test('offline widget read uses readReceipt and does not publish live requests', async () => {
   const forbidden = () => { throw new Error('unexpected live access'); };
-  const ctx = { effect: fn => fn(), tools: { register: definition => definitions.push(definition) }, approval: { request: forbidden }, fs: { resolve: async value => ({ path: value }), streamText: async function* () { yield JSON.stringify({ ...fixture(), load_if_needed: false }); } } };
-  apply(ctx, undefined, { editorRequest: forbidden, manageBridge: forbidden });
-  const result = await definitions.find(definition => definition.name === 'ue427_read').execute(readArgs, {});
+  const service = createUE427Service({ editorRequest: forbidden, manageBridge: forbidden, policy: { authorize: forbidden, assertWritable: forbidden }, readReceipt: async () => JSON.stringify({ ...fixture(), load_if_needed: false }) });
+  const result = await service.execute('ue427_read', readArgs);
   assert.equal(result.facts['widget.tree'].selection.status, 'found');
 });

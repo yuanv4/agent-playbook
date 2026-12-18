@@ -1,5 +1,6 @@
 packages:
-  - 'adapters/*'
   - 'skills'
   - 'mcp'
+allowBuilds:
+  esbuild: set this to true or false
 autoInstallPeers: true

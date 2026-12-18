@@ -1,6 +1,6 @@
 # UE4.27 MCP 使用指南
 
-Codex、Claude Code 和 Antigravity 共用本地 stdio 服务。DSH 可使用原生适配器。
+DSH、Codex、Claude Code、Antigravity 等宿主均共用同一个本地 stdio 服务，可通过 Magpie 统一分发给全部 Agent，也可按需在各宿主单独注册。
 
 [工具清单](#工具与参数) · [离线发现](#离线使用) · [编辑预检](#查编辑参数和预检请求) · [蓝图续读](#分段读取大型蓝图) · [连接 Editor](#连接-editor-与确认操作) · [结果不明时的处理](#执行边界与恢复) · [独立脚本](workflows/ue427-toolkit.md)
 
@@ -25,7 +25,7 @@ agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp
 
 ## 工具与参数
 
-用 `tools/list` 查参数，按原字段名提交 JSON 对象。前八项也有 DSH 原生入口，最后两项由 MCP 提供。成功响应的业务字段位于 `result` 内，下文省略此前缀。
+用 `tools/list` 查参数，按原字段名提交 JSON 对象。成功响应的业务字段位于 `result` 内，下文省略此前缀。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -133,7 +133,7 @@ agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp
 
 1. 编辑前重读目标，使用实际观测值、精确浮点值与脏状态。批次在首错处停止，检查已生效的部分。撤销组不保证完整回滚。蓝图批次 `compileAfter` 默认开启，关闭它仍可能触发结构编译。创建、编译和保存分别确认。保存用 `ue427_edit` 的 `save` 并明列 `packages`，例如 `["/Game/BP_Demo"]`，随后读回。
 2. 截图在 `output_path` 提供项目内的绝对 PNG 路径，MCP 回执返回路径。替换文件需 `overwrite: true`。启动 PIE 或 Automation 后保留 `run_id`，停止时使用同一会话。收到 `stop_requested` 或取消等待后，查询状态直至确认终止。Python 在 Editor 中无沙箱，执行前核对全部代码与影响并单独授权。
-3. `ue427_build` 的 `compile` 在项目文件旁创建 `.ue427-build.lock` 后缀的锁目录，MCP 与 DSH 共享互斥。跳过静态检查、关闭 Editor 和成功后重开分别确认。`mode: "live_coding"` 与 `headerChanged: true` 冲突。当前桥声明 `compile_supported=false` 时 Live Coding 不可用。构建结果不明时检查 `lockPath`、所有者、构建进程树与回执，在确认结束前保留锁。
+3. `ue427_build` 的 `compile` 在项目文件旁创建 `.ue427-build.lock` 后缀的锁目录，多会话间共享互斥。跳过静态检查、关闭 Editor 和成功后重开分别确认。`mode: "live_coding"` 与 `headerChanged: true` 冲突。当前桥声明 `compile_supported=false` 时 Live Coding 不可用。构建结果不明时检查 `lockPath`、所有者、构建进程树与回执，在确认结束前保留锁。
 4. `ue427_bridge` 的 `prepare` 只构建缓存。`deploy` 影响使用同一引擎的所有项目，缓存构建、引擎部署、项目启用覆盖和重开分别确认。运行中的 Editor 会阻止部署，维护操作拒绝 `closeEditor: true`。已部署后拒绝重开时，保留部署和备份信息。
 
 检查结果中的 `ok`、`result` 或 `error`、`code`、`output.complete` 和 `truncated`。构建可使用自身的 `timeoutMs`，工具返回内容可用对应 schema 中的预算字段限制。取消请求会传给核心，外部进程和 Editor 操作可能仍在执行。
