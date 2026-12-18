@@ -5,10 +5,10 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "homepage": "https://github.com/yuanv4/dsh-playbook",
+  "homepage": "https://github.com/yuanv4/agent-playbook",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yuanv4/dsh-playbook.git"
+    "url": "git+https://github.com/yuanv4/agent-playbook.git"
   },
   "engines": {
     "node": "^22.19.0 || >=24"
