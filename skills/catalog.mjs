@@ -1,28 +1,13 @@
 export const workflowGroups = {
-  general: {
-    directory: 'general',
-    modelInvocable: false,
-    names: ['architect', 'benchmark-checklist', 'how', 'swarm', 'tdd', 'typescript-best-practices', 'why'],
-  },
-  workflows: {
-    directory: 'workflows',
-    modelInvocable: true,
-    names: ['doc-ablation', 'doc-gardening', 'file-hygiene'],
-  },
   ue427: {
     directory: 'ue427',
     modelInvocable: true,
     names: ['ue427-bridge', 'ue427-build-package', 'ue427-develop', 'ue427-diagnose', 'ue427-mcp', 'ue427-system-change'],
   },
-  dsh: {
-    directory: 'dsh',
-    modelInvocable: false,
-    names: ['dsh-grill-me', 'dsh-handoff'],
-  },
-  domain: {
-    directory: 'domain',
-    modelInvocable: true,
-    names: ['harmonyos-screen-events', 'ops-compose'],
+  custom: {
+    directory: 'custom',
+    manualNames: ['dsh-grill-me', 'dsh-handoff'],
+    names: ['doc-ablation', 'doc-gardening', 'dsh-grill-me', 'dsh-handoff', 'file-hygiene', 'harmonyos-screen-events', 'ops-compose'],
   },
 };
 
@@ -109,11 +94,16 @@ export function parseSkillMarkdown(text, fallbackName) {
   };
 }
 
+export function groupSkillModelInvocable(group, name) {
+  if (typeof group.modelInvocable === 'boolean') return group.modelInvocable;
+  return !group.manualNames?.includes(name);
+}
+
 // Custom skill directories may infer a name from the folder. Bundled workflows must declare it.
 export function parseWorkflow(text, name, group) {
   const parsed = parseSkillMarkdown(text, group ? undefined : name);
   if (!parsed?.content || parsed.frontmatter.name !== name) return undefined;
   const { userInvocable, modelInvocable } = parsed.frontmatter;
-  if (group && (!userInvocable || modelInvocable !== group.modelInvocable)) return undefined;
+  if (group && (!userInvocable || modelInvocable !== groupSkillModelInvocable(group, name))) return undefined;
   return parsed;
 }

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModuleBoundaries } from './module-boundaries.mjs';
-import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
+import { groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
 import { toolDefinitions } from '../src/core/index.js';
 import { contents, recipes, readCatalog } from '../src/reading/registry.mjs';
 import { BUILD_ID } from '../src/contract/wire.mjs';
@@ -124,6 +124,9 @@ check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-ev
 
 // 9. Skills must live under categorized directories, stay concise (<= 8192 bytes), have valid frontmatter, and declare static openai.yaml when manual-only
 const skillFiles = mdFiles.filter(p => p.endsWith('SKILL.md'));
+const actualSkillCategories = readdirSync(join(root, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
+const expectedSkillCategories = Object.values(workflowGroups).map(g => g.directory).sort();
+check(JSON.stringify(actualSkillCategories) === JSON.stringify(expectedSkillCategories), `skills/: expected categories ${JSON.stringify(expectedSkillCategories)}, got ${JSON.stringify(actualSkillCategories)}`);
 for (const group of Object.values(workflowGroups)) {
   const dir = join(root, 'skills', group.directory);
   check(existsSync(dir), `skills/${group.directory}: category directory missing`);
@@ -148,7 +151,7 @@ for (const skillFile of skillFiles) {
   check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);
   if (parsed) {
     check(parsed.frontmatter.description.length <= 500, `${rel}: description exceeds 500 chars`);
-    if (group && !group.modelInvocable) {
+    if (group && !groupSkillModelInvocable(group, name)) {
       const openaiYaml = join(dirname(skillFile), 'agents/openai.yaml');
       check(existsSync(openaiYaml) && /allow_implicit_invocation:\s*false/.test(readFileSync(openaiYaml, 'utf8')), `${rel}: manual skill must commit agents/openai.yaml with allow_implicit_invocation: false`);
     }

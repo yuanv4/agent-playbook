@@ -9,41 +9,26 @@ export const ueWorkflowSkills = [
 
 export const ueSkills = [...ueWorkflowSkills, 'ue427-mcp'].sort();
 
-export const generalSkills = [
-  'architect',
-  'benchmark-checklist',
-  'how',
-  'swarm',
-  'tdd',
-  'typescript-best-practices',
-  'why',
-];
-
-export const workflowSkills = [
-  'doc-ablation',
-  'doc-gardening',
-  'file-hygiene',
-];
-
-export const dshSkills = [
+export const customManualSkills = [
   'dsh-grill-me',
   'dsh-handoff',
 ];
 
-export const domainSkills = [
+export const customSkills = [
+  'doc-ablation',
+  'doc-gardening',
+  ...customManualSkills,
+  'file-hygiene',
   'harmonyos-screen-events',
   'ops-compose',
-];
+].sort();
 
-export const manualSkills = [...generalSkills, ...dshSkills].sort();
-export const allSkills = [...generalSkills, ...workflowSkills, ...ueSkills, ...dshSkills, ...domainSkills].sort();
+export const manualSkills = [...customManualSkills].sort();
+export const allSkills = [...ueSkills, ...customSkills].sort();
 
 export function skillRoot(name) {
   if (ueSkills.includes(name)) return 'skills/ue427';
-  if (generalSkills.includes(name)) return 'skills/general';
-  if (workflowSkills.includes(name)) return 'skills/workflows';
-  if (dshSkills.includes(name)) return 'skills/dsh';
-  if (domainSkills.includes(name)) return 'skills/domain';
+  if (customSkills.includes(name)) return 'skills/custom';
   throw new Error(`Unknown skill ${name}`);
 }
 

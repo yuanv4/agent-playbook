@@ -25,28 +25,6 @@ npm pack ./dist/mcp --ignore-scripts
 
 全部技能位于 `skills/<category>/<skill-name>/`，目录内自包含，可按单技能路径独立订阅。完整说明见 [技能库索引](skills/README.md)。
 
-### 通用手动命令（`skills/general/`）
-
-直接输入命令和任务（如 `/swarm ...`，Codex 使用 `$swarm`）；已静态附带 `agents/openai.yaml` 禁止模型隐式调用。
-
-| 命令 | 适合什么时候用 |
-| --- | --- |
-| [/swarm](skills/general/swarm/SKILL.md) | 分头调查、复核与汇总 |
-| [/how](skills/general/how/SKILL.md) | 追踪数据和调用路径 |
-| [/why](skills/general/why/SKILL.md) | 追溯决策依据和回归引入点 |
-| [/architect](skills/general/architect/SKILL.md) | 比较设计，划分模块和接口 |
-| [/tdd](skills/general/tdd/SKILL.md) | 用失败测试复现、修复和复验 |
-| [/benchmark-checklist](skills/general/benchmark-checklist/SKILL.md) | 核对工作量、测量条件和收益 |
-| [/typescript-best-practices](skills/general/typescript-best-practices/SKILL.md) | 检查输入、组件状态和类型收窄 |
-
-七项命令改编自 [backnotprop/pstack 的固定版本](https://github.com/backnotprop/pstack/tree/dc4938dcef15a2b1417cc5457a2e3a5b1bdade37/skills)，保留 [MIT 许可](LICENSE)。使用时无需上游仓库。
-
-### 通用工作流（`skills/workflows/`）
-
-- [doc-ablation](skills/workflows/doc-ablation/SKILL.md) 精简 Agent 指令文档、规则下沉与隔离消融评估。
-- [doc-gardening](skills/workflows/doc-gardening/SKILL.md) 巡检仓库文档结构、导航与断链修复。
-- [file-hygiene](skills/workflows/file-hygiene/SKILL.md) 临时文件隔离与工作区洁净规范。
-
 ### UE4.27 专项工作流（`skills/ue427/`）
 
 - [ue427-mcp](skills/ue427/ue427-mcp/SKILL.md) 注册、自检与排查本地 UE4.27 stdio MCP 服务。
@@ -58,12 +36,15 @@ npm pack ./dist/mcp --ignore-scripts
 
 仓库级版本事实见 [UE4.27 参考](docs/workflows/ue427-reference.md)，独立辅助脚本见 [UE4.27 独立工具](docs/workflows/ue427-toolkit.md)。
 
-### DSH 专属命令与领域技能（`skills/dsh/`、`skills/domain/`）
+### 个人自制技能（`skills/custom/`）
 
-- [dsh-grill-me](skills/dsh/dsh-grill-me/SKILL.md) 通过 DSH 问题卡片追问需求与澄清设计。
-- [dsh-handoff](skills/dsh/dsh-handoff/SKILL.md) 生成会话交接文档与续作提示词。
-- [harmonyos-screen-events](skills/domain/harmonyos-screen-events/SKILL.md) 为 Cocos2d-x Lua 游戏补齐 HarmonyOS 熄屏/亮屏事件链。
-- [ops-compose](skills/domain/ops-compose/SKILL.md) Synology NAS 与 cloud host（Dockhand）Docker Compose 个人服务运维。
+- [doc-ablation](skills/custom/doc-ablation/SKILL.md) 精简 Agent 指令文档、规则下沉与隔离消融评估。
+- [doc-gardening](skills/custom/doc-gardening/SKILL.md) 巡检仓库文档结构、导航与断链修复。
+- [dsh-grill-me](skills/custom/dsh-grill-me/SKILL.md) 手动命令：通过 DSH 问题卡片追问需求与澄清设计。
+- [dsh-handoff](skills/custom/dsh-handoff/SKILL.md) 手动命令：生成会话交接文档与续作提示词。
+- [file-hygiene](skills/custom/file-hygiene/SKILL.md) 临时文件隔离与工作区洁净规范。
+- [harmonyos-screen-events](skills/custom/harmonyos-screen-events/SKILL.md) 为 Cocos2d-x Lua 游戏补齐 HarmonyOS 熄屏/亮屏事件链。
+- [ops-compose](skills/custom/ops-compose/SKILL.md) Synology NAS 与 cloud host（Dockhand）Docker Compose 个人服务运维。
 
 ## 验证入口
 

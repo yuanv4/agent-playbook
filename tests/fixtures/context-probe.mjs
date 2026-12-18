@@ -63,10 +63,10 @@ if (process.argv[2] === 'offline') {
   });
 } else if (process.argv[2] === 'skills') {
   const { parseWorkflow, parseSkillMarkdown: parse, workflowGroups: groups } = await import('../../skills/catalog.mjs');
-  const doc = (value, newline = '\n') => ['---', 'name: how', `description: ${value}`, 'disable-model-invocation: true', '---', '正文'].join(newline);
+  const doc = (value, newline = '\n') => ['---', 'name: dsh-grill-me', `description: ${value}`, 'disable-model-invocation: true', '---', '正文'].join(newline);
   const both = (value, expected, eol) => {
     const text = doc(value, eol);
-    for (const result of [parse(text), parseWorkflow(text, 'how', groups.general)]) {
+    for (const result of [parse(text), parseWorkflow(text, 'dsh-grill-me', groups.custom)]) {
       if (expected === undefined) assert.equal(result, undefined);
       else {
         assert.equal(result.frontmatter.description, expected);
@@ -83,11 +83,11 @@ if (process.argv[2] === 'offline') {
   });
   await probe('policy', () => {
     const text = doc('value');
-    assert.equal(parseWorkflow(text, 'how', groups.general).frontmatter.modelInvocable, false);
-    assert.equal(parseWorkflow(text, 'how', groups.ue427), undefined);
-    assert.equal(parseWorkflow(text.replace('true', 'false'), 'how', groups.ue427).frontmatter.modelInvocable, true);
-    assert.equal(parse(text.replace('name: how\n', ''), 'how').frontmatter.name, 'how');
-    assert.equal(parse(text.replace('name: how', 'name: how\nname: how')), undefined);
+    assert.equal(parseWorkflow(text, 'dsh-grill-me', groups.custom).frontmatter.modelInvocable, false);
+    assert.equal(parseWorkflow(text, 'dsh-grill-me', groups.ue427), undefined);
+    assert.equal(parseWorkflow(text.replace('true', 'false'), 'dsh-grill-me', groups.ue427).frontmatter.modelInvocable, true);
+    assert.equal(parse(text.replace('name: dsh-grill-me\n', ''), 'dsh-grill-me').frontmatter.name, 'dsh-grill-me');
+    assert.equal(parse(text.replace('name: dsh-grill-me', 'name: dsh-grill-me\nname: dsh-grill-me')), undefined);
     assert.equal(parse(text.replace('description: value', '')), undefined);
   });
   await probe('mixed1024', () => {
