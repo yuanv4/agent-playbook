@@ -1,13 +1,21 @@
 import { lstat, open, readdir, realpath, stat } from 'node:fs/promises';
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export function inside(root, target) {
   const path = relative(root, target);
   return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path);
 }
 
+export function isStrictAbsolute(file) {
+  if (typeof file !== 'string' || !file.trim() || /[\x00-\x1f]/.test(file)) return false;
+  if (process.platform === 'win32') return /^[a-z]:[\\/]/i.test(file) && !file.slice(2).includes(':');
+  return isAbsolute(file);
+}
+
 export function resolveLocal(file, root) {
   if (typeof file !== 'string' || !file.trim() || /[\x00-\x1f]/.test(file)) throw new TypeError('Expected a local path');
+  if (process.platform === 'win32' && (/^[\\/]/.test(file) || /^[a-z]:(?![\\/])/i.test(file))) throw new TypeError('Expected a local drive absolute path');
+  if (!root && !isStrictAbsolute(file)) throw new TypeError('Expected a local drive absolute path');
   const path = root ? resolve(root, file) : resolve(file);
   if (process.platform === 'win32' && (!/^[a-z]:\\/i.test(path) || path.slice(2).includes(':'))) throw new TypeError('Expected a local drive path');
   if (root && !inside(root, path)) throw new TypeError('Path outside workspace');
@@ -20,15 +28,23 @@ export async function localPath(file, root, { allowMissing = false } = {}) {
     if (!allowMissing || error.code !== 'ENOENT' || dirname(path) === path || path === root) throw error;
     // A dangling link is an existing entry and must not be treated as a missing path.
     await lstat(path).then(() => { throw error; }, missing => { if (missing.code !== 'ENOENT') throw missing; });
-    await localPath(dirname(path), root, { allowMissing });
-    return path;
+    const parent = await localPath(dirname(path), root, { allowMissing });
+    return join(parent, basename(path));
   });
   if (relative(path, actual) || (root && !inside(root, actual))) throw new TypeError('Refusing redirected path outside the selected location');
+  for (let cursor = path; ;) {
+    const info = await lstat(cursor).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (info?.isSymbolicLink()) throw new TypeError('Refusing redirected path outside the selected location');
+    const parent = dirname(cursor);
+    if (parent === cursor || (root && !relative(root, cursor))) break;
+    cursor = parent;
+  }
   return actual;
 }
 
 export async function projectPath(file, root) {
   if (file === undefined) {
+    if (!root) throw new TypeError('Specify an absolute project .uproject file');
     const matches = (await readdir(root, { withFileTypes: true })).filter(entry =>
       !entry.isDirectory() && extname(entry.name).toLowerCase() === '.uproject');
     if (matches.length !== 1) throw new TypeError(matches.length

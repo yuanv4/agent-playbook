@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -63,6 +63,12 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   const project = join(cwd, 'demo', 'Demo.uproject');
   mkdirSync(dirname(project));
   writeFileSync(project, '{}');
+  const project2 = join(cwd, 'demo2', 'Demo2.uproject');
+  mkdirSync(dirname(project2));
+  writeFileSync(project2, '{}');
+  const engineRoot = join(cwd, 'UE427Engine');
+  mkdirSync(join(engineRoot, 'Engine', 'Build'), { recursive: true });
+  writeFileSync(join(engineRoot, 'Engine', 'Build', 'Build.version'), JSON.stringify({ MajorVersion: 4, MinorVersion: 27, PatchVersion: 2 }));
   const operations = [];
   const capabilities = [...BASE_CAPABILITIES, OPERATION_CAPABILITIES.exec_python];
   await installTransport(t, project, 'example', req => {
@@ -75,6 +81,7 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
       may_have_external_or_disk_side_effects: true, timeout_does_not_prove_stopped: true,
     };
   });
+  await installTransport(t, project2, 'example2', () => ({ status: 'ready', build_id: BUILD_ID, capabilities }));
 
   const client = new Client({ name: 'test', version: '1' }, { capabilities: { elicitation: { form: {} } } });
   const prompts = [];
@@ -92,12 +99,18 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
     return { action: 'decline' };
   });
   transport = new StdioClientTransport({ command: process.execPath, args: [join(installed, manifest.main)], cwd,
-    env: { ...env, UE427_ROOT: dirname(project), UE427_IPC: '1', NODE_OPTIONS: '--no-global-search-paths' } });
+    env: { ...env, UE427_ROOT: engineRoot, UE427_IPC: '1', NODE_OPTIONS: '--no-global-search-paths' } });
   await client.connect(transport, { timeout: 10000 });
   const { tools } = await client.listTools();
   assert.equal(new Set(tools.map(tool => tool.name)).size, 10);
   const bridge = tools.find(tool => tool.name === 'ue427_bridge');
   assert.equal(Object.hasOwn(bridge.inputSchema.properties, 'closeEditor'), false);
+  for (const reqName of ['ue427_search', 'ue427_inspect_runtime', 'ue427_edit', 'ue427_play', 'ue427_python', 'ue427_bridge', 'ue427_lookup']) {
+    const def = tools.find(tool => tool.name === reqName);
+    assert.ok(def.inputSchema.required?.includes('project'), `${reqName} must require project in tools/list`);
+  }
+  const readDef = tools.find(tool => tool.name === 'ue427_read');
+  assert.ok(!readDef.inputSchema.required?.includes('project'));
   const inspectRuntime = tools.find(tool => tool.name === 'ue427_inspect_runtime');
   assert.doesNotMatch(inspectRuntime.description, /\binline\b/i);
   const invoke = async (name, args, isError = false) => {
@@ -107,10 +120,13 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   };
   const offline = await invoke('ue427_read', { action: 'discover' });
   assert.equal(offline.result.freshness, 'offline_catalog');
-  writeFileSync(join(dirname(project), 'frames.csv'), 'FrameTime\n10\n30\n');
-  const summary = await invoke('ue427_performance', { action: 'summarize', csv: 'frames.csv', trimEdgeMs: 0 });
+  const framesCsv = join(dirname(project), 'frames.csv');
+  writeFileSync(framesCsv, 'FrameTime\n10\n30\n');
+  const relativeCsv = await client.callTool({ name: 'ue427_performance', arguments: { action: 'summarize', csv: 'frames.csv', trimEdgeMs: 0 } });
+  assert.equal(relativeCsv.isError, true);
+  const summary = await invoke('ue427_performance', { action: 'summarize', csv: framesCsv, trimEdgeMs: 0 });
   assert.equal(summary.result.window.p95Ms, 30);
-  const incomplete = await client.callTool({ name: 'ue427_performance', arguments: { csv: 'frames.csv' } });
+  const incomplete = await client.callTool({ name: 'ue427_performance', arguments: { csv: framesCsv } });
   assert.equal(incomplete.isError, true);
   assert.match(incomplete.content[0].text, /required property 'log'/);
   const schema = await invoke('ue427_read', { action: 'discover', editAction: 'batch', op: 'add_function' });
@@ -131,8 +147,15 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.deepEqual(prompts, []);
   const invalid = await client.callTool({ name: 'ue427_read', arguments: { action: 'discover', ipc: true } });
   assert.equal(invalid.isError, true);
-  const live = await invoke('ue427_bridge', { action: 'preflight' });
+  const missingProject = await client.callTool({ name: 'ue427_bridge', arguments: { action: 'preflight' } });
+  assert.equal(missingProject.isError, true);
+  const live = await invoke('ue427_bridge', { action: 'preflight', project });
   assert.equal(live.result.report.session, 'example');
+  const live2 = await invoke('ue427_bridge', { action: 'preflight', project: project2 });
+  assert.equal(live2.result.report.session, 'example2');
+  const engineCheck = await invoke('ue427_bridge', { action: 'check', project }, true);
+  assert.equal(engineCheck.result.errorCode, 'invalid_engine');
+  assert.match(engineCheck.result.error, /UE4Editor\.exe/);
   const missing = await invoke('ue427_read', { project, content: 'widget.tree', target: '/Game/Test', session: 'example' }, true);
   assert.equal(missing.code, 'query_artifact_unavailable');
   const python = { project, session: 'example', code: 'pass' };
@@ -160,4 +183,38 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.equal(prompts.length, 4);
   await client.ping();
   assert.deepEqual(operations, ['status', 'status', 'exec_python']);
+
+  // Server also starts cleanly when UE427_ROOT is omitted.
+  const noRootClient = new Client({ name: 'no-root', version: '1' });
+  const noRootTransport = new StdioClientTransport({ command: process.execPath, args: [join(installed, manifest.main)], cwd,
+    env: { ...env, NODE_OPTIONS: '--no-global-search-paths' } });
+  try {
+    await noRootClient.connect(noRootTransport, { timeout: 10000 });
+    const noRootOffline = await noRootClient.callTool({ name: 'ue427_read', arguments: { action: 'discover' } });
+    assert.equal(noRootOffline.isError, false);
+    assert.equal(JSON.parse(noRootOffline.content[0].text).result.freshness, 'offline_catalog');
+  } finally {
+    await noRootTransport.close();
+  }
+
+  // Startup rejects junction, file, UNC, and drive-less UE427_ROOT values.
+  const engineJunction = join(cwd, 'UE427EngineLink');
+  symlinkSync(engineRoot, engineJunction, 'junction');
+  const engineFile = join(cwd, 'engine-file.txt');
+  writeFileSync(engineFile, 'not a dir');
+  const invalidRoots = [engineJunction, engineFile, ...(process.platform === 'win32' ? ['/UE427Engine', '\\\\server\\share\\UE427'] : [])];
+  for (const badRoot of invalidRoots) {
+    const errFile = join(cwd, 'startup-stderr.txt');
+    const fd = openSync(errFile, 'w');
+    let failed = false;
+    try {
+      execFileSync(process.execPath, [join(installed, manifest.main)], {
+        cwd, env: { ...env, UE427_ROOT: badRoot, NODE_OPTIONS: '--no-global-search-paths' },
+        timeout: 10_000, stdio: ['ignore', 'ignore', fd],
+      });
+    } catch (error) {
+      failed = error.status !== 0;
+    } finally { closeSync(fd); }
+    assert.equal(failed, true, `expected startup failure for UE427_ROOT=${badRoot}`);
+  }
 });

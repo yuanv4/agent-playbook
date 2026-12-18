@@ -2,15 +2,25 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import Ajv from 'ajv/dist/2019.js';
-import { isAbsolute } from 'node:path';
-import { realpathSync, statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { isStrictAbsolute, localPath } from './ue427/files.mjs';
 import { callTool, toolDefinitions } from './ue427/run.mjs';
 import { batchSchemas } from '../src/edit-catalog.mjs';
 import manifest from './package.json' with { type: 'json' };
 
 const { UE427_ROOT, UE427_IPC, UE427_MANIFEST, UE427_ARTIFACT_ROOT } = process.env;
-if (!UE427_ROOT || !isAbsolute(UE427_ROOT) || !statSync(UE427_ROOT).isDirectory()) throw new Error('Set UE427_ROOT to an absolute workspace directory');
-const root = realpathSync(UE427_ROOT);
+let engineRoot;
+if (UE427_ROOT !== undefined && UE427_ROOT !== '') {
+  if (!isStrictAbsolute(UE427_ROOT)) {
+    throw new Error('Set UE427_ROOT to an absolute local UE4.27 engine directory');
+  }
+  const checkedEngine = await localPath(UE427_ROOT);
+  if (!(await stat(checkedEngine)).isDirectory()) {
+    throw new Error('Set UE427_ROOT to an absolute local UE4.27 engine directory');
+  }
+  // Keep the raw validated path so runtime symlink/junction swaps are caught on subsequent calls.
+  engineRoot = UE427_ROOT;
+}
 const server = new Server({ name: 'ue427', version: manifest.version }, { capabilities: { tools: {} } });
 const tools = toolDefinitions.map(({ name, description, parameters }) => ({ name, description, inputSchema: parameters }));
 const ajv = new Ajv({ strict: false, ownProperties: true, discriminator: true });
@@ -31,7 +41,7 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, req
     if (!validateBatch(edit.batch)) return result(`Invalid ${edit.action}. ${ajv.errorsText(validateBatch.errors?.slice(0, 4))}. Use ue427_read with action=discover and editAction=${edit.action}.`, true);
   }
   const { json, category } = await callTool(params.name, args, {
-    root, signal, ipc: UE427_IPC === '1', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
+    engineRoot, signal, ipc: UE427_IPC === '1', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
     async confirm(scope, stepSignal) {
       if (!server.getClientCapabilities()?.elicitation?.form) return false;
       const display = JSON.stringify(scope).replace(/[\p{Cf}\u007f-\u009f\u2028\u2029]/gu, char =>

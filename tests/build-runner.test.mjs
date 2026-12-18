@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runBuildTool, parseBuildParams } from '../src/build-runner.mjs';
@@ -163,4 +163,42 @@ test('runBuildTool compile executes UBT, parses first causal error, and supports
   assert.equal(failRes.closedEditor, true);
   assert.equal(failRes.reopenedEditor, false);
   assert.deepEqual(events, [['close', [2002]]]);
+});
+
+test('runBuildTool validates registry-resolved engineRoot, rejects absolute EngineAssociation bypass, and validates Build.bat', async t => {
+  const { dir, project } = makeProject(t);
+  const realEngine = join(dir, 'UE427Real');
+  mkdirSync(realEngine);
+  const linkEngine = join(dir, 'UE427Link');
+  symlinkSync(realEngine, linkEngine, 'junction');
+  const fileEngine = join(dir, 'engine.txt');
+  writeFileSync(fileEngine, 'not a dir');
+
+  // 1. Absolute path in EngineAssociation is not trusted directly without registry resolution.
+  writeFileSync(project, JSON.stringify({ FileVersion: 3, EngineAssociation: realEngine, Modules: [{ Name: 'Demo', Type: 'Runtime' }] }));
+  const planUnregistered = await runBuildTool({ action: 'plan', project }, { findEditorPids: async () => [] });
+  assert.equal(planUnregistered.engineRoot, null);
+
+  // 2. Registry returning junction, regular file, or UNC path is blocked.
+  const badJunction = await runBuildTool({ action: 'plan', project }, { registryEngine: async () => linkEngine, findEditorPids: async () => [] });
+  assert.equal(badJunction.ok, false);
+  assert.equal(badJunction.errorCode, 'unsafe_path');
+  const badFile = await runBuildTool({ action: 'plan', project }, { registryEngine: async () => fileEngine, findEditorPids: async () => [] });
+  assert.equal(badFile.ok, false);
+  assert.equal(badFile.errorCode, 'invalid_engine');
+  if (process.platform === 'win32') {
+    const badUnc = await runBuildTool({ action: 'plan', project }, { registryEngine: async () => '\\\\server\\share\\UE427', findEditorPids: async () => [] });
+    assert.equal(badUnc.ok, false);
+    assert.equal(badUnc.errorCode, 'unsafe_path');
+  }
+
+  // 3. Valid local engine directory from registry works in plan.
+  const okPlan = await runBuildTool({ action: 'plan', project }, { registryEngine: async () => realEngine, findEditorPids: async () => [] });
+  assert.equal(okPlan.engineRoot, realEngine);
+
+  // 4. Real compile launcher checks Build.bat existence before editor close / UBT.
+  const missingBat = await runBuildTool({ action: 'compile', project, engineRoot: realEngine }, { logDir: dir, findEditorPids: async () => [] });
+  assert.equal(missingBat.ok, false);
+  assert.equal(missingBat.errorCode, 'invalid_engine');
+  assert.match(missingBat.message, /Build\.bat/);
 });

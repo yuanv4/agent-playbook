@@ -7,9 +7,9 @@
 - 运行时：Node.js `22.19+`（22 系列）或 `24+`。
 - 入口：源码仓库执行 `npm run build` 后使用 `dist/mcp/bin/server.mjs` 的绝对路径；解包后的独立 MCP 包使用 `bin/server.mjs`。
 - 环境变量：
-  - `UE427_ROOT`（必填）：已存在的绝对工作目录（通常为 UE 项目根目录；自动选项目要求目录下恰有一个 `.uproject`）。
+  - `UE427_ROOT`（可选）：已存在的本机 UE4.27 引擎安装绝对目录（不可为 UNC、符号链接或目录联接），作为 `ue427_bridge`（`check`/`prepare`/`deploy`）、`ue427_build`（`plan`/`compile`）及实时读取自动预检（`autoMaintenance`）的默认 `engineRoot`；调用参数显式传 `engineRoot` 时可覆盖，未设置时按 `.uproject` 的 `EngineAssociation` 查注册表。
   - `UE427_IPC`（可选）：仅设为 `1` 时允许访问运行中的 Editor；未设置时仅离线功能可用。
-  - `UE427_MANIFEST`（可选）：已批准的查询产物清单（`ue427-query-artifacts-v1`），允许位于工作目录外。
+  - `UE427_MANIFEST`（可选）：已批准的查询产物清单（`ue427-query-artifacts-v1`，绝对本地路径）。
   - `UE427_ARTIFACT_ROOT`（可选）：配合 `UE427_MANIFEST` 使用，默认取清单父目录。
 
 ## 工具清单（10 个）
@@ -29,6 +29,7 @@
 
 ## 关键边界
 
+- 路径边界：所有工具的 `project`、`engineRoot`、`cacheRoot`、`expectedPluginPath`、日志与性能文件均须传本机盘符绝对路径（拒绝相对路径、无盘符斜线路径、UNC 与符号链接/联接）；离线回执、资产盘点与截图严格限制在目标 `.uproject` 所在项目目录内。
 - 离线验证：传 `ue427_read` 参数 `{"action":"discover"}` 查读取目录，传 `{"action":"discover","editAction":"batch"}` 查编辑操作 schema，传 `{"action":"validate_edit","edit":{...}}` 做离线预检。
 - 确认门禁：加载资产、编辑、写文件、运行控制、编译与桥维护需客户端支持 MCP 表单确认（`elicitation/create`）；缺表单能力、拒绝或取消会直接阻止。
 - 结果不明恢复：保留 `project`、`session`、`requestId`、`receiptPath` 与 `recovery`，使用 `ue427_lookup` 回查，禁止自动重放编辑、保存、脚本、构建或部署。

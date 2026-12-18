@@ -24,9 +24,64 @@
 #include "UObject/GarbageCollection.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectIterator.h"
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <windows.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
 
 namespace
 {
+bool IsStrictLocalScreenshotPath(const FString& RawPath)
+{
+    if (RawPath.IsEmpty() || RawPath.Len() > 512 || FPaths::IsRelative(RawPath) || !RawPath.EndsWith(TEXT(".png"), ESearchCase::IgnoreCase))
+    {
+        return false;
+    }
+#if PLATFORM_WINDOWS
+    if (RawPath.Len() < 3 || !FChar::IsAlpha(RawPath[0]) || RawPath[1] != TEXT(':') || (RawPath[2] != TEXT('/') && RawPath[2] != TEXT('\\')))
+    {
+        return false;
+    }
+    if (RawPath.Find(TEXT(":"), ESearchCase::CaseSensitive, ESearchDir::FromStart, 2) != INDEX_NONE)
+    {
+        return false;
+    }
+#endif
+    return true;
+}
+
+bool HasReparsePointWithin(const FString& TargetPath, const FString& ProjectRoot)
+{
+#if PLATFORM_WINDOWS
+    FString Cursor = TargetPath;
+    FPaths::NormalizeFilename(Cursor);
+    FString StopRoot = ProjectRoot;
+    FPaths::NormalizeDirectoryName(StopRoot);
+    for (;;)
+    {
+        FString NativeCursor = Cursor;
+        FPaths::MakePlatformFilename(NativeCursor);
+        const DWORD Attributes = GetFileAttributesW(*NativeCursor);
+        if (Attributes != INVALID_FILE_ATTRIBUTES && (Attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+        {
+            return true;
+        }
+        if (Cursor.Equals(StopRoot, ESearchCase::IgnoreCase))
+        {
+            break;
+        }
+        const FString Parent = FPaths::GetPath(Cursor);
+        if (Parent.IsEmpty() || Parent.Equals(Cursor, ESearchCase::IgnoreCase))
+        {
+            break;
+        }
+        Cursor = Parent;
+    }
+#endif
+    return false;
+}
+
 FString BlueprintStatusToWireString(EBlueprintStatus Status)
 {
     switch (Status)
@@ -392,7 +447,7 @@ bool ExecuteRuntimeInspect(const TSharedPtr<FJsonObject>& Params, const TSharedR
             if (!Allowed.Contains(Field.Key)) { Error = TEXT("invalid_runtime_inspect_fields"); return false; }
         }
         FString OutputPath;
-        if (!Params->TryGetStringField(TEXT("output_path"), OutputPath) || OutputPath.IsEmpty() || OutputPath.Len() > 512 || FPaths::IsRelative(OutputPath) || !OutputPath.EndsWith(TEXT(".png"), ESearchCase::IgnoreCase))
+        if (!Params->TryGetStringField(TEXT("output_path"), OutputPath) || !IsStrictLocalScreenshotPath(OutputPath))
         {
             Error = TEXT("invalid_screenshot_output_path");
             return false;
@@ -413,7 +468,18 @@ bool ExecuteRuntimeInspect(const TSharedPtr<FJsonObject>& Params, const TSharedR
             return false;
         }
 
-        const FString NormalizedOut = FPaths::ConvertRelativePathToFull(OutputPath);
+        FString ProjectRoot = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+        FPaths::NormalizeDirectoryName(ProjectRoot);
+        FPaths::CollapseRelativeDirectories(ProjectRoot);
+        FString NormalizedOut = FPaths::ConvertRelativePathToFull(OutputPath);
+        FPaths::NormalizeFilename(NormalizedOut);
+        FPaths::CollapseRelativeDirectories(NormalizedOut);
+        const FString ProjectPrefix = ProjectRoot.EndsWith(TEXT("/")) ? ProjectRoot : (ProjectRoot + TEXT("/"));
+        if (!NormalizedOut.StartsWith(ProjectPrefix, ESearchCase::IgnoreCase) || HasReparsePointWithin(NormalizedOut, ProjectRoot))
+        {
+            Error = TEXT("invalid_screenshot_output_path");
+            return false;
+        }
         if (!bOverwrite && IFileManager::Get().FileExists(*NormalizedOut))
         {
             Error = TEXT("screenshot_file_exists");
@@ -523,6 +589,11 @@ bool ExecuteRuntimeInspect(const TSharedPtr<FJsonObject>& Params, const TSharedR
         }
 
         const FString ParentDir = FPaths::GetPath(NormalizedOut);
+        if (HasReparsePointWithin(NormalizedOut, ProjectRoot))
+        {
+            Error = TEXT("invalid_screenshot_output_path");
+            return false;
+        }
         if (!ParentDir.IsEmpty() && !IFileManager::Get().MakeDirectory(*ParentDir, true))
         {
             Error = TEXT("screenshot_directory_failed");
@@ -534,6 +605,12 @@ bool ExecuteRuntimeInspect(const TSharedPtr<FJsonObject>& Params, const TSharedR
         {
             IFileManager::Get().Delete(*TempPath, false, true);
             Error = TEXT("screenshot_write_failed");
+            return false;
+        }
+        if (HasReparsePointWithin(NormalizedOut, ProjectRoot))
+        {
+            IFileManager::Get().Delete(*TempPath, false, true);
+            Error = TEXT("invalid_screenshot_output_path");
             return false;
         }
         if (!IFileManager::Get().Move(*NormalizedOut, *TempPath, bOverwrite, true, false, true))

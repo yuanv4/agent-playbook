@@ -1,8 +1,8 @@
-import { dirname, relative, isAbsolute } from 'node:path';
+import { dirname, relative } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { createUE427Service, isOfflineRead, toolDefinitions as coreDefinitions } from '../../src/core/index.js';
 import { snapshot } from '../../src/edit-operations.mjs';
-import { localPath, projectPath } from './files.mjs';
+import { isStrictAbsolute, localPath, projectPath } from './files.mjs';
 import { executeLive } from './live.mjs';
 import { offlineIO, performance } from './offline.mjs';
 import { failure, formatResult, outcome } from './result.mjs';
@@ -16,8 +16,23 @@ const path = { type: 'string' };
 const integer = { type: 'integer' };
 function mcpDefinition({ name, description, parameters }) {
   const schema = structuredClone(parameters);
-  if (schema.required) schema.required = schema.required.filter(key => key !== 'project');
-  schema.properties.project.description = 'Local .uproject path. When needed, defaults to the only project directly under UE427_ROOT.';
+  if (name === 'ue427_read') {
+    schema.properties.project.description = 'Absolute local .uproject path (required for live reads; omit for offline discover/validate_edit or pass source with a valid project).';
+  } else if (name === 'ue427_build') {
+    schema.properties.project.description = 'Absolute local .uproject path (required for plan, check, compile).';
+    schema.if = { required: ['action'], properties: { action: { const: 'diagnose_log' } } };
+    schema.then = { required: ['logPath'] };
+    schema.else = { required: ['project'] };
+  } else if (schema.properties.project) {
+    schema.properties.project.description = 'Absolute local .uproject path.';
+  }
+  if (schema.properties.engineRoot) {
+    const base = schema.properties.engineRoot.description ?? 'Optional absolute UE4.27 engine root override.';
+    const actions = name === 'ue427_bridge' ? 'check/prepare/deploy' : name === 'ue427_build' ? 'plan/compile' : '';
+    schema.properties.engineRoot.description = actions && !base.includes(actions)
+      ? `${base} Applies to ${actions}. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup.`
+      : `${base} Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup.`;
+  }
   if (name === 'ue427_bridge') delete schema.properties.closeEditor;
   return { name, description, parameters: schema };
 }
@@ -27,7 +42,16 @@ export const toolDefinitions = [
   {
     name: 'ue427_lookup',
     description: 'Look up the state or retained receipt of an existing Editor request by its original project, session and requestId. Never replay the request.',
-    parameters: { type: 'object', properties: { project: path, session: path, requestId: path }, required: ['project', 'session', 'requestId'], additionalProperties: false },
+    parameters: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: 'Absolute local .uproject path of the original request.' },
+        session: path,
+        requestId: path,
+      },
+      required: ['project', 'session', 'requestId'],
+      additionalProperties: false,
+    },
   },
   {
     name: 'ue427_performance',
@@ -36,7 +60,11 @@ export const toolDefinitions = [
       type: 'object', additionalProperties: false, required: ['csv'],
       properties: {
         action: { enum: ['verify', 'summarize'], default: 'verify' },
-        csv: path, log: path, metadata: path, observationLog: path, maxInputBytes: integer, maxOutputBytes: integer,
+        csv: { type: 'string', description: 'Absolute local path to the frame-time CSV file.' },
+        log: { type: 'string', description: 'Absolute local path to the UE4.27 engine log file (required for verify).' },
+        metadata: { type: 'string', description: 'Absolute local path to the capture metadata JSON file (required for verify).' },
+        observationLog: { type: 'string', description: 'Optional absolute local path to the observation log file (verify only).' },
+        maxInputBytes: integer, maxOutputBytes: integer,
         trimEdgeMs: { type: 'number', minimum: 0, description: 'Milliseconds removed from each edge for summarize. Defaults to 1000.' },
       },
       if: { required: ['action'], properties: { action: { const: 'summarize' } } },
@@ -48,8 +76,8 @@ export const toolDefinitions = [
 
 async function execute(group, name, args, signal, options) {
   const offline = group === 'read' && isOfflineRead(args) || group === 'search' && args.action === 'inventory';
-  const root = args.project ? dirname(args.project) : options.root;
-  if (group === 'performance') return performance(args, root, signal);
+  const root = options.receiptRoot ?? (args.project ? dirname(args.project) : options.root);
+  if (group === 'performance') return performance(args, options.root, signal);
   if (group === 'build' && args.action === 'diagnose_log') {
     if (Object.keys(args).some(key => !['logPath', 'action'].includes(key))) throw new TypeError('diagnose_log only accepts logPath');
     args.logPath = await localPath(args.logPath, options.root);
@@ -74,7 +102,7 @@ export async function callTool(name, input, options = {}) {
     const group = groups.get(name);
     if (!group) throw new TypeError('Unknown UE4.27 tool');
     context.command = group;
-    const { root = process.cwd(), timeout = group === 'build' || group === 'bridge' ? 1800000 : 150000, outputLimit = 1048576, signal: interrupt } = options;
+    const { root, engineRoot, timeout = group === 'build' || group === 'bridge' ? 1800000 : 150000, outputLimit = 1048576, signal: interrupt } = options;
     if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 3600000) throw new RangeError('timeout must be between 1 and 3600000 milliseconds');
     if (!Number.isSafeInteger(outputLimit) || outputLimit < 4096 || outputLimit > 16777216) throw new RangeError('outputLimit must be between 4096 and 16777216 bytes');
     if (options.artifactRoot !== undefined && !options.manifest) throw new TypeError('artifactRoot requires a manifest');
@@ -89,19 +117,30 @@ export async function callTool(name, input, options = {}) {
     if (group === 'search') args.action ??= 'assets';
     if (group === 'read' && args.asset !== undefined && (args.target !== undefined || args.action === 'discover')) throw new TypeError('Use target for discovery. Choose either asset or target for a structure read');
     if (group === 'read' && args.recipe === 'blueprint.structure' && args.content === undefined) args.content = args.recipe;
-    const localRoot = await localPath(root);
-    if (!(await stat(localRoot)).isDirectory()) throw new TypeError('root must be a directory');
+    const localRoot = root !== undefined ? await localPath(root) : undefined;
+    if (localRoot !== undefined && !(await stat(localRoot)).isDirectory()) throw new TypeError('root must be a directory');
     const needsProject = !(group === 'read' && isOfflineRead(args) || group === 'build' && args.action === 'diagnose_log' || group === 'performance');
+    let receiptRoot = localRoot;
     if (needsProject || args.project !== undefined) {
       const project = await projectPath(args.project, localRoot);
+      receiptRoot = dirname(project);
       // Preserve a historical receipt’s exact project identity after validating the actual path.
-      args.project = group === 'read' && typeof args.source?.project === 'string' && isAbsolute(args.source.project) && !relative(project, args.source.project)
+      args.project = group === 'read' && typeof args.source?.project === 'string' && isStrictAbsolute(args.source.project) && !relative(project, args.source.project)
         ? args.source.project : project;
+    } else if (group === 'read' && args.source !== undefined && localRoot === undefined) {
+      const sourceProject = await projectPath(args.source?.project, undefined);
+      receiptRoot = dirname(sourceProject);
+    }
+    const acceptsEngineRoot = group === 'bridge' && ['check', 'prepare', 'deploy'].includes(args.action)
+      || group === 'build' && ['plan', 'compile'].includes(args.action);
+    if (acceptsEngineRoot && args.engineRoot === undefined && engineRoot !== undefined) {
+      args.engineRoot = engineRoot;
     }
     for (const key of ['engineRoot', 'cacheRoot', 'expectedPluginPath']) {
       if (args[key] === undefined) continue;
-      if (!isAbsolute(args[key])) throw new TypeError(`${key} must be an absolute path`);
-      args[key] = await localPath(args[key], localRoot, { allowMissing: key !== 'engineRoot' });
+      if (!isStrictAbsolute(args[key])) throw new TypeError(`${key} must be an absolute local drive path`);
+      args[key] = await localPath(args[key], undefined, { allowMissing: key !== 'engineRoot' });
+      if (key === 'engineRoot' && !(await stat(args[key])).isDirectory()) throw new TypeError('engineRoot must be a directory');
     }
     if (args.project) context.project = args.project;
     if (args.session) context.session = args.session;
@@ -109,7 +148,7 @@ export async function callTool(name, input, options = {}) {
     if (args.asset ?? args.target) context.target = args.asset ?? args.target;
     if (args.requestId) context.requestId = args.requestId;
     signal.throwIfAborted();
-    const result = await execute(group, name, args, signal, { ...options, root: localRoot });
+    const result = await execute(group, name, args, signal, { ...options, root: localRoot, receiptRoot, engineRoot });
     return formatResult(context, outcome(result, group), result, maxBytes);
   } catch (error) {
     return formatResult(context, failure(error, signal), undefined, maxBytes);

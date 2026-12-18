@@ -49,6 +49,64 @@ function isSafeString(value, max = 512) {
   return typeof value === 'string' && value.length > 0 && value.length <= max && !CONTROL_C0.test(value);
 }
 
+function isLocalAbsolutePath(value) {
+  if (typeof value !== 'string' || !value.trim() || CONTROL_C0.test(value)) return false;
+  if (process.platform === 'win32') return /^[a-z]:[\\/]/i.test(value) && !value.slice(2).includes(':');
+  return path.isAbsolute(value);
+}
+
+async function safeEnginePath(p) {
+  if (!isLocalAbsolutePath(p)) {
+    throw Object.assign(new Error(`Invalid local path: ${p}`), { code: CODES.unsafePath });
+  }
+  let cursor = path.resolve(p);
+  let canonical;
+  for (;;) {
+    const parent = path.dirname(cursor);
+    let info;
+    try { info = await fs.lstat(cursor); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (info) {
+      if (info.isSymbolicLink()) {
+        throw Object.assign(new Error(`Symbolic link or junction refused: ${cursor}`), { code: CODES.unsafePath });
+      }
+      if (parent !== cursor) {
+        const actual = canonical ?? await fs.realpath(cursor);
+        canonical = await fs.realpath(parent);
+        const expected = path.join(canonical, path.basename(cursor));
+        const comparable = v => process.platform === 'win32' ? path.normalize(v).toLowerCase() : path.normalize(v);
+        if (comparable(actual) !== comparable(expected)) {
+          throw Object.assign(new Error(`Symbolic link or junction refused: ${cursor}`), { code: CODES.unsafePath });
+        }
+      }
+    } else canonical = undefined;
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+}
+
+export async function resolveBuildEngineRoot(args, deps = {}) {
+  const registry = deps.registryEngine ?? defaultRegistryEngine;
+  const projectData = JSON.parse(await fs.readFile(args.project, 'utf8'));
+  const raw = args.engineRoot ?? await registry(String(projectData.EngineAssociation ?? ''));
+  if (!raw) return { engineRoot: null, buildBat: null, error: null };
+  if (!isLocalAbsolutePath(raw)) {
+    return { engineRoot: null, buildBat: null, error: { code: CODES.unsafePath, message: `Engine root must be a local absolute drive path: ${raw}` } };
+  }
+  try {
+    await safeEnginePath(raw);
+  } catch (error) {
+    return { engineRoot: null, buildBat: null, error: { code: error.code ?? CODES.unsafePath, message: error.message } };
+  }
+  let info;
+  try { info = await fs.lstat(raw); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  if (info && !info.isDirectory()) {
+    return { engineRoot: null, buildBat: null, error: { code: CODES.invalidEngine, message: `Engine root must be a directory: ${raw}` } };
+  }
+  const engineRoot = info ? await fs.realpath(raw) : raw;
+  const buildBat = path.join(engineRoot, 'Engine', 'Build', 'BatchFiles', 'Build.bat');
+  return { engineRoot, buildBat, error: null };
+}
+
 export function parseBuildParams(input) {
   const value = snapshot(input, 0, 'build params', 16);
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('invalid build arguments');
@@ -60,13 +118,13 @@ export function parseBuildParams(input) {
   if (!ACTIONS.includes(action)) throw new TypeError('invalid build action');
 
   if (action === 'diagnose_log') {
-    if (!isSafeString(value.logPath, 1024) || !path.isAbsolute(value.logPath)) {
+    if (!isSafeString(value.logPath, 1024) || !isLocalAbsolutePath(value.logPath)) {
       throw new TypeError('diagnose_log requires an absolute logPath');
     }
     return { action, logPath: value.logPath };
   }
 
-  if (!isSafeString(value.project, 1024) || !path.isAbsolute(value.project) || path.extname(value.project).toLowerCase() !== '.uproject') {
+  if (!isSafeString(value.project, 1024) || !isLocalAbsolutePath(value.project) || path.extname(value.project).toLowerCase() !== '.uproject') {
     throw new TypeError('project must be an absolute .uproject path');
   }
   if (action === 'check') {
@@ -85,7 +143,7 @@ export function parseBuildParams(input) {
     throw new TypeError('invalid build target');
   }
   if (value.session !== undefined && !isSafeString(value.session, 128)) throw new TypeError('invalid build session');
-  if (value.engineRoot !== undefined && (!isSafeString(value.engineRoot, 1024) || !path.isAbsolute(value.engineRoot))) {
+  if (value.engineRoot !== undefined && (!isSafeString(value.engineRoot, 1024) || !isLocalAbsolutePath(value.engineRoot))) {
     throw new TypeError('engineRoot must be absolute');
   }
   for (const flag of ['headerChanged', 'skipStaticCheck', 'closeEditor', 'reopenEditor']) {
@@ -132,7 +190,6 @@ export async function discoverTargets(projectPath) {
 
 async function defaultRegistryEngine(association) {
   if (!association || process.platform !== 'win32') return null;
-  if (path.isAbsolute(association)) return association;
   return registryEngine(association);
 }
 
@@ -218,8 +275,18 @@ async function runBuild(args, deps, signal, lock) {
     logDir: deps.logDir ?? path.join(os.tmpdir(), 'ue427-build-logs'),
   };
 
-  const projectData = JSON.parse(await fs.readFile(args.project, 'utf8'));
-  const engineRoot = args.engineRoot ?? await ops.registryEngine(String(projectData.EngineAssociation ?? ''));
+  const resolvedEngine = await resolveBuildEngineRoot(args, deps);
+  if (resolvedEngine.error) {
+    return {
+      action: args.action,
+      ok: false,
+      stage: 'preflight',
+      route: 'blocked',
+      errorCode: resolvedEngine.error.code,
+      message: resolvedEngine.error.message,
+    };
+  }
+  const { engineRoot, buildBat } = resolvedEngine;
   const targets = await discoverTargets(args.project);
   const projectBase = path.basename(args.project, path.extname(args.project));
 
@@ -290,7 +357,6 @@ async function runBuild(args, deps, signal, lock) {
     blockedReason = 'live_coding_requires_running_editor_target';
   }
 
-  const buildBat = engineRoot ? path.join(engineRoot, 'Engine', 'Build', 'BatchFiles', 'Build.bat') : null;
   const ubtArgs = [selectedTarget, args.platform, args.configuration, `-Project=${args.project}`, '-WaitMutex', '-FromMsBuild'];
 
   const plan = {
@@ -375,6 +441,25 @@ async function runBuild(args, deps, signal, lock) {
         message: 'UE4.27 EngineAssociation not found; supply engineRoot.',
         plan,
       };
+    }
+    if (!deps.runProcess) {
+      try {
+        await safeEnginePath(engineRoot);
+        const rootInfo = await fs.lstat(engineRoot);
+        if (!rootInfo.isDirectory()) throw Object.assign(new Error(`Engine root must be a directory: ${engineRoot}`), { code: CODES.invalidEngine });
+        await safeEnginePath(buildBat);
+        const batInfo = await fs.lstat(buildBat);
+        if (!batInfo.isFile()) throw Object.assign(new Error(`Build.bat is not a regular file: ${buildBat}`), { code: CODES.invalidEngine });
+      } catch (error) {
+        return {
+          action: 'compile',
+          ok: false,
+          stage: 'preflight',
+          errorCode: error.code === CODES.unsafePath ? CODES.unsafePath : CODES.invalidEngine,
+          message: error.code === 'ENOENT' ? `Missing engine directory or Build.bat at ${buildBat}` : error.message,
+          plan,
+        };
+      }
     }
 
     signal?.throwIfAborted();

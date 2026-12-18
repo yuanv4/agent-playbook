@@ -16,7 +16,7 @@ import { rejectLive, liveRefusal } from '../live-policy.mjs';
 import { CODES } from '../errors.mjs';
 import { OPERATION_CAPABILITIES } from '../contract/wire.mjs';
 import { PLAY_MUTATING_ACTIONS } from '../play-control.mjs';
-import { BUILD_READ_ACTIONS, parseBuildParams, runBuildTool } from '../build-runner.mjs';
+import { BUILD_READ_ACTIONS, parseBuildParams, resolveBuildEngineRoot, runBuildTool } from '../build-runner.mjs';
 import { batchEffects, blueprintBatchCapabilities } from '../blueprint-batch.mjs';
 import { planRead, executeRead } from '../reading/reader.mjs';
 export { readArguments, isOfflineRead, planRead } from '../reading/reader.mjs';
@@ -103,12 +103,19 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       const parsed = parseBuildParams(args);
       const readOnly = BUILD_READ_ACTIONS.includes(parsed.action);
       if (!readOnly) await assertWritable({ toolName, operation: 'build', action: parsed.action });
+      const enginePreview = !readOnly
+        ? await resolveBuildEngineRoot(parsed, buildDependencies).catch(() => ({ engineRoot: null, buildBat: null, error: null }))
+        : undefined;
+      if (enginePreview?.error) {
+        return { action: parsed.action, ok: false, stage: 'preflight', route: 'blocked', errorCode: enginePreview.error.code, message: enginePreview.error.message };
+      }
       await authorize({
         toolName, operation: 'build', action: parsed.action, viewOnly: readOnly, signal,
+        ...(enginePreview ? { resolvedEngineRoot: enginePreview.engineRoot, buildBat: enginePreview.buildBat } : {}),
         denial: 'UE4.27 build operation not approved',
         reason: readOnly
           ? `Inspect UE4.27 build configuration, static C++ invariants, or build logs (${parsed.action}). Read-only.`
-          : `Compile UE4.27 project ${parsed.project} (target=${parsed.target ?? 'auto'}, platform=${parsed.platform}, config=${parsed.configuration}).` +
+          : `Compile UE4.27 project ${parsed.project} (target=${parsed.target ?? 'auto'}, platform=${parsed.platform}, config=${parsed.configuration}, engine=${enginePreview?.engineRoot ?? 'unresolved'}).` +
             (parsed.closeEditor ? ` Request a normal Editor exit before UBT${parsed.reopenEditor ? ' and reopen after success' : ''}.` : ''),
       });
       return runBuildTool(parsed, { ...buildDependencies, editorRequest }, { signal });

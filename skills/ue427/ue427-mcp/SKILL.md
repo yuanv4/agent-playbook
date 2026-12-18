@@ -7,7 +7,7 @@ description: 在 Magpie、DSH、Codex、Claude Code 或 Antigravity 中注册、
 
 所有宿主共用同一个本地 stdio MCP 服务。完整环境变量、10 个工具分工与确认边界见 [MCP 配置与边界参考](references/mcp-guide.md)。
 
-1. **核对服务注册**：使用 Node.js 22.19+（22 系列）或 24+ 启动 `dist/mcp/bin/server.mjs`（或解包后的 `bin/server.mjs`）绝对路径。在环境设置工作目录 `UE427_ROOT`；需要连接 Editor 时经授权设置 `UE427_IPC=1`；使用编译查询配方时按需设置 `UE427_MANIFEST` 与 `UE427_ARTIFACT_ROOT`。
+1. **核对服务注册**：使用 Node.js 22.19+（22 系列）或 24+ 启动 `dist/mcp/bin/server.mjs`（或解包后的 `bin/server.mjs`）绝对路径。按需设置默认引擎目录 `UE427_ROOT`；需要连接 Editor 时经授权设置 `UE427_IPC=1`；使用编译查询配方时按需设置 `UE427_MANIFEST` 与 `UE427_ARTIFACT_ROOT`。
 2. **离线自检**：用宿主工具清单确认 `ue427_*` 工具及输入 schema，先调用 `ue427_read` 并传 `{"action":"discover"}` 查看离线读取目录。工具缺失时检查 Magpie 或宿主的 MCP 注册状态。
-3. **运行态握手**：需要实时观测时，先通过 `ue427_bridge` 核实项目、实际加载的桥和 `session`。后续请求沿用该项目与会话，路径须在工作目录边界内。
+3. **运行态握手**：需要实时观测时，传目标 `.uproject` 绝对路径调用 `ue427_bridge` 核实项目、实际加载的桥和 `session`。后续请求沿用该项目与会话，回执、资产盘点与截图路径须在项目目录内。
 4. **确认与回查**：加载、写入或运行控制需要用户在宿主的 MCP 表单逐步确认；缺少表单支持或拒绝会阻止执行。结果不明时用 `ue427_lookup` 按原项目、会话和 `requestId` 回查，禁止自动重放有副作用操作。

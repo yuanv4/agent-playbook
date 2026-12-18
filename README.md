@@ -19,7 +19,7 @@ npm run build
 npm pack ./dist/mcp --ignore-scripts
 ```
 
-按[注册指南](docs/mcp.md#注册服务)在 Magpie 或宿主配置 `node` 与 `dist/mcp/bin/server.mjs` 的绝对路径，设置 `UE427_ROOT`，用[离线发现](docs/mcp.md#离线使用)验证连接。访问 Editor 需显式开启 `UE427_IPC=1`，加载和写入还需[逐步确认](docs/mcp.md#连接-editor-与确认操作)。
+按[注册指南](docs/mcp.md#注册服务)在 Magpie 或宿主配置 `node` 与 `dist/mcp/bin/server.mjs` 的绝对路径，按需设置默认引擎目录 `UE427_ROOT`，用[离线发现](docs/mcp.md#离线使用)验证连接。访问 Editor 需显式开启 `UE427_IPC=1`，加载和写入还需[逐步确认](docs/mcp.md#连接-editor-与确认操作)。
 
 ## 技能库
 

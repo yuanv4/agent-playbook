@@ -1,12 +1,11 @@
 import { lstat, opendir } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
 import { INVENTORY_LIMITS } from '../../src/asset-inventory.mjs';
 import { analyzePerformanceEvidence, summarizeFrameCsv } from '../../src/performance-evidence.mjs';
-import { inside, localPath, readBytes, utf8 } from './files.mjs';
+import { inside, isStrictAbsolute, localPath, readBytes, utf8 } from './files.mjs';
 
 async function readLocal(file, root, limit, signal) {
   signal?.throwIfAborted();
-  if (!isAbsolute(root)) throw new TypeError('Expected an absolute input root');
+  if (root !== undefined && !isStrictAbsolute(root)) throw new TypeError('Expected an absolute input root');
   const bytes = await readBytes(await localPath(file, root), limit, signal);
   signal?.throwIfAborted();
   return bytes;
@@ -16,12 +15,13 @@ export function offlineIO(root) {
   const visited = new Set();
   return {
     async readReceipt(file, { signal, maxInputBytes }) {
+      if (typeof root !== 'string' || !isStrictAbsolute(root)) throw new TypeError('Expected an absolute input root');
       if (!Number.isSafeInteger(maxInputBytes) || maxInputBytes < 0 || maxInputBytes > INVENTORY_LIMITS.maxInputBytes) throw new RangeError('Invalid receipt input budget');
       return utf8(await readLocal(file, root, maxInputBytes, signal));
     },
     async listDirectory(directory, { rootPath, signal }) {
       signal?.throwIfAborted();
-      if (!isAbsolute(root) || !inside(root, rootPath) || !inside(rootPath, directory)) throw new TypeError('Path outside inventory root');
+      if (!isStrictAbsolute(root) || !inside(root, rootPath) || !inside(rootPath, directory)) throw new TypeError('Path outside inventory root');
       const path = await localPath(directory, root);
       const info = await lstat(path, { bigint: true });
       if (!info.isDirectory()) throw new TypeError('Expected an inventory directory');

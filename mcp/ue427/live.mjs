@@ -1,5 +1,8 @@
+import { stat } from 'node:fs/promises';
 import { createUE427Service } from '../../src/core/index.js';
 import { lookupEditorRequest } from '../../src/client.js';
+import { manageBridge as defaultManageBridge } from '../../src/bridge-manager.js';
+import { isStrictAbsolute, localPath } from './files.mjs';
 import { queryResolver } from './query.mjs';
 import { effectPolicy } from './policy.mjs';
 
@@ -27,7 +30,17 @@ export async function executeLive(group, name, args, signal, options) {
       group === 'play' && req.request.play.action === action && req.effects.modify === false),
     assertWritable: () => false,
   };
-  const service = createUE427Service({ editorRequest: options.editorRequest, manageBridge: options.manageBridge, policy, buildDependencies: options.buildDependencies,
+  const baseManageBridge = options.manageBridge ?? defaultManageBridge;
+  const manageBridge = options.engineRoot
+    ? async (bridgeArgs, bridgeOpts) => {
+      if (bridgeArgs.engineRoot !== undefined) return baseManageBridge(bridgeArgs, bridgeOpts);
+      if (!isStrictAbsolute(options.engineRoot)) throw new TypeError('engineRoot must be an absolute local drive path');
+      const resolvedEngine = await localPath(options.engineRoot);
+      if (!(await stat(resolvedEngine)).isDirectory()) throw new TypeError('engineRoot must be a directory');
+      return baseManageBridge({ ...bridgeArgs, engineRoot: resolvedEngine }, bridgeOpts);
+    }
+    : options.manageBridge;
+  const service = createUE427Service({ editorRequest: options.editorRequest, manageBridge, policy, buildDependencies: options.buildDependencies,
     prepareQuery: queryResolver(options, args.session) });
   return service.execute(name, args, { signal });
 }

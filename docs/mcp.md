@@ -6,22 +6,22 @@ DSH、Codex、Claude Code、Antigravity 等宿主均共用同一个本地 stdio 
 
 ## 注册服务
 
-使用 Node.js 22.19+（22 系列）或 24+。从仓库根运行 `npm run build`，入口为 `dist/mcp/bin/server.mjs`。独立 MCP 包解压后用 `bin/server.mjs`。按宿主选一条命令，把工作目录和入口换成实际绝对路径。
+使用 Node.js 22.19+（22 系列）或 24+。从仓库根运行 `npm run build`，入口为 `dist/mcp/bin/server.mjs`。独立 MCP 包解压后用 `bin/server.mjs`。单个 MCP 实例可跨多个 UE 项目复用；按宿主选一条命令，把引擎目录（可选）和入口换成实际绝对路径。
 
 ```powershell
-codex mcp add --env "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp/bin/server.mjs"
-claude mcp add --transport stdio ue427 --env "UE427_ROOT=C:/Projects/Demo" -- node "C:/Playbook/dist/mcp/bin/server.mjs"
-agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp/bin/server.mjs"
+codex mcp add --env "UE427_ROOT=C:/UE_4.27" ue427 -- node "C:/Playbook/dist/mcp/bin/server.mjs"
+claude mcp add --transport stdio ue427 --env "UE427_ROOT=C:/UE_4.27" -- node "C:/Playbook/dist/mcp/bin/server.mjs"
+agy mcp add -e "UE427_ROOT=C:/UE_4.27" ue427 -- node "C:/Playbook/dist/mcp/bin/server.mjs"
 ```
 
 若宿主在 `PATH` 中找不到 `node`，改用其绝对路径。注册与状态检查见 [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)、[Claude Code](https://code.claude.com/docs/en/mcp) 和 [Antigravity](https://antigravity.google/docs/mcp/?tab=cli)。
 
 | 服务进程环境变量 | 用途 |
 | --- | --- |
-| `UE427_ROOT` | 必填。已存在的绝对工作目录，通常取项目根目录。离线发现也要设置。 |
-| `UE427_IPC` | 仅 `1` 允许访问 Editor。紧跟 `UE427_ROOT` 参数再加 `--env UE427_IPC=1`（Antigravity 用 `-e UE427_IPC=1`）。 |
-| `UE427_MANIFEST` | 可选。宿主提供的已批准查询产物清单，允许位于工作目录外。 |
-| `UE427_ARTIFACT_ROOT` | 仅配合 `UE427_MANIFEST` 使用。默认取清单父目录，允许位于工作目录外。 |
+| `UE427_ROOT` | 可选。已存在的 UE4.27 引擎安装绝对目录，作为 `ue427_bridge`（`check`/`prepare`/`deploy`）与 `ue427_build`（`plan`/`compile`）的默认 `engineRoot`；未设置时按 `.uproject` 的 `EngineAssociation` 查注册表。 |
+| `UE427_IPC` | 仅 `1` 允许访问 Editor。紧跟环境参数再加 `--env UE427_IPC=1`（Antigravity 用 `-e UE427_IPC=1`）。 |
+| `UE427_MANIFEST` | 可选。宿主提供的已批准查询产物清单（绝对路径）。 |
+| `UE427_ARTIFACT_ROOT` | 仅配合 `UE427_MANIFEST` 使用（绝对路径）。默认取清单父目录。 |
 
 ## 工具与参数
 
@@ -44,11 +44,11 @@ agy mcp add -e "UE427_ROOT=C:/Projects/Demo" ue427 -- node "C:/Playbook/dist/mcp
 
 用 `ue427_read` 查询目录，无需项目或 Editor。省略 `target`，传 `{"action":"discover"}` 取索引，或用 `{"action":"discover","content":"blueprint.structure"}` 直接取该主题的参数和示例。带 `target` 的属性发现会访问 Editor。
 
-- 相对**项目路径**、日志与性能文件路径从 `UE427_ROOT` 解析，显式引擎与缓存路径须为绝对路径，均受工作目录约束。自动选择项目要求根目录下恰有一个 `.uproject`。`ue427_lookup` 必须传原项目。
+- **项目路径**、日志与性能文件路径，以及显式 `engineRoot`/`cacheRoot`/`expectedPluginPath` 均须传绝对路径；离线回执、资产盘点与截图限制在目标 `.uproject` 所在项目目录内。`ue427_lookup` 必须传原项目。
 - **续读**时原样传回 `source`，保留内容和选择条件。若有 `nextCursor`，将它传给 `cursor`。[固定蓝图结构](#分段读取大型蓝图)用 `projection`。编辑前重新读取当前值。
 - **盘点资产**用 `ue427_search` 的 `inventory`。`roots` 指定项目内绝对目录，例如 `[{"directory":"C:/Projects/Demo/Content","mountPath":"/Game"}]`。跳过链接子目录，拒绝越界、链接根及重叠目录。查 `coverage.reasons`、`coverage.truncated` 和 `counts.omittedEntries`。
-- **诊断构建**用 `ue427_build`，传 `{"action":"diagnose_log","logPath":"logs/build.log"}`。诊断成功后仍须查 `succeeded` 和 `firstCausalError`。`plan` 可检查本机进程，不接收 `session`。
-- **核验性能**用 `ue427_performance`，传 `csv`、`log`、`metadata` 及可选 `observationLog`。已有调用可省略 `action`，默认 `verify`。只有 CSV 时传 `{"action":"summarize","csv":"sample.csv","trimEdgeMs":1000}`，获取帧耗分位数、帧预算和长帧分布。CSV 摘要只描述本文件的观测，环境身份和收益需配套证据。
+- **诊断构建**用 `ue427_build`，传 `{"action":"diagnose_log","logPath":"C:/Projects/Demo/Saved/Logs/build.log"}`。诊断成功后仍须查 `succeeded` 和 `firstCausalError`。`plan` 可检查本机进程，不接收 `session`。
+- **核验性能**用 `ue427_performance`，传绝对路径 `csv`、`log`、`metadata` 及可选 `observationLog`。已有调用可省略 `action`，默认 `verify`。只有 CSV 时传 `{"action":"summarize","csv":"C:/Projects/Demo/Saved/Profiling/sample.csv","trimEdgeMs":1000}`，获取帧耗分位数、帧预算和长帧分布。CSV 摘要只描述本文件的观测，环境身份和收益需配套证据。
 
 ## 查编辑参数和预检请求
 

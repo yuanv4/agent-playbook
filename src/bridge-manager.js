@@ -13,6 +13,11 @@ const abort = signal => { if (signal?.aborted) throw Object.assign(new Error('Op
 const pathInfo = async p => { try { return await fs.lstat(p); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
 const exists = async p => !!await pathInfo(p);
 const json = async p => JSON.parse(await fs.readFile(p, 'utf8'));
+function isLocalAbsolutePath(value) {
+  if (typeof value !== 'string' || !value.trim() || /[\x00-\x1f\x7f-\x9f]/.test(value)) return false;
+  if (process.platform === 'win32') return /^[a-z]:[\\/]/i.test(value) && !value.slice(2).includes(':');
+  return path.isAbsolute(value);
+}
 
 // Reject all links, not just links known to escape. Never follow a junction during copying.
 async function safePath(p) {
@@ -148,8 +153,8 @@ export function createBridgeManager(overrides = {}) {
     }
     try {
       if (!['check', 'prepare', 'deploy'].includes(action)) fail(CODES.invalidArgs, 'action must be check, prepare, or deploy');
-      if (typeof args.project !== 'string' || !path.isAbsolute(args.project) || path.extname(args.project).toLowerCase() !== '.uproject') fail(CODES.invalidArgs, 'project must be an absolute .uproject path');
-      for (const key of ['engineRoot', 'cacheRoot']) if (args[key] !== undefined && (typeof args[key] !== 'string' || !path.isAbsolute(args[key]))) fail(CODES.invalidArgs, key + ' must be absolute');
+      if (typeof args.project !== 'string' || !isLocalAbsolutePath(args.project) || path.extname(args.project).toLowerCase() !== '.uproject') fail(CODES.invalidArgs, 'project must be an absolute .uproject path');
+      for (const key of ['engineRoot', 'cacheRoot']) if (args[key] !== undefined && (typeof args[key] !== 'string' || !isLocalAbsolutePath(args[key]))) fail(CODES.invalidArgs, key + ' must be absolute');
       for (const key of ['closeEditor', 'reopenEditor']) if (args[key] !== undefined && typeof args[key] !== 'boolean') fail(CODES.invalidArgs, key + ' must be boolean');
       abort(signal);
       await safePath(args.project);
@@ -160,7 +165,8 @@ export function createBridgeManager(overrides = {}) {
       let detected;
       if (!args.engineRoot) detected = await ops.registryEngine(String(projectData.EngineAssociation ?? ''));
       const root = args.engineRoot || detected;
-      if (!root || !path.isAbsolute(root)) fail(CODES.engineNotFound, 'EngineAssociation not found in registry; supply engineRoot');
+      if (!root) fail(CODES.engineNotFound, 'EngineAssociation not found in registry; supply engineRoot');
+      if (!isLocalAbsolutePath(root)) fail(CODES.unsafePath, 'Engine root must be an absolute local drive path');
       await safePath(root);
       const engineRoot = await fs.realpath(root);
       const version = await json(path.join(engineRoot, 'Engine/Build/Build.version'));

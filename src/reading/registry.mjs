@@ -293,9 +293,9 @@ export function readCatalog(content) {
     if (spec.analysis && spec.relatedSources) properties.relatedSources = readParameters.properties.relatedSources;
     const contentRecipes = Object.entries(selectedRecipes).filter(([, recipe]) => recipe.content === id).map(([name]) => name);
     if (contentRecipes.length) properties.recipe = { type: 'string', enum: contentRecipes };
-    const exampleSource = { receiptPath: 'C:/Receipts/example.json', project: 'C:/Project/Project.uproject', asset: '/Game/Example/Asset.Asset', session: 'expected-session', build: BUILD_ID, requestId: 'expected-request-id', operation: spec.operation, view: spec.view, selection: {} };
+    const exampleSource = { receiptPath: 'C:/Project/Saved/UE427EditorBridge/example.json', project: 'C:/Project/Project.uproject', asset: '/Game/Example/Asset.Asset', session: 'expected-session', build: BUILD_ID, requestId: 'expected-request-id', operation: spec.operation, view: spec.view, selection: {} };
     if (['discover_registry', 'cached_registry_subpaths'].includes(spec.operation)) Object.assign(exampleSource, { asset: '/Game/Example', selection: { packagePath: '/Game/Example', recursive: false } });
-    const offlineExample = { content: id, source: exampleSource, ...(spec.mode === 'pair' ? { relatedSources: [{ ...exampleSource, receiptPath: 'C:/Receipts/after.json', requestId: 'after-request-id' }] } : {}), ...(spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map(key => [key, 'Example'])) } : {}) };
+    const offlineExample = { content: id, source: exampleSource, ...(spec.mode === 'pair' ? { relatedSources: [{ ...exampleSource, receiptPath: 'C:/Project/Saved/UE427EditorBridge/after.json', requestId: 'after-request-id' }] } : {}), ...(spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map(key => [key, 'Example'])) } : {}) };
     if (spec.native) delete properties.cursor;
     for (const key of Object.keys(properties)) {
       if (['content', 'action', 'selector', 'recipe'].includes(key)) continue;

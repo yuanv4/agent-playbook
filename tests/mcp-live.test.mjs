@@ -105,3 +105,16 @@ test('independent lookups retrieve only the original request across a session ch
   writeFileSync(output, JSON.stringify({ ...receipt, status: 'failed' }));
   await lookup('failed');
 });
+
+test('Invalid or relative manifest path in no-root mode emits uniform query_artifact_mismatch diagnostic', async t => {
+  const { project, ready, disk } = fixture(t);
+  const res = await callTool('ue427_read', { project, session: 's', content: 'blueprint', target: '/Game/Test' }, {
+    ipc: true,
+    manifest: 'relative-manifest.json',
+    manageBridge: () => disk,
+    editorRequest: () => ({ report: ready, receiptPath: 'r.json', elapsedMs: 1 }),
+  });
+  assert.equal(res.category, 'unavailable', res.json);
+  const body = JSON.parse(res.json);
+  assert.equal(body.code, 'query_artifact_mismatch');
+});

@@ -76,7 +76,8 @@ export function parseRuntimeInspectParams(input) {
     const allowed = ['action', 'output_path', 'target', 'overwrite'];
     const extra = Object.keys(value).filter((k) => !allowed.includes(k));
     if (extra.length > 0) fail(`invalid runtime inspect screenshot fields: unexpected key(s) ${extra.join(', ')}; allowed keys: ${allowed.join(', ')}`);
-    if (typeof value.output_path !== 'string' || !value.output_path || value.output_path.length > 512 || !isAbsolute(value.output_path) || !value.output_path.toLowerCase().endsWith('.png') || CONTROL_C0.test(value.output_path)) {
+    const strictAbs = typeof value.output_path === 'string' && (process.platform === 'win32' ? /^[a-z]:[\\/]/i.test(value.output_path) && !value.output_path.slice(2).includes(':') : isAbsolute(value.output_path));
+    if (typeof value.output_path !== 'string' || !value.output_path || value.output_path.length > 512 || !strictAbs || !value.output_path.toLowerCase().endsWith('.png') || CONTROL_C0.test(value.output_path)) {
       fail(`invalid runtime inspect output_path: must be an absolute .png file path (got ${JSON.stringify(value.output_path)})`);
     }
     if (value.target !== undefined && !['auto', 'editor', 'pie'].includes(value.target)) {

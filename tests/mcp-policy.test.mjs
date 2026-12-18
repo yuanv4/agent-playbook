@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { fixture } from './mcp-fixture.mjs';
 
@@ -224,4 +224,78 @@ test('an explicit Live Coding request with reflected header changes cannot switc
   assert.deepEqual(calls, []);
   assert.equal(probe.mock.callCount(), 0);
   assert.equal(close.mock.callCount(), 0);
+});
+
+test('screenshot re-verifies target path after confirmation, rejects drive-less paths, and canonicalizes output_path', async t => {
+  const { invoke, calls, dir, deps } = fixture(t, { ipc: true });
+  const shotsDir = join(dir, 'Shots');
+  const escapeDir = join(dir, '..', 'escape-shots-' + Date.now());
+  mkdirSync(shotsDir);
+  mkdirSync(escapeDir);
+  t.after(() => rmSync(escapeDir, { recursive: true, force: true }));
+
+  // Drive-less root paths are rejected on Windows.
+  if (process.platform === 'win32') {
+    for (const bad of ['/Shots/a.png', '\\Shots\\a.png', 'D:a.png', '\\\\server\\share\\a.png']) {
+      await invoke('ue427_inspect_runtime', { action: 'screenshot', ...editor, output_path: bad }, 'invalid');
+    }
+    assert.deepEqual(calls, []);
+  }
+
+  // Swapping parent directory to a junction during confirmation is caught before dispatch.
+  const target = join(shotsDir, 'capture.png');
+  const originalConfirm = deps.confirm;
+  deps.confirm = async (prompt, signal) => {
+    rmSync(shotsDir, { recursive: true, force: true });
+    symlinkSync(escapeDir, shotsDir, 'junction');
+    return originalConfirm(prompt, signal);
+  };
+  await invoke('ue427_inspect_runtime', { action: 'screenshot', ...editor, output_path: target }, 'invalid');
+  assert.deepEqual(calls, []);
+
+  // Valid screenshot sends canonical normalized output_path to Editor.
+  rmSync(shotsDir, { recursive: true, force: true });
+  mkdirSync(shotsDir);
+  deps.confirm = originalConfirm;
+  const sentRequests = [];
+  const origReq = deps.editorRequest;
+  deps.editorRequest = req => { sentRequests.push(req); return origReq(req); };
+  const nonCanonical = join(shotsDir, 'sub', '..', 'clean.png');
+  await invoke('ue427_inspect_runtime', { action: 'screenshot', ...editor, output_path: nonCanonical });
+  const shotReq = sentRequests.find(r => r.operation === 'inspect_runtime');
+  assert.equal(shotReq.runtime.output_path, join(shotsDir, 'clean.png'));
+});
+
+test('compile confirmation displays resolved engineRoot and buildBat and blocks unsafe registry engines before approval', async t => {
+  const { invoke, dir, deps } = fixture(t, { ipc: true });
+  const seenPrompts = [];
+  deps.confirm = prompt => { seenPrompts.push(prompt); return true; };
+  const engineDir = join(dir, 'Engine427');
+  mkdirSync(engineDir);
+  deps.buildDependencies = {
+    logDir: dir,
+    registryEngine: async () => engineDir,
+    findEditorPids: async () => [],
+    runProcess: async () => ({ exitCode: 0, output: 'Build succeeded', timedOut: false }),
+  };
+  const ok = await invoke('ue427_build', { action: 'compile', skipStaticCheck: true });
+  assert.equal(ok.ok, true);
+  assert.equal(seenPrompts.length, 2);
+  assert.equal(seenPrompts[0].resolvedEngineRoot, engineDir);
+  assert.ok(seenPrompts[0].buildBat.endsWith('Build.bat'));
+  assert.ok(seenPrompts[0].reason.includes(engineDir));
+
+  // Unsafe registry engine (junction) is blocked before prompting for approval.
+  const linkEngine = join(dir, 'LinkEngine');
+  symlinkSync(engineDir, linkEngine, 'junction');
+  seenPrompts.length = 0;
+  deps.buildDependencies = {
+    logDir: dir,
+    registryEngine: async () => linkEngine,
+    findEditorPids: async () => [],
+    runProcess: () => assert.fail('UBT should not run'),
+  };
+  const blocked = await invoke('ue427_build', { action: 'compile', skipStaticCheck: true }, 'failed');
+  assert.equal(blocked.result.errorCode, 'unsafe_path');
+  assert.equal(seenPrompts.length, 0);
 });

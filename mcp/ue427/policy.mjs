@@ -1,12 +1,12 @@
-import { isAbsolute, dirname } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { lstat } from 'node:fs/promises';
-import { localPath, resolveLocal } from './files.mjs';
+import { isStrictAbsolute, localPath, resolveLocal } from './files.mjs';
 
 function deny(message) { throw Object.assign(new Error(message), { code: 'approval_denied' }); }
 
 async function screenshotPath(args) {
   const root = dirname(args.project);
-  if (!args.output_path || !isAbsolute(args.output_path)) throw new TypeError('Screenshot requires an absolute PNG path within the project');
+  if (!args.output_path || !isStrictAbsolute(args.output_path)) throw new TypeError('Screenshot requires an absolute PNG path within the project');
   const file = resolveLocal(args.output_path, root);
   let dir = file;
   for (;;) {
@@ -14,8 +14,8 @@ async function screenshotPath(args) {
     if (info) {
       if (dir === file && (!args.overwrite || !info.isFile() || info.nlink > 1)) throw new TypeError('Refusing to replace screenshot target');
       if (dir !== file && !info.isDirectory()) throw new TypeError('Expected a project directory for the screenshot');
-      await localPath(dir, root);
-      return;
+      const verified = await localPath(dir, root);
+      return dir === file ? verified : join(verified, relative(dir, file));
     }
     if (dirname(dir) === dir) throw new TypeError('Missing screenshot parent directory');
     dir = dirname(dir);
@@ -26,7 +26,11 @@ export async function effectPolicy(group, toolName, args, signal, confirm) {
   const { action } = args;
   if (typeof confirm !== 'function') deny('This operation requires explicit confirmation');
   if (group === 'play' && action.endsWith('_stop') && !args.run_id?.trim()) throw new TypeError('Stopping requires the original run_id');
-  if (group === 'inspect' && action === 'screenshot') await screenshotPath(args);
+  let verifiedScreenshot;
+  if (group === 'inspect' && action === 'screenshot') {
+    verifiedScreenshot = await screenshotPath(args);
+    args.output_path = verifiedScreenshot;
+  }
   if (group === 'bridge' && args.closeEditor) throw new TypeError('Bridge deployment cannot close Editors');
   const ask = async (phase, req) => {
     signal.throwIfAborted();
@@ -36,7 +40,11 @@ export async function effectPolicy(group, toolName, args, signal, confirm) {
       signal.addEventListener('abort', abort, { once: true });
     });
     try {
-      const prompt = structuredClone({ phase, args, reason: req.reason, effects: req.effects });
+      const prompt = structuredClone({
+        phase, args, reason: req.reason, effects: req.effects,
+        ...(req.resolvedEngineRoot !== undefined ? { resolvedEngineRoot: req.resolvedEngineRoot } : {}),
+        ...(req.buildBat !== undefined ? { buildBat: req.buildBat } : {}),
+      });
       const allowed = await Promise.race([interrupted, Promise.resolve().then(() => {
         signal.throwIfAborted();
         return confirm(prompt, signal);
@@ -69,6 +77,13 @@ export async function effectPolicy(group, toolName, args, signal, confirm) {
       if (!matches(req)) return false;
       // The manager asks separately for cache, engine, project override and reopen.
       await ask(name, req);
+      if (group === 'inspect' && action === 'screenshot') {
+        const rechecked = await screenshotPath(args);
+        if (relative(verifiedScreenshot, rechecked)) throw new TypeError('Screenshot path changed during confirmation');
+        if (req.request?.runtime?.output_path && relative(rechecked, req.request.runtime.output_path)) {
+          throw new TypeError('Screenshot request path does not match verified target');
+        }
+      }
       if (req.operation === 'create_blueprint' || req.effects?.implicitStructuralCompile || req.effects?.explicitCompile) {
         await ask('blueprint.compile', req);
       }

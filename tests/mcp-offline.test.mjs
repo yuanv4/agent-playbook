@@ -170,3 +170,109 @@ test('Offline core calls avoid editor, bridge, query preparation, builds and wri
   assert.equal(log.succeeded, true);
   assert.equal(unexpected.mock.callCount(), 0);
 });
+
+test('Without a workspace root, receipts stay within the project directory while performance requires absolute paths', async t => {
+  const parent = mkdtempSync(join(tmpdir(), 'ue427-global-offline-'));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const projDir = join(parent, 'GameA');
+  const receiptDir = join(projDir, 'Saved', 'UE427EditorBridge');
+  const outsideDir = join(parent, 'External');
+  mkdirSync(receiptDir, { recursive: true });
+  mkdirSync(outsideDir, { recursive: true });
+  const project = join(projDir, 'GameA.uproject');
+  writeFileSync(project, '{}');
+  const report = { ...dataAsset, project: project.replaceAll('\\', '/'), load_if_needed: false };
+  const insideReceipt = join(receiptDir, 'r.json');
+  writeFileSync(insideReceipt, JSON.stringify(report));
+  const outsideReceipt = join(outsideDir, 'other.json');
+  writeFileSync(outsideReceipt, JSON.stringify(report));
+  const source = { receiptPath: insideReceipt, project: report.project, asset: report.asset, session: report.session,
+    build: report.build_id, requestId: report.request_id, operation: 'inspect', view: report.view, selection: { propertyNames: ['Speed'] } };
+
+  const okRes = await callTool('ue427_read', { content: 'data.asset', fields: ['Speed'], source });
+  assert.equal(okRes.category, 'ok', okRes.json);
+  assert.equal(JSON.parse(okRes.json).result.facts['data.asset'].properties[0].value, 1.5);
+
+  const deniedReceipt = await callTool('ue427_read', { content: 'data.asset', fields: ['Speed'], source: { ...source, receiptPath: outsideReceipt } });
+  assert.equal(deniedReceipt.category, 'failed', deniedReceipt.json);
+  assert.match(JSON.parse(deniedReceipt.json).result.error.message, /outside/);
+
+  const csvPath = join(outsideDir, 'frames.csv');
+  writeFileSync(csvPath, 'FrameTime\n10\n30\n');
+  const perfOk = await callTool('ue427_performance', { action: 'summarize', csv: csvPath, trimEdgeMs: 0 });
+  assert.equal(perfOk.category, 'ok', perfOk.json);
+  assert.equal(JSON.parse(perfOk.json).result.window.p95Ms, 30);
+  const perfRel = await callTool('ue427_performance', { action: 'summarize', csv: 'frames.csv', trimEdgeMs: 0 });
+  assert.equal(perfRel.category, 'invalid');
+});
+
+test('Without a workspace root, forged source.project, relatedSources escape, and malformed receipts fail closed without leaking file contents', async t => {
+  const parent = mkdtempSync(join(tmpdir(), 'ue427-forged-source-'));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const projDir = join(parent, 'GameA');
+  const outsideDir = join(parent, 'Outside');
+  mkdirSync(join(projDir, 'Content'), { recursive: true });
+  mkdirSync(outsideDir, { recursive: true });
+  const project = join(projDir, 'GameA.uproject');
+  writeFileSync(project, '{}');
+  const secretText = 'TOP_SECRET_BANNER_VALUE_12345';
+  const secretFile = join(outsideDir, 'secret.txt');
+  writeFileSync(secretFile, secretText);
+  const nonProject = join(outsideDir, 'fake.txt');
+  writeFileSync(nonProject, '{}');
+  const report = { ...dataAsset, project: project.replaceAll('\\', '/'), load_if_needed: false };
+  const validReceipt = join(projDir, 'r.json');
+  writeFileSync(validReceipt, JSON.stringify(report));
+  const baseSource = {
+    receiptPath: validReceipt, project: report.project, asset: report.asset, session: report.session,
+    build: report.build_id, requestId: report.request_id, operation: 'inspect', view: report.view, selection: { propertyNames: ['Speed'] },
+  };
+
+  // 1. Forging source.project to a non-.uproject or missing .uproject cannot unlock sibling files.
+  for (const forgedProject of [nonProject, join(outsideDir, 'Missing.uproject')]) {
+    const res = await callTool('ue427_read', { content: 'data.asset', fields: ['Speed'], source: { ...baseSource, project: forgedProject, receiptPath: secretFile } });
+    assert.notEqual(res.category, 'ok', res.json);
+    assert.equal(res.json.includes(secretText), false, 'error must not leak target file contents');
+  }
+
+  // 2. Redirected source.project via junction is rejected.
+  const linkDir = join(parent, 'LinkGame');
+  symlinkSync(projDir, linkDir, 'junction');
+  const redirected = await callTool('ue427_read', {
+    content: 'data.asset', fields: ['Speed'],
+    source: { ...baseSource, project: join(linkDir, 'GameA.uproject'), receiptPath: validReceipt },
+  });
+  assert.equal(redirected.category, 'invalid', redirected.json);
+
+  // 3. Malformed JSON receipt inside the project directory must not leak leading file contents in error messages.
+  const badReceipt = join(projDir, 'bad.json');
+  writeFileSync(badReceipt, secretText);
+  const badRes = await callTool('ue427_read', { content: 'data.asset', fields: ['Speed'], source: { ...baseSource, receiptPath: badReceipt } });
+  assert.equal(badRes.category, 'failed', badRes.json);
+  assert.equal(badRes.json.includes(secretText), false, 'malformed JSON error must not leak file text');
+  assert.match(JSON.parse(badRes.json).result.error.message, /receipt JSON invalid/);
+
+  // 4. relatedSources pointing outside the validated project directory is blocked.
+  const outsideReceipt = join(outsideDir, 'after.json');
+  writeFileSync(outsideReceipt, JSON.stringify({ ...report, request_id: 'after-req' }));
+  const relatedEscape = await callTool('ue427_read', {
+    content: 'data.asset', fields: ['Speed'],
+    source: baseSource,
+    relatedSources: [{ ...baseSource, receiptPath: outsideReceipt, requestId: 'after-req' }],
+  });
+  assert.notEqual(relatedEscape.category, 'ok', relatedEscape.json);
+
+  // 5. No-root inventory works inside project directory and rejects outside roots.
+  writeFileSync(join(projDir, 'Content', 'DA_One.uasset'), '');
+  const invOk = await callTool('ue427_search', {
+    action: 'inventory', project,
+    roots: [{ directory: join(projDir, 'Content'), mountPath: '/Game' }],
+  });
+  assert.equal(invOk.category, 'ok', invOk.json);
+  assert.equal(JSON.parse(invOk.json).result.entries.length, 1);
+  const invEscape = await callTool('ue427_search', {
+    action: 'inventory', project,
+    roots: [{ directory: outsideDir, mountPath: '/Game' }],
+  });
+  assert.notEqual(invEscape.category, 'ok', invEscape.json);
+});

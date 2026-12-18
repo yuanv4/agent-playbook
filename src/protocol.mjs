@@ -864,7 +864,13 @@ export function readOfflineObservation(text, expectationFor, source) {
     const request = { ...source.selection, operation: source.operation, view: source.view, project: source.project, asset: ['query', 'read'].includes(source.operation) ? source.asset.split('.')[0] : source.asset, session: source.session };
     const validated = parseOfflineReceipt(text, { request, requestId: source.requestId, build: source.build });
     value = source.operation === 'query' ? validated.result : validated;
-  } else value = JSON.parse(text);
+  } else {
+    try {
+      value = JSON.parse(text);
+    } catch {
+      throw new SyntaxError('receipt JSON invalid');
+    }
+  }
   // Only top-level envelope fields are projected. Malformed nested values within
   // those fields are also copied, so the projection does not bound memory use.
   let header = value;
@@ -884,8 +890,8 @@ function parseReceiptWithBuild(text, expected, expectedBuild, offline = false) {
   let value;
   try {
     value = JSON.parse(text);
-  } catch (error) {
-    throw new SyntaxError(`receipt JSON invalid: ${error instanceof Error ? error.message : String(error)}`);
+  } catch {
+    throw new SyntaxError('receipt JSON invalid');
   }
   return validateReceiptValue(value, expected, expectedBuild, offline);
 }

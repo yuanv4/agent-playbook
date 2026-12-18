@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { createQueryArtifactResolver } from '../../src/reading/query-artifacts.mjs';
 import { queryDiagnostic } from '../../src/reading/query-contract.mjs';
-import { localPath, readBytes, utf8 } from './files.mjs';
+import { localPath, readBytes, resolveLocal, utf8 } from './files.mjs';
 
 function parseManifest(text) {
   const manifest = JSON.parse(text, (_, value) => {
@@ -30,15 +30,15 @@ function parseManifest(text) {
 export function queryResolver(options, session) {
   if (!options.manifest) return createQueryArtifactResolver();
   return async (plan, { signal }) => {
-    const manifestPath = resolve(options.root, options.manifest);
     let entry;
-    const resolver = createQueryArtifactResolver({ manifestPath, async readText(file, { maxInputBytes }) {
-      const text = utf8(await readBytes(await localPath(file), maxInputBytes, signal));
-      const manifest = parseManifest(text);
-      entry = manifest.entries?.find(item => item.recipeId === plan.recipeId && item.queryHash === plan.queryHash);
-      return text;
-    } });
     try {
+      const manifestPath = options.root ? resolve(options.root, options.manifest) : resolveLocal(options.manifest);
+      const resolver = createQueryArtifactResolver({ manifestPath, async readText(file, { maxInputBytes }) {
+        const text = utf8(await readBytes(await localPath(file), maxInputBytes, signal));
+        const manifest = parseManifest(text);
+        entry = manifest.entries?.find(item => item.recipeId === plan.recipeId && item.queryHash === plan.queryHash);
+        return text;
+      } });
       const artifact = await resolver(plan, { signal });
       if (entry.session !== session || !/^4\.27\.\d+[^|]*\|.+$/.test(entry.engine)) throw new Error('Query session or engine mismatch');
       if (!Number.isInteger(entry.maxOutputBytes) || entry.maxOutputBytes < 1024 || entry.maxOutputBytes > 16777216 ||
@@ -46,7 +46,9 @@ export function queryResolver(options, session) {
           !Array.isArray(entry.approvedImports) || !entry.approvedImports.every(name => typeof name === 'string' && name)) {
         throw new Error('Invalid query budget or imports');
       }
-      const root = await localPath(options.artifactRoot ? resolve(options.root, options.artifactRoot) : dirname(manifestPath));
+      const root = await localPath(options.artifactRoot
+        ? (options.root ? resolve(options.root, options.artifactRoot) : resolveLocal(options.artifactRoot))
+        : dirname(manifestPath));
       const image = await readBytes(await localPath(artifact.path, root), 128 * 1024 * 1024, signal);
       if (!image.length || createHash('sha256').update(image).digest('hex') !== artifact.sha256) throw new Error('Query artifact hash mismatch');
       return artifact;
