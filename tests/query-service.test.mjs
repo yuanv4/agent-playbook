@@ -81,10 +81,10 @@ test('service executes one generic query and re-expands its validated source wit
   assert.deepEqual(JSON.parse(JSON.stringify(historical.source)), JSON.parse(JSON.stringify(result.source)));
 });
 
-test('0.12.0 receipts remain readable offline but cannot authorize a live query', async () => {
+for (const version of ['0.12.0', '0.12.1', '0.12.2']) test(version + ' receipts remain readable offline but cannot authorize a live query', async () => {
   const fixture = serviceFixture();
   const result = await fixture.service.execute('ue427_read', { project, target, fields: ['SRGB'] });
-  const build = 'UE427EditorBridge-0.12.0-cpp-query-v1';
+  const build = 'UE427EditorBridge-' + version + '-cpp-query-v1';
   const source = structuredClone(result.source);
   source.build = source.selection.query.artifact.bridge = build;
   const historical = JSON.parse(fixture.text);
@@ -159,6 +159,11 @@ test('registered widget read returns a lossless missing-manifest diagnostic', as
   assert.equal(result.error.diagnostic.phase, 'load');
   assert.equal(result.error.diagnostic.recipeId, 'widget.tree');
   assert.equal(result.recovery.automaticRetry, false);
+  assert.deepEqual(result.recovery.preparation, {
+    recipeId: 'widget.tree', queryHash: result.error.diagnostic.queryHash,
+    repositoryPreview: 'npm run prepare:query -- --recipe widget.tree',
+    requiresBuildApproval: true, requiresSeparateTrust: true,
+  });
   assert.deepEqual(result, JSON.parse(JSON.stringify(result)));
 });
 

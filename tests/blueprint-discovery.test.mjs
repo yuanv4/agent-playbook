@@ -233,6 +233,31 @@ test('structure omissions make completeness false', () => {
   assert.throws(() => parseReceipt(JSON.stringify({ ...incomplete, complete_for_scope: true }), { request, requestId: id }));
 });
 
+test('older Blueprint receipts can be projected offline but cannot authorize a live read', async () => {
+  const calls = [];
+  for (const build of ['UE427EditorBridge-0.12.1-cpp-query-v1', 'UE427EditorBridge-0.12.2-cpp-query-v1']) {
+    const old = { ...receipt, build_id: build };
+    const service = createUE427Service({
+      policy: { assertWritable: () => false, authorize: () => true },
+      manageBridge: assert.fail,
+      editorRequest: async request => {
+        calls.push(request.operation);
+        return { report: { status: 'ready', session, build_id: build, capabilities: old.capabilities } };
+      },
+      readReceipt: async () => JSON.stringify(old),
+    });
+    assert.equal((await service.execute('ue427_read', args)).error.code, 'runtime_identity_unverified');
+    const source = { build, project, session, asset: old.asset, requestId: id, receiptPath: resolve('receipt.json'),
+      operation: 'read_blueprint_structure', view: 'structure', selection: {} };
+    const page = await service.execute('ue427_read', { source, projection: { pointer: '/graphs' } });
+    assert.equal(page.status, 'ok');
+    assert.equal(page.source.build, build);
+    const changed = await service.execute('ue427_read', { source: { ...source, build: BUILD_ID } });
+    assert.equal(changed.status, 'failed');
+    assert.deepEqual(calls.splice(0), ['status']);
+  }
+});
+
 test('fixed reads check live module identity without a disk maintenance check', async () => {
   const root = 'C:/Fixture/Plugins/UE427EditorBridge', module = root + '/Binaries/Win64/UE4Editor-UE427EditorBridge.dll';
   const live = { status: 'ready', build_id: BUILD_ID, session, capabilities: ['runtime_identity_v1', OPERATION_CAPABILITIES.read_blueprint_structure], runtime_identity: { plugin_root: root, module_path: module, module_manager_path: module, unavailable: [] } };

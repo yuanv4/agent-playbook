@@ -1,16 +1,17 @@
 ---
 name: doc-ablation
-description: "精简 Agent 指令。/doc-ablation 默认跳过消融实验，直接精简并验证。/doc-ablation full 执行完整 A/B/C 盲法消融并按评分精简。适用于 AGENTS.md、CLAUDE.md、Cursor 规则和内部技能瘦身、将文字约束转为类型、lint 或测试（prune agent context, context ablation）。修断链用 doc-gardening，编写技能用 skill-creator。"
+description: "精简 Agent 指令。/doc-ablation 默认直接精简并验证。/doc-ablation full 联用 skill-eval 按盲评结果精简，也可分析仓库指令裁剪的选组和关键题退化。适用于 AGENTS.md、CLAUDE.md、Cursor 规则和内部技能瘦身、将文字约束转为类型、lint 或测试（prune agent context, context ablation）。修断链用 doc-gardening，编写技能用 skill-creator。"
 ---
 
-# Doc Ablation（指令文档消融）
+# Doc Ablation（指令文档精简）
 
 减少每次任务固定加载的指令文字，同时保住影响决策的约束、例外与验证入口。字节变短只说明文本变短，不证明任务表现改善，也不等同于真实会话里的 Token 净省。
 
 ## 模式、范围与归属判定
 
 - **`/doc-ablation` 默认直接精简并验证**。只输入命令时，以当前仓库为范围，跳过消融实验。完成盘点、规则下沉和正反例验证，直接应用有静态证据的精简，复验并报告前后字节数。不得声称已验证任务表现。
-- **`/doc-ablation full` 完整执行**。先读 [隔离消融实验](references/experiment.md)。保存原文，验证共用检查，预登记并执行 A/B/C 隔离盲评，解盲后按评分裁剪、复验并交付评分卡。只裁剪实际覆盖的领域与文本集合。未覆盖、无法隔离、证据不足或关键任务严重退化时保留受影响内容，报告缺口，不自动切换到默认模式。
+- **`/doc-ablation full` 实证精简**。先读[文档精简实验策略](references/experiment.md)，保存原文、盘点归属、验证共用检查。由本技能定义分组、任务、量表和决策阈值，交给另行订阅的 `skill-eval` 做隔离执行和盲评。取回锁分后的评分卡，再依本技能策略选组、裁剪和复验。缺少执行条件、证据不足或关键题严重退化时保留受影响的原文，不自动降级为默认模式。
+- **只分析方案或已有评分**时也读上述策略，无需启动实验或修改文件。通用实验设计、触发和版本比较交给 `skill-eval`。
 - 两种模式都按用户指定的范围和限制执行。用户明确要求“只给方案”或“不要修改”时遵守该限制。
 - **逐文件盘点**。先看 `git status --short`、加载规则、引用和发布清单。覆盖范围内各级 `AGENTS.md`、`CLAUDE.md`、`.claude/rules/`、`.cursor/rules/`、`.cursorrules`、技能入口与引用文本、面向智能体的架构和规格 Markdown。每份列出路径、UTF-8 字节数、读者、常驻/按路径/按需、归属证据及排除原因。技能目录摘要与按需正文分开计量，避免重复计数。
 - **受保护资产（排除在本仓精简外）**：插件或软件包清单引用的内容、对外交付的技能及其资源、模板、示例、测试夹具、自动化工作流与剧本目录（如 `.agents/`、`.claude/`、`.github/` 下的非规则工作流），以及未跟踪的个人笔记或审计目录（如 `todo.md`、`.audit/`）。兼作交付、来源不明或加载范围不清的内容先保留并说明疑点。

@@ -4,6 +4,7 @@ import { createUE427Service, isOfflineRead, toolDefinitions as coreDefinitions }
 import { snapshot } from '../../src/edit-operations.mjs';
 import { isStrictAbsolute, localPath, projectPath } from './files.mjs';
 import { executeLive } from './live.mjs';
+import { queryResolver } from './query.mjs';
 import { offlineIO, performance } from './offline.mjs';
 import { failure, formatResult, outcome } from './result.mjs';
 
@@ -17,6 +18,7 @@ const integer = { type: 'integer' };
 function mcpDefinition({ name, description, parameters }) {
   const schema = structuredClone(parameters);
   if (name === 'ue427_read') {
+    schema.properties.queryCandidate = { type: 'string', description: 'Absolute path to a compiled query-candidate.json for this resident read. For new native code the host asks once before staging and loading. Omit to reuse the session approval. No automatic compilation.' };
     schema.properties.project.description = 'Absolute local .uproject path (required for live reads; omit for offline discover/validate_edit or pass source with a valid project).';
   } else if (name === 'ue427_build') {
     schema.properties.project.description = 'Absolute local .uproject path (required for plan, check, compile).';
@@ -32,6 +34,19 @@ function mcpDefinition({ name, description, parameters }) {
     schema.properties.engineRoot.description = actions && !base.includes(actions)
       ? `${base} Applies to ${actions}. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup.`
       : `${base} Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup.`;
+  }
+  if (name === 'ue427_edit' || name === 'ue427_play') {
+    const kinds = name === 'ue427_edit' ? 'edit|write' : 'control';
+    schema.properties.action.enum.push('native');
+    Object.assign(schema.properties, {
+      slot: { type: 'string', pattern: '^(' + kinds + ')\\.[a-z][a-z0-9_]{0,63}$', description: 'Session action ID, e.g. ' + (name === 'ue427_edit' ? 'edit.bounds or write.note' : 'control.fps') },
+      target: { type: 'string', minLength: 1, maxLength: 512 },
+      params: { type: 'object', description: 'Exact parameters for this invocation.' },
+      actionCandidate: { type: 'string', description: 'Absolute action-candidate.json path. Required to add or replace code. Omit to invoke the pinned version.' },
+    });
+    schema.if = { properties: { action: { const: 'native' } } };
+    schema.then = { required: ['slot', 'target', 'params'] };
+    description += ' Use native for a trusted synchronous action DLL. Every invocation requires separate confirmation.';
   }
   if (name === 'ue427_bridge') delete schema.properties.closeEditor;
   return { name, description, parameters: schema };
@@ -89,7 +104,8 @@ async function execute(group, name, args, signal, options) {
     const io = offline && (args.source || group === 'search') ? offlineIO(root) : {};
     const policy = { authorize: req => localBuild && req.toolName === name && req.viewOnly === true, assertWritable: () => false };
     const unavailable = () => { throw new Error('Offline operation attempted live access'); };
-    const service = createUE427Service({ ...io, policy, editorRequest: unavailable, manageBridge: unavailable, prepareQuery: unavailable, buildDependencies: options.buildDependencies });
+    const prepareQuery = group === 'read' && args.action === 'validate_query' ? queryResolver(options, args.session, args.project) : unavailable;
+    const service = createUE427Service({ ...io, policy, editorRequest: unavailable, manageBridge: unavailable, prepareQuery, buildDependencies: options.buildDependencies });
     return service.execute(name, args, { signal });
   }
   return executeLive(group, name, args, signal, options);
@@ -113,6 +129,14 @@ export async function callTool(name, input, options = {}) {
     signal.throwIfAborted();
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Expected a tool arguments object');
     const args = { ...snapshot(input, 0, 'tool arguments', 32) };
+    if (group === 'read' && args.queryCandidate !== undefined) {
+      if (!isStrictAbsolute(args.queryCandidate) || !args.queryCandidate.toLowerCase().endsWith('.json') ||
+          isOfflineRead(args) || (args.action && args.action !== 'read') || args.recipe === 'blueprint.structure' ||
+          ['data.structure', 'material.structure', 'blueprint.structure'].includes(args.content) ||
+          options.manifest) throw new TypeError('queryCandidate requires an absolute JSON path and a new resident query without a static manifest');
+      options = { ...options, queryCandidate: args.queryCandidate };
+      delete args.queryCandidate;
+    }
     if (group === 'bridge') args.action ??= 'status';
     if (group === 'search') args.action ??= 'assets';
     if (group === 'read' && args.asset !== undefined && (args.target !== undefined || args.action === 'discover')) throw new TypeError('Use target for discovery. Choose either asset or target for a structure read');

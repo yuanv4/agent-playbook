@@ -18,7 +18,7 @@ import { assertBlueprintStructureReceipt, assertBlueprintStructureLoadFacts } fr
 import { assertBlueprintDiscoveryReceipt } from './blueprint-discovery-receipt.mjs';
 import { DATA_EDIT_CAPABILITY, dataScalar } from './data-edit-operations.mjs';
 import {
-  OPERATION_CAPABILITIES, BLUEPRINT_WIDGET_STORED_ENABLED_CAPABILITY, BLUEPRINT_WIDGET_STORED_VISIBILITY_CAPABILITY, BLUEPRINT_WIDGET_CACHED_TEXT_CAPABILITY, BUILD_ID, QUERY_READ_BUILDS, PROPERTY_READ_BUILD_ID, PREVIOUS_READ_BUILD_ID, OFFLINE_READ_BUILDS, HISTORICAL_BUILD_ID, HISTORICAL_DATA_BUILD_ID, BLUEPRINT_GRAPH_NODE_SLOTS_CAPABILITY, BLUEPRINT_PIN_RAW_FACTS_CAPABILITY, BLUEPRINT_NODE_USER_ENABLED_CAPABILITY, BLUEPRINT_NODE_COMMENT_CAPABILITY, BLUEPRINT_PIN_TEXT_SNAPSHOT_CAPABILITY, BLUEPRINT_GRAPH_STATE_CAPABILITY, BLUEPRINT_PIN_FLAGS_CAPABILITY, BLUEPRINT_PIN_DEFAULT_FLAGS_CAPABILITY, BLUEPRINT_MAP_VALUE_TYPE_CAPABILITY, BLUEPRINT_PIN_TYPE_FLAGS_CAPABILITY, BLUEPRINT_PIN_MEMBER_REFERENCE_CAPABILITY, REGISTRY_TAGS_CAPABILITY, REGISTRY_PACKAGE_FLAGS_CAPABILITY, REGISTRY_PACKAGE_EDGES_CAPABILITY, REGISTRY_DISK_SIZE_CAPABILITY, DISCOVERY_CLASS_CAPABILITY, DISCOVERY_TAGS_CAPABILITY, DEFAULT_NIAGARA_SECTIONS, LOADING_FLAGS, RECEIPT_SCHEMA, WORLD_COMPONENTS_CAPABILITY, WORLD_COMPONENT_STATE_CAPABILITY, WORLD_SCENE_VISIBILITY_CAPABILITY, WORLD_SCENE_FLAGS_CAPABILITY, WORLD_RELATIVE_TRANSFORM_CAPABILITY, WORLD_STATIC_MESH_CAPABILITY, WORLD_ACTOR_HIDDEN_CAPABILITY, WORLD_OBJECT_TAGS_CAPABILITY, WORLD_ACTOR_OWNER_CAPABILITY, WORLD_ACTOR_FOLDER_CAPABILITY, WORLD_ACTOR_LAYERS_CAPABILITY, WORLD_ACTOR_COLLISION_FLAG_CAPABILITY, WORLD_ACTOR_EDITOR_ONLY_FLAG_CAPABILITY, WORLD_PRIMITIVE_SHADOW_CAPABILITY, WORLD_PRIMITIVE_RENDER_PASS_CAPABILITY, WORLD_PRIMITIVE_CUSTOM_DEPTH_CAPABILITY, WORLD_PRIMITIVE_OWNER_VISIBILITY_CAPABILITY, WORLD_PRIMITIVE_DRAW_DISTANCE_CAPABILITY, WORLD_PRIMITIVE_DECALS_CAPABILITY, WORLD_PRIMITIVE_COLLISION_CAPABILITY, WORLD_PRIMITIVE_OBJECT_TYPE_CAPABILITY, WORLD_PRIMITIVE_RESPONSES_CAPABILITY, WORLD_PRIMITIVE_NOTIFY_COLLISION_CAPABILITY, WORLD_PRIMITIVE_BODY_PHYSICS_CAPABILITY, WORLD_STREAMING_CAPABILITY, WORLD_STREAMING_STATE_CAPABILITY, contractFor,
+  OPERATION_CAPABILITIES, BLUEPRINT_WIDGET_STORED_ENABLED_CAPABILITY, BLUEPRINT_WIDGET_STORED_VISIBILITY_CAPABILITY, BLUEPRINT_WIDGET_CACHED_TEXT_CAPABILITY, BUILD_ID, BLUEPRINT_RECEIPT_BUILDS, QUERY_READ_BUILDS, PROPERTY_READ_BUILD_ID, PREVIOUS_READ_BUILD_ID, OFFLINE_READ_BUILDS, HISTORICAL_BUILD_ID, HISTORICAL_DATA_BUILD_ID, BLUEPRINT_GRAPH_NODE_SLOTS_CAPABILITY, BLUEPRINT_PIN_RAW_FACTS_CAPABILITY, BLUEPRINT_NODE_USER_ENABLED_CAPABILITY, BLUEPRINT_NODE_COMMENT_CAPABILITY, BLUEPRINT_PIN_TEXT_SNAPSHOT_CAPABILITY, BLUEPRINT_GRAPH_STATE_CAPABILITY, BLUEPRINT_PIN_FLAGS_CAPABILITY, BLUEPRINT_PIN_DEFAULT_FLAGS_CAPABILITY, BLUEPRINT_MAP_VALUE_TYPE_CAPABILITY, BLUEPRINT_PIN_TYPE_FLAGS_CAPABILITY, BLUEPRINT_PIN_MEMBER_REFERENCE_CAPABILITY, REGISTRY_TAGS_CAPABILITY, REGISTRY_PACKAGE_FLAGS_CAPABILITY, REGISTRY_PACKAGE_EDGES_CAPABILITY, REGISTRY_DISK_SIZE_CAPABILITY, DISCOVERY_CLASS_CAPABILITY, DISCOVERY_TAGS_CAPABILITY, DEFAULT_NIAGARA_SECTIONS, LOADING_FLAGS, RECEIPT_SCHEMA, WORLD_COMPONENTS_CAPABILITY, WORLD_COMPONENT_STATE_CAPABILITY, WORLD_SCENE_VISIBILITY_CAPABILITY, WORLD_SCENE_FLAGS_CAPABILITY, WORLD_RELATIVE_TRANSFORM_CAPABILITY, WORLD_STATIC_MESH_CAPABILITY, WORLD_ACTOR_HIDDEN_CAPABILITY, WORLD_OBJECT_TAGS_CAPABILITY, WORLD_ACTOR_OWNER_CAPABILITY, WORLD_ACTOR_FOLDER_CAPABILITY, WORLD_ACTOR_LAYERS_CAPABILITY, WORLD_ACTOR_COLLISION_FLAG_CAPABILITY, WORLD_ACTOR_EDITOR_ONLY_FLAG_CAPABILITY, WORLD_PRIMITIVE_SHADOW_CAPABILITY, WORLD_PRIMITIVE_RENDER_PASS_CAPABILITY, WORLD_PRIMITIVE_CUSTOM_DEPTH_CAPABILITY, WORLD_PRIMITIVE_OWNER_VISIBILITY_CAPABILITY, WORLD_PRIMITIVE_DRAW_DISTANCE_CAPABILITY, WORLD_PRIMITIVE_DECALS_CAPABILITY, WORLD_PRIMITIVE_COLLISION_CAPABILITY, WORLD_PRIMITIVE_OBJECT_TYPE_CAPABILITY, WORLD_PRIMITIVE_RESPONSES_CAPABILITY, WORLD_PRIMITIVE_NOTIFY_COLLISION_CAPABILITY, WORLD_PRIMITIVE_BODY_PHYSICS_CAPABILITY, WORLD_STREAMING_CAPABILITY, WORLD_STREAMING_STATE_CAPABILITY, contractFor,
 } from './contract/wire.mjs';
 
 export function requestPaths(mailbox, id) {
@@ -825,9 +825,10 @@ function offlineExpectation(input) {
     return { ...expected, request: queryRequestData(request, build) };
   }
   const discovery = ['discover_registry', 'cached_registry_subpaths'].includes(request?.operation);
-  const allowedBuild = OFFLINE_READ_BUILDS.includes(build) ||
+  const blueprint = request?.operation === 'read_blueprint_structure';
+  const allowedBuild = blueprint ? BLUEPRINT_RECEIPT_BUILDS.includes(build) : OFFLINE_READ_BUILDS.includes(build) ||
     (build === HISTORICAL_DATA_BUILD_ID && request?.operation === 'inspect' && request.view === 'data');
-  if (!['read', 'inspect', 'inspect_niagara', 'discover_registry', 'cached_registry_subpaths'].includes(request?.operation) ||
+  if (!['read', 'read_blueprint_structure', 'inspect', 'inspect_niagara', 'discover_registry', 'cached_registry_subpaths'].includes(request?.operation) ||
       !isText(requestId) || !isText(request.project) || !isText(request.session) ||
       !(discovery ? isText(request.packagePath) && typeof request.recursive === 'boolean' : isText(request.asset)) ||
       !allowedBuild || request.operation === 'read' && ![...QUERY_READ_BUILDS, PROPERTY_READ_BUILD_ID].includes(build)) {
@@ -924,8 +925,9 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
     throw new Error('receipt project mismatch');
   }
   if (request.session && value.session !== request.session) throw new Error('receipt session mismatch');
-  // Native errors and historical full/functions shapes may omit build_id; an
-  // advertised old or unknown ID is rejected and never weakens the handshake.
+  // A ready handshake must report version mismatches for diagnostics. It
+  // never authorizes an operation. Operation receipts require the expected ID.
+  const handshake = !offline && request.operation === 'status' && value.status === 'ready' && isText(value.build_id);
   const legacyBuildOptional = !offline && (value.status !== 'ok' || request.operation === 'status' ||
     (request.operation === 'inspect' && ['full', 'functions'].includes(request.view ?? 'full')));
   if (offline && value.build_id !== expectedBuild) throw new Error('receipt build mismatch');
@@ -939,8 +941,9 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
     if (expectedBuild === HISTORICAL_DATA_BUILD_ID && value.asset_kind !== 'data_table') {
       throw new Error('historical data receipt requires data_table asset kind');
     }
-    if (value.status !== 'ok' || !contractFor(request.operation, request.view) ||
-        ('view' in value && value.view !== (request.view ?? 'full'))) {
+    const blueprint = request.operation === 'read_blueprint_structure';
+    if (value.status !== 'ok' || (!blueprint && !contractFor(request.operation, request.view)) ||
+        ('view' in value && value.view !== (blueprint ? 'structure' : request.view ?? 'full'))) {
       throw new Error('offline receipt status or view mismatch');
     }
     if (!['discover_registry', 'cached_registry_subpaths'].includes(request.operation) && (typeof value.asset !== 'string' ||
@@ -966,6 +969,11 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
   } else if (value.status === 'ok' && request.operation === 'live_coding') {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.live_coding)) throw new Error('invalid live coding receipt capability');
     assertLiveCodingReceipt(value, request);
+  } else if (value.status === 'ok' && request.operation === 'native_action') {
+    if (value.operation !== request.operation || value.build_id !== expectedBuild ||
+        !value.capabilities?.includes(OPERATION_CAPABILITIES.native_action) || value.slot !== request.slot ||
+        value.manifest !== request.manifest || value.sha256 !== request.sha256 || value.possibly_modified !== true ||
+        !isObject(value.result) || value.result.status !== 'ok') throw new Error('Native action receipt mismatch');
   } else if (value.status === 'ok' && request.operation === 'exec_python') {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.exec_python)) throw new Error('invalid python exec receipt capability');
     assertPythonExecReceipt(value);
@@ -1052,6 +1060,6 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
        !Array.isArray(value.unmatched_member_names))) {
     throw new Error('当前Editor桥接不支持memberNames，请更新模块');
   }
-  if ((!legacyBuildOptional || Object.hasOwn(value, 'build_id')) && value.build_id !== expectedBuild) throw new Error('receipt build mismatch');
+  if (!handshake && (!legacyBuildOptional || Object.hasOwn(value, 'build_id')) && value.build_id !== expectedBuild) throw new Error('receipt build mismatch');
   return value;
 }

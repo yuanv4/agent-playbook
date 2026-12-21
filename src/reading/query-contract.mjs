@@ -21,6 +21,10 @@ function ordered(value) {
 }
 export function queryDigest(value) { return createHash('sha256').update(JSON.stringify(ordered(value))).digest('hex'); }
 
+export function recipeQueryPlan(recipeId) {
+  return { version: QUERY_VERSION, recipeId, queryHash: queryDigest({ version: QUERY_VERSION, recipeId, policy: QUERY_POLICY }) };
+}
+
 export function queryArtifact(input, build = BUILD_ID) {
   const artifact = snapshot(input, 0, 'query artifact', 8);
   exact(artifact, ['path', 'sha256', 'engine', 'bridge', 'toolchain', 'policy'], 'query artifact');

@@ -92,7 +92,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       const report = result.report;
       const compatible = isCompatibleBridge(report);
       return { status: compatible ? 'live_verified' : 'live_version_mismatch', project: args.project, buildId: report.build_id, session: report.session,
-        receiptPath: result.receiptPath, nextAction: compatible ? 'inspect' : 'check' };
+        receiptPath: result.receiptPath, installationCheck: 'not_performed', nextAction: compatible ? 'inspect' : 'check' };
     }
     return manageBridge(args, { signal, approve });
   }
@@ -152,7 +152,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       if (plan.structureTool) return execute(plan.structureTool, plan.params, { signal });
       return executeRead(plan, { readReceipt, prepareQuery: resolveQuery, async acquire(request) {
         await authorize({ toolName, request, signal, operation: request.operation, viewOnly: !plan.native, denial: 'Mailbox access not approved',
-          reason: plan.native ? `Read authored Blueprint structure for ${request.project} (${request.asset}). The target and dependencies may load and run PostLoad or plugin callbacks, even if it is already resident. No save, bridge preparation, deployment or automatic retry.` : `Read resident UE4.27 facts for ${request.project} (${request.asset}). Write local communication files only. Never load, compile, save, prepare or deploy.`,
+          reason: plan.native ? `Read authored Blueprint structure for ${request.project} (${request.asset}). The target and dependencies may load and run PostLoad or plugin callbacks, even if it is already resident. No save, bridge preparation, deployment or automatic retry.` : `Read resident UE4.27 facts for ${request.project} (${request.asset}). Run an approved native query DLL. New session code requires separate host consent to stage and load it. Never load, compile, save, prepare or deploy project assets.`,
         });
         if (plan.native) {
           const runtime = await runtimePreflight(request, { editorRequest, signal });

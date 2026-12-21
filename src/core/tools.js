@@ -141,7 +141,7 @@ export const rawToolDefinitions = [
   },
   {
     name: 'ue427_bridge', effect: 'write',
-    description: 'Inspect or maintain the UE4.27 Editor bridge with per-action authorization: status (live Editor handshake), preflight (live runtime identity/capability check without disk checks), check (local installation check), verify (live compatibility check), prepare (build bridge into cache), or deploy (install engine-wide shared plugin affecting all projects using that engine). Status/preflight/check/verify never authorize prepare or deploy.',
+    description: 'Inspect or maintain the UE4.27 Editor bridge with per-action authorization: status (live Editor handshake), preflight (live runtime identity/capability check without disk checks), check (disk and Editor scope), verify (live compatibility check), prepare (cache only, Editor may stay open), or deploy (engine-wide shared plugin affecting all projects using this engine). Keep working when deployment is deferred. Recheck after affected Editors exit naturally. Status/preflight/check/verify never authorize prepare or deploy.',
     parameters: {
       type: 'object',
       properties: {

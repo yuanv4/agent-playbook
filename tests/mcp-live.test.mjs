@@ -7,8 +7,93 @@ import { callTool } from '../mcp/ue427/run.mjs';
 import { planRead } from '../src/core/index.js';
 import { fixture } from './mcp-fixture.mjs';
 import { domainReport } from './support.mjs';
-import { queryArtifact } from './fixtures/query-envelope.mjs';
+import { queryArtifact, queryEnvelope } from './fixtures/query-envelope.mjs';
+import { BUILD_ID } from '../src/contract/wire.mjs';
+import { parseReceipt } from '../src/protocol.mjs';
 import { installTransport } from './support-v2-transport.mjs';
+
+const oldBuilds = ['UE427EditorBridge-0.12.2-cpp-query-v1', 'UE427EditorBridge-0.12.1-cpp-query-v1'];
+
+for (const build of oldBuilds) test('old bridge permits diagnostics only over transport: ' + build, async t => {
+  const { invoke, project, ready, calls, dir, disk } = fixture(t);
+  const published = [];
+  await installTransport(t, project, 's', request => {
+    published.push(request.operation);
+    return { ...ready, build_id: build, project: request.project };
+  });
+  const options = { ipc: true, editorRequest: undefined };
+  const verify = await invoke('ue427_bridge', { action: 'verify' }, 'unavailable', options);
+  assert.equal(verify.result.status, 'live_version_mismatch');
+  assert.equal(verify.result.buildId, build);
+  const preflight = await invoke('ue427_bridge', { action: 'preflight' }, 'unavailable', options);
+  assert.equal(preflight.result.report.runtimePreflight.compatible, false);
+  await invoke('ue427_bridge', { action: 'status' }, 'unavailable', options);
+  await invoke('ue427_search', { action: 'assets', session: 's', packagePath: '/Game' }, 'failed', options);
+  await invoke('ue427_inspect_runtime', { action: 'state', session: 's' }, 'failed', options);
+  await invoke('ue427_inspect_runtime', { action: 'screenshot', session: 's', output_path: join(dir, 'test.png') }, 'failed', options);
+  await invoke('ue427_edit', { action: 'save', session: 's', packages: ['/Game/Test'] }, 'failed', options);
+  assert.deepEqual(published, Array(7).fill('status'));
+  disk.installed = 'outdated_or_incompatible';
+  const status = await invoke('ue427_bridge', { action: 'status' }, 'unavailable', options);
+  assert.equal(status.code, 'maintenance_required');
+  assert.equal(published.length, 7);
+  assert.deepEqual(calls, ['check', 'check']);
+});
+
+test('approved query requires current artifact, disk, handshake and receipt agreement', async t => {
+  const { invoke, project, dir, deps, calls, ready } = fixture(t);
+  const build = BUILD_ID;
+  const args = { session: 's', content: 'blueprint', target: '/Game/Test' };
+  const { recipeId, queryHash } = planRead({ project, ...args }).queryPlan;
+  const path = join(dir, 'fixture.dll');
+  const manifest = join(dir, 'manifest.json');
+  const options = { ipc: true, manifest };
+  const image = 'simulated image';
+  writeFileSync(path, image);
+  function approve(bridge) {
+    const entry = { ...queryArtifact, path, bridge, sha256: createHash('sha256').update(image).digest('hex'), session: 's',
+      recipeId, queryHash, maxDurationMs: 10, maxOutputBytes: 4096, approvedImports: [] };
+    writeFileSync(manifest, JSON.stringify({ schema: 'ue427-query-artifacts-v1', entries: [entry] }));
+  }
+  const original = deps.editorRequest;
+  deps.editorRequest = request => {
+    const value = original(request);
+    if (request.operation === 'query') {
+      const result = { ...domainReport({ ...request, ...request.parameters }), build_id: build };
+      value.report = parseReceipt(JSON.stringify(queryEnvelope(request, result)), { request, requestId: 'test' });
+    }
+    return value;
+  };
+  approve(build);
+  const preview = { ...args, action: 'validate_query' };
+  assert.equal(planRead({ project, ...preview }).offline, true);
+  const validated = await invoke('ue427_read', preview, 'ok', { manifest });
+  assert.equal(validated.result.sha256, createHash('sha256').update(image).digest('hex'));
+  assert.equal(validated.result.bridge, build);
+  assert.equal(validated.result.published, false);
+  assert.equal(validated.result.liveStateChecked, false);
+  for (const patch of [{ session: undefined }, { content: 'blueprint.structure' }, { content: 'material.structure' }, { source: {} }]) {
+    await invoke('ue427_read', { ...preview, ...patch }, 'invalid', { manifest });
+  }
+  writeFileSync(path, image + 'changed');
+  const stale = await invoke('ue427_read', preview, 'unavailable', { manifest });
+  assert.equal(stale.result.recovery.requiresLoadApproval, true);
+  assert.equal(stale.result.recovery.suggestedCall.content, 'blueprint.structure');
+  assert.deepEqual(calls, []);
+  writeFileSync(path, image);
+  const { result } = await invoke('ue427_read', args, 'ok', options);
+  assert.equal(result.source.build, build);
+  assert.deepEqual(calls.splice(0), ['check', 'status', 'query']);
+  for (const old of oldBuilds) {
+    approve(old);
+    await invoke('ue427_read', args, 'unavailable', options);
+    assert.deepEqual(calls, []);
+    approve(build);
+    ready.build_id = old;
+    await invoke('ue427_read', args, 'unavailable', options);
+    assert.deepEqual(calls.splice(0), ['check', 'status']);
+  }
+});
 
 test('Bridge check runs on disk while runtime preflight, status and verify require IPC', async t => {
   const { invoke, calls, ready, disk } = fixture(t);

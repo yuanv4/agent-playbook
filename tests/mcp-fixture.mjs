@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OPERATION_CAPABILITIES, BASE_CAPABILITIES, BUILD_ID } from '../src/contract/wire.mjs';
 import { callTool } from '../mcp/ue427/run.mjs';
 
 export function fixture(t, defaults) {
-  const dir = mkdtempSync(join(tmpdir(), 'ue427-工具 '));
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-工具 ')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const project = join(dir, '模拟工程.uproject').replaceAll('\\', '/');
   writeFileSync(project, '{}');

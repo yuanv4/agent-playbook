@@ -58,6 +58,8 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.equal(existsSync(join(installed, 'skills')), false);
   assert.equal(existsSync(join(installed, 'adapters')), false);
   assert.ok(existsSync(join(installed, 'native/UE427EditorBridge/UE427EditorBridge.uplugin')));
+  const filter = 'native/UE427EditorBridge/Config/FilterPlugin.ini';
+  assert.deepEqual(readFileSync(join(installed, filter)), readFileSync(new URL('../../' + filter, import.meta.url)));
   assert.ok(existsSync(join(installed, 'scripts/ue427/platform/compact_apk.py')));
   assert.ok(existsSync(join(installed, 'scripts/ue427/audio/soundwave.py')));
   const project = join(cwd, 'demo', 'Demo.uproject');
@@ -110,6 +112,8 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
     assert.ok(def.inputSchema.required?.includes('project'), `${reqName} must require project in tools/list`);
   }
   const readDef = tools.find(tool => tool.name === 'ue427_read');
+  assert.equal(readDef.inputSchema.properties.queryCandidate.type, 'string');
+  assert.equal(readDef.inputSchema.properties.approve, undefined);
   assert.ok(!readDef.inputSchema.required?.includes('project'));
   const inspectRuntime = tools.find(tool => tool.name === 'ue427_inspect_runtime');
   assert.doesNotMatch(inspectRuntime.description, /\binline\b/i);
@@ -158,6 +162,8 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.match(engineCheck.result.error, /UE4Editor\.exe/);
   const missing = await invoke('ue427_read', { project, content: 'widget.tree', target: '/Game/Test', session: 'example' }, true);
   assert.equal(missing.code, 'query_artifact_unavailable');
+  assert.equal(missing.result.recovery.preparation.repositoryPreview, 'npm run prepare:query -- --recipe widget.tree');
+  assert.equal(missing.result.recovery.preparation.queryHash, missing.result.error.diagnostic.queryHash);
   const python = { project, session: 'example', code: 'pass' };
   const denied = await invoke('ue427_python', { ...python, session: 'example\u0085session', code: 'pass # \u202e' }, true);
   assert.equal(denied.error.code, 'approval_denied');

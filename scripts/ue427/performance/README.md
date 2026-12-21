@@ -20,5 +20,3 @@ python -B scripts/ue427/performance/build_capture_probe.py capture_query `
 同一进程已有 CSV 采集或写文件时，等待现有所有者完成。安排采样时先确定工作负载、输出位置与进程归属，采集期间只停止本次发起的录制。现有桥的 `ue427_play` 与 `ue427_inspect_runtime` 可管理 PIE / Automation 及读取有界日志。
 
 [standalone_session.py](standalone_session.py) 封装 Windows 的独立游戏进程。项目调用方提供 `engine`、`project`、已有 `output` 目录和地图包名 `map_path`，可指定宽、高和 `session_prefix`。UE4.27 的 PythonScriptPlugin 须允许项目的回环远程执行。`start()` 从新出现的节点中核对项目根、PID、游戏身份及目标地图是否驻留。调用方在 `finally` 中调用 `close()`，检查退出码与清理结果，并在所属进程退出后恢复本轮的源码切换。项目玩法准备、CSV 采集与证据合同仍由调用方负责。
-
-WiiSport 保留 `standalone_session.py`、`build_capture_probe.py`、`native_capture_query.cpp` 和 `native_frame_capture.cpp` 的字节同步副本，以在单独检出游戏时使用。

@@ -8,7 +8,13 @@ Agent Playbook 把项目中反复用到的工作方法写成可单独订阅的�
 
 ### 个人自制技能（`skills/custom/`）
 
-[个人技能](skills/README.md#custom个人自制技能)覆盖需求澄清、会话交接、文档维护、工作区清理、HarmonyOS 适配和 Compose 运维。
+[个人技能](skills/README.md#custom个人自制技能)覆盖文档维护、工作区清理、HarmonyOS 适配和 Compose 运维。
+
+用 [skill-eval](skills/custom/skill-eval/SKILL.md) 复跑各技能的 `evals/evals.json`。例如 `/skill-eval doc-gardening 3` 在独立副本上验证文档修复。文档精简的分组、阈值与[选组计算](skills/custom/doc-ablation/references/experiment.md)由 `doc-ablation` 维护，`skill-eval` 提供通用实验和盲评方法。现有 CI 检查用例、夹具和评分器，实际模型执行由宿主完成。[用例与命令](skills/custom/skill-eval/references/cases.md)包含独立脚本用法。
+
+[experience-capture](skills/custom/experience-capture/SKILL.md) 在任务完成时筛选新经验，默认只提示，用户选择后再沉淀。技能订阅本身不保证宿主在收尾时调用。需要主动提示时，可通过 Magpie 同步下面这句全局指令：
+
+> 完成有实质性发现的任务后，用 experience-capture 判断是否有已验证、可复用且尚未沉淀的经验。有则在交付结果后简短提示，无则省略。遵守用户指定的输出格式。
 
 ### UE4.27 专项工作流（`skills/ue427/`）
 
@@ -25,7 +31,11 @@ npm run build
 
 按[注册指南](docs/mcp.md#注册服务)配置 `dist/mcp/bin/server.mjs` 的绝对路径。先用[离线发现](docs/mcp.md#离线使用)验证连接。访问 Editor 需显式开启 `UE427_IPC=1`，加载和写入还需[逐步确认](docs/mcp.md#连接-editor-与确认操作)。如需分发独立包，运行 `npm pack ./dist/mcp --ignore-scripts`。
 
-常用操作包括[预检编辑请求](docs/mcp.md#查编辑参数和预检请求)、[分段读取大型蓝图](docs/mcp.md#分段读取大型蓝图)和[回查结果不明的请求](docs/mcp.md#执行边界与恢复)。
+新查询 DLL 首次使用时在宿主中确认一次。同一编辑器会话可跨宿主复用该授权，无需复制控制台命令或重启编辑器。首次使用需支持会话授权的桥，详见[配置与撤销](docs/mcp.md#在当前编辑器会话授权查询)。
+
+[原生编辑、写入和运行控制动作](docs/mcp.md#动态加载编辑写入和运行控制动作)也可在会话内新增、替换和撤销。每次执行都需要单独确认目标与参数。
+
+常用操作包括[保持编辑器会话](docs/mcp.md#保持编辑器会话)、[预检独立查询](docs/mcp.md#预检独立查询)、[单独编译查询 DLL](docs/mcp.md#在源码仓库单独编译查询)、[预检编辑请求](docs/mcp.md#查编辑参数和预检请求)、[分段读取大型蓝图](docs/mcp.md#分段读取大型蓝图)和[回查结果不明的请求](docs/mcp.md#执行边界与恢复)。
 
 ## 验证入口
 

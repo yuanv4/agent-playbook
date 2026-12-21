@@ -13,7 +13,7 @@ import { parsePythonExecParams } from './python-exec.mjs';
 import { validateEditOperation, snapshot, preflightEditRequest } from './edit-operations.mjs';
 import { parseEditBatch, preflightBatchInput, parseGraphSelector } from './blueprint-batch.mjs';
 import {
-  MAX_NAMES, MAX_NAME_LENGTH, NIAGARA_SECTIONS, OPERATIONS,
+  ACTION_SLOT, MAX_NAMES, MAX_NAME_LENGTH, NIAGARA_SECTIONS, OPERATIONS,
 } from './contract/wire.mjs';
 
 const REQUEST_BRAND = Symbol('ue427.request');
@@ -77,6 +77,17 @@ function nameListError(names, control) {
  * receipt checking and the reading policy.
  */
 export function createRequest(input) {
+  if (input && Object.getOwnPropertyDescriptor(input, 'operation')?.value === 'native_action') {
+    const value = snapshot(input, 0, 'native action');
+    assertAllowedKeys(value, ['operation', 'project', 'session', 'slot', 'manifest', 'input', 'sha256'], 'native action');
+    assertProjectAndSession(value, 'native action');
+    if (typeof value.slot !== 'string' || !ACTION_SLOT.test(value.slot) ||
+        ![value.manifest, value.sha256].every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)) ||
+        typeof value.input !== 'string' || Buffer.byteLength(value.input) > 8192 || JSON.parse(value.input)?.slot !== value.slot) {
+      throw new TypeError('Invalid native action identity or input (8 KiB maximum)');
+    }
+    return brandRequest({ ...value });
+  }
   if (input && Object.getOwnPropertyDescriptor(input, 'operation')?.value === 'query') return brandRequest(queryRequestData(input));
   if (input && Object.getOwnPropertyDescriptor(input, 'operation')?.value === 'discover_blueprint_graph') {
     const value = snapshot(input);

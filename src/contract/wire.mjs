@@ -10,8 +10,10 @@ export const REQUEST_SCHEMA = 'ue427-editor-request-v1';
 export const RECEIPT_SCHEMA = 'ue427-editor-receipt-v1';
 export const BLUEPRINT_REPORT_VERSION = 'ue427-editor-report-v2';
 export const BLUEPRINT_FULL_SCOPE = 'loaded-blueprint-generated-functions-selected-inherited-contracts-graphs-umg-tree-slots-canvas-text-and-widget-animations';
-export const BUILD_ID = 'UE427EditorBridge-0.12.2-cpp-query-v1';
-export const QUERY_READ_BUILDS = Object.freeze([BUILD_ID, 'UE427EditorBridge-0.12.1-cpp-query-v1', 'UE427EditorBridge-0.12.0-cpp-query-v1']);
+export const BUILD_ID = 'UE427EditorBridge-0.12.3-cpp-query-v1';
+// Historical IDs are only for replaying previously recorded receipts.
+export const BLUEPRINT_RECEIPT_BUILDS = Object.freeze([BUILD_ID, 'UE427EditorBridge-0.12.2-cpp-query-v1', 'UE427EditorBridge-0.12.1-cpp-query-v1']);
+export const QUERY_READ_BUILDS = Object.freeze([...BLUEPRINT_RECEIPT_BUILDS, 'UE427EditorBridge-0.12.0-cpp-query-v1']);
 export const PROPERTY_READ_BUILD_ID = 'UE427EditorBridge-0.11.0-unified-read-v1';
 export const PREVIOUS_READ_BUILD_ID = 'UE427EditorBridge-0.10.0-widget-stored-enabled-v1';
 export const PROPERTY_READ_CAPABILITY = 'property_read_v1';
@@ -78,11 +80,13 @@ export const MAX_MODEL_BYTES = 16 * 1024;
 export const MAX_NAMES = 128;
 export const MAX_NAME_LENGTH = 128;
 
+export const ACTION_VERSION = 'ue427-session-action-v1';
+export const ACTION_SLOT = /^(edit|write|control)\.[a-z][a-z0-9_]{0,63}$/;
 export const OPERATION_EFFECTS = Object.freeze({
   status: 'read', query: 'read', read: 'read', read_blueprint_structure: 'read_load', discover_blueprint_graph: 'read_load', inspect: 'read', inspect_niagara: 'read', search_assets: 'read',
-  edit_blueprint: 'write', edit_data_table: 'write', create_blueprint: 'write_load', blueprint_batch: 'write_load', data_batch: 'write_load', read_data_structure: 'read_load', material_batch: 'write_load', read_material_structure: 'read_load', actor_batch: 'write', inspect_runtime: 'read', play_control: 'write', exec_python: 'write', live_coding: 'write', save_packages: 'write', discover_registry: 'read', cached_registry_subpaths: 'read',
+  edit_blueprint: 'write', edit_data_table: 'write', create_blueprint: 'write_load', blueprint_batch: 'write_load', data_batch: 'write_load', read_data_structure: 'read_load', material_batch: 'write_load', read_material_structure: 'read_load', actor_batch: 'write', inspect_runtime: 'read', play_control: 'write', exec_python: 'write', native_action: 'write', live_coding: 'write', save_packages: 'write', discover_registry: 'read', cached_registry_subpaths: 'read',
 });
-export const OPERATION_CAPABILITIES = Object.freeze({ search_assets: 'asset_index_search_v1', create_blueprint: 'blueprint_create_v3', blueprint_batch: 'blueprint_batch_v4', data_batch: 'data_batch_typed_containers_v10', read_data_structure: 'data_structure_typed_containers_v8', material_batch: 'material_batch_v5', actor_batch: 'actor_batch_v1', inspect_runtime: 'runtime_inspect_v1', play_control: 'play_control_v1', exec_python: 'python_exec_v1', live_coding: 'live_coding_v1', save_packages: 'explicit_save_v1', read_material_structure: 'material_structure_v4', read_blueprint_structure: 'blueprint_structure_v3', discover_blueprint_graph: 'blueprint_graph_discovery_v2' });
+export const OPERATION_CAPABILITIES = Object.freeze({ search_assets: 'asset_index_search_v1', create_blueprint: 'blueprint_create_v3', blueprint_batch: 'blueprint_batch_v4', data_batch: 'data_batch_typed_containers_v10', read_data_structure: 'data_structure_typed_containers_v8', material_batch: 'material_batch_v5', actor_batch: 'actor_batch_v1', inspect_runtime: 'runtime_inspect_v1', play_control: 'play_control_v1', exec_python: 'python_exec_v1', native_action: 'native_action_v1', live_coding: 'live_coding_v1', save_packages: 'explicit_save_v1', read_material_structure: 'material_structure_v4', read_blueprint_structure: 'blueprint_structure_v3', discover_blueprint_graph: 'blueprint_graph_discovery_v2' });
 export const OPERATIONS = Object.freeze(Object.keys(OPERATION_EFFECTS));
 export function operationEffect(operation) {
   if (!Object.hasOwn(OPERATION_EFFECTS, operation)) throw new TypeError('unsupported bridge operation');

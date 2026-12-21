@@ -6,8 +6,8 @@ export const workflowGroups = {
   },
   custom: {
     directory: 'custom',
-    manualNames: ['dsh-grill-me', 'dsh-handoff'],
-    names: ['doc-ablation', 'doc-gardening', 'dsh-grill-me', 'dsh-handoff', 'file-hygiene', 'harmonyos-screen-events', 'ops-compose'],
+    modelInvocable: true,
+    names: ['doc-ablation', 'doc-gardening', 'experience-capture', 'file-hygiene', 'harmonyos-screen-events', 'ops-compose', 'skill-eval'],
   },
 };
 

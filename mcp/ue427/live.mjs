@@ -3,7 +3,8 @@ import { createUE427Service } from '../../src/core/index.js';
 import { lookupEditorRequest } from '../../src/client.js';
 import { manageBridge as defaultManageBridge } from '../../src/bridge-manager.js';
 import { isStrictAbsolute, localPath } from './files.mjs';
-import { queryResolver } from './query.mjs';
+import { sessionQueries } from './query-approval.mjs';
+import { executeAction } from './action.mjs';
 import { effectPolicy } from './policy.mjs';
 
 function deny(message) { throw Object.assign(new Error(message), { code: 'approval_denied' }); }
@@ -18,6 +19,7 @@ export async function executeLive(group, name, args, signal, options) {
     group === 'play' && ['pie_status', 'automation_list', 'automation_status'].includes(action) || group === 'lookup';
   const effect = !disk && !liveRead;
   if (!disk && options.ipc !== true) deny('Editor communication requires IPC permission, including writing transport files');
+  if (action === 'native' && (group === 'edit' || group === 'play')) return executeAction(group, args, signal, options);
   const approval = effect ? await effectPolicy(group, name, args, signal, options.confirm) : undefined;
   if (!bridge && group !== 'build' && !args.session?.trim()) throw new TypeError('Specify the session from bridge status');
   if (group === 'lookup') {
@@ -40,7 +42,7 @@ export async function executeLive(group, name, args, signal, options) {
       return baseManageBridge({ ...bridgeArgs, engineRoot: resolvedEngine }, bridgeOpts);
     }
     : options.manageBridge;
-  const service = createUE427Service({ editorRequest: options.editorRequest, manageBridge, policy, buildDependencies: options.buildDependencies,
-    prepareQuery: queryResolver(options, args.session) });
+  const query = group === 'read' ? sessionQueries(args, options) : { editorRequest: options.editorRequest };
+  const service = createUE427Service({ ...query, manageBridge, policy, buildDependencies: options.buildDependencies });
   return service.execute(name, args, { signal });
 }

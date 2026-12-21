@@ -28,10 +28,10 @@
 
 | 技能 | 说明 |
 | --- | --- |
-| [`doc-ablation`](custom/doc-ablation/SKILL.md) | 精简 Agent 指令文档、下沉规则与隔离消融评估 |
+| [`doc-ablation`](custom/doc-ablation/SKILL.md) | 精简 Agent 指令、下沉规则、制定裁剪策略并选组。仅 full 实验需另订阅 `skill-eval` |
 | [`doc-gardening`](custom/doc-gardening/SKILL.md) | 巡检仓库 Markdown 文档、导航与断链修复 |
-| [`dsh-grill-me`](custom/dsh-grill-me/SKILL.md) | 手动命令：通过 DSH 问题卡片追问需求与澄清设计（需环境中另行提供 `grilling` 与 `domain-modeling`） |
-| [`dsh-handoff`](custom/dsh-handoff/SKILL.md) | 手动命令：生成会话交接文档与可粘贴的续作提示词（可选配合已安装的 `handoff`） |
+| [`experience-capture`](custom/experience-capture/SKILL.md) | 完成任务后仅提示已验证且值得复用的新经验，按用户选择沉淀 |
 | [`file-hygiene`](custom/file-hygiene/SKILL.md) | 临时文件与工作区洁净规范 |
 | [`harmonyos-screen-events`](custom/harmonyos-screen-events/SKILL.md) | 为 Cocos2d-x Lua 游戏补齐 HarmonyOS 息屏/亮屏事件链 |
 | [`ops-compose`](custom/ops-compose/SKILL.md) | Synology NAS 与 cloud host（Dockhand）Docker Compose 个人服务运维 |
+| [`skill-eval`](custom/skill-eval/SKILL.md) | 复跑技能用例、评估触发与行为、隔离实验和盲评评分卡 |

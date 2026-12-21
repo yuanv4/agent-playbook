@@ -64,7 +64,7 @@ struct FPeImage
 };
 }
 #endif
-bool AuditQueryImage(const TArray<uint8>& Bytes, const TArray<FString>& ApprovedImports, FString& Error)
+bool AuditQueryImage(const TArray<uint8>& Bytes, const TArray<FString>& ApprovedImports, FString& Error, const TCHAR* Entry)
 {
 #if PLATFORM_WINDOWS
     FPeImage Image { Bytes, {}, {} };
@@ -100,7 +100,7 @@ bool AuditQueryImage(const TArray<uint8>& Bytes, const TArray<FString>& Approved
         if (NamePosition > MAX_uint32 || OrdinalPosition > MAX_uint32 || !Image.RvaAt(static_cast<uint32>(NamePosition), NameRva) || !Image.RvaAt(static_cast<uint32>(OrdinalPosition), Ordinal)) break;
         FString Name;
         if (!Image.Name(NameRva, Name)) break;
-        if (Name != TEXT("UE427QueryRun")) continue;
+        if (!Name.Equals(Entry, ESearchCase::CaseSensitive)) continue;
         const uint64 FunctionPosition = static_cast<uint64>(Directory.AddressOfFunctions) + Ordinal * sizeof(FunctionRva);
         if (Ordinal >= Directory.NumberOfFunctions || FunctionPosition > MAX_uint32 || !Image.RvaAt(static_cast<uint32>(FunctionPosition), FunctionRva) || !FunctionRva) break;
         if (FunctionRva >= Exports.VirtualAddress && static_cast<uint64>(FunctionRva) < static_cast<uint64>(Exports.VirtualAddress) + Exports.Size)

@@ -26,7 +26,7 @@ function wait(signal, delay) {
 }
 
 /** Submit once and recover uncertain outcomes by querying the same request. */
-export async function editorRequest(request, { signal, now = Date.now } = {}) {
+export async function editorRequest(request, { signal, now = Date.now, beforeQueryPublish, beforeActionPublish } = {}) {
   if (!isRequest(request)) throw new TypeError('editorRequest requires a request created by createRequest');
   rejectLive('publish', { operation: request.operation, view: request.view, editOp: request.operation === 'edit_blueprint' ? request.operations[0].op : undefined, loadIfNeeded: request.loadIfNeeded });
   if (signal !== undefined && !(signal instanceof AbortSignal)) throw new TypeError('signal must be an AbortSignal');
@@ -35,6 +35,7 @@ export async function editorRequest(request, { signal, now = Date.now } = {}) {
   const dir = resolve(dirname(project), 'Saved', 'UE427EditorBridge');
   const startedAt = now(), id = randomUUID(), files = requestPaths(dir, id);
   let publication = 'not_published', receiptReceived = false, rejected = false, endpoint;
+  let cleanup;
   try {
     cancelled(signal, false);
     let body = requestBody(request, id, project);
@@ -45,13 +46,22 @@ export async function editorRequest(request, { signal, now = Date.now } = {}) {
     const envelope = { schema: 'ue427.transport.v2', request: body };
     const query = { schema: 'ue427.lookup.v2', project, session: endpoint.session, request_id: id };
     cancelled(signal, false);
+    if (request.operation === 'native_action') {
+      if (!beforeActionPublish) fail(CODES.approvalDenied, 'Native action requires a one-use host decision');
+      cleanup = await beforeActionPublish(id);
+      cancelled(signal, false);
+    }
+    if (request.operation === 'query' && beforeQueryPublish) {
+      cleanup = await beforeQueryPublish(id);
+      cancelled(signal, false);
+    }
     let snapshot, submitSnapshot = true;
     try { publication = 'uncertain'; snapshot = await submitHttp(endpoint, envelope, signal); publication = 'published'; }
     catch (error) {
       if (error.publication === 'not_published' && !signal?.aborted) { publication = 'uncertain'; snapshot = await submitMailbox(endpoint, dir, envelope, signal); if (!validateSnapshot(snapshot, project, endpoint.session, id)) fail(CODES.timeout, 'Editor submission acknowledgement is invalid; result unknown'); publication = 'published'; }
       else if (signal?.aborted) throw error;
     }
-    const deadline = now() + ((request.operation !== 'status' && request.loadIfNeeded) || operationEffect(request.operation).endsWith('_load') ? LOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+    const deadline = now() + (request.operation === 'native_action' || (request.operation !== 'status' && request.loadIfNeeded) || operationEffect(request.operation).endsWith('_load') ? LOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
     // Check acknowledged work after roughly one frame, then back off for longer operations.
     let pollMs = 16;
     while (now() < deadline) {
@@ -107,6 +117,8 @@ export async function editorRequest(request, { signal, now = Date.now } = {}) {
     recovered.recovery.publication = publication;
     if (rejected) { recovered.recovery.outcome = 'rejected'; recovered.recovery.mayHaveModifiedAsset = false; }
     throw recovered;
+  } finally {
+    if (cleanup) await cleanup();
   }
 }
 

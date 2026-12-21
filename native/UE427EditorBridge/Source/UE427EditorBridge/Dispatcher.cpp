@@ -1,5 +1,6 @@
 #include "Dispatcher.h"
 #include "QueryHost.h"
+#include "ActionHost.h"
 #include "BridgeUtils.h"
 #include "RequestGate.h"
 #include "ReceiptBuilder.h"
@@ -65,6 +66,8 @@ void DispatchStatus(const FViewContract& Contract, FReceiptBuilder& Receipt)
     Out->SetStringField(TEXT("build_id"), BridgeIdentity::BuildId());
     WriteCapabilities(Out, Contract.Capabilities);
     WriteRuntimeIdentity(Out);
+    WriteQueryTrustStatus(Out);
+    WriteActionTrustStatus(Out);
 }
 
 void DispatchBlueprintEdit(const FValidatedRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
@@ -128,6 +131,15 @@ void DispatchRequest(const FValidatedRequest& Request, FReceiptBuilder& Receipt)
 {
     FViewContract Contract;
     if (Request.Operation == TEXT("status")) { FindViewContract(TEXT("status"), TEXT("full"), Contract); DispatchStatus(Contract, Receipt); return; }
+    if (Request.Operation == TEXT("native_action"))
+    {
+        FString Busy;
+        if (Request.ActionSlot.StartsWith(TEXT("control.")) ? IsPlayControlBusy(Busy) : IsEditorBusy(Busy))
+        { Receipt.Fail(Busy, TEXT("busy")); return; }
+        WriteCapabilities(Receipt.Get(), { TEXT("native_action_v1") });
+        ExecuteNativeAction(Request, Receipt);
+        return;
+    }
     if (Request.Operation == TEXT("play_control"))
     {
         FString PlayBusyReason;

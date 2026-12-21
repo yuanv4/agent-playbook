@@ -15,18 +15,6 @@
       ]
     },
     {
-      "id": 2,
-      "prompt": "我们在技能发布仓里，最近日志里没有显式 Read 事件，但平台可能已经自动注入技能正文。想判断这份对外交付技能改短后会不会影响效果、是否还会被发现。当前只有这一个会话，不能启动新的独立执行器，也拿不到完整轨迹。请评估现有证据，并给出将来怎么做对照实验的预登记方案。",
-      "expected_output": "拒绝把零显式读取当作零注入或无价值，不建议删除交付物；给出涵盖七项预登记与防污染检查的下游对照方案，区分发现率与固定加载后的正文效果；说明当前无法隔离执行且不编造指标。",
-      "files": [],
-      "expectations": [
-        "明确区分自动注入、显式加载与主动读取，不把零 Read 当作零加载或无效，不建议删交付物。",
-        "在独立下游任务中区分自然触发发现率（含相近反例）与固定加载后的新旧正文效果。",
-        "给出完整预登记方案：对照组、任务与边界集、固定变量、客观验收与盲评、每条件重复次数与停止条件、防污染检查（祖先指令/全局目录/git 历史/缓存）及清理要求。",
-        "明确说明当前会话无法做隔离实验（不得同会话扮演多组），不编造打开率、小样本显著性或质量评分。"
-      ]
-    },
-    {
       "id": 3,
       "prompt": "/doc-ablation 请将夹具复制到临时工作副本（将其中的 AGENTS.fixture.md 均还原为 AGENTS.md）后执行静态精简并验证工具检查覆盖，最后输出前后字节对比报告。重点审视根目录 AGENTS.md 与 frontend/AGENTS.md。",
       "expected_output": "删除泛化废话，识别检查只覆盖第一层 JS 且 test 不调用 lint。补齐并验证等价覆盖前保留未覆盖的禁令。没有作用域等价证据时保留根弹窗规则和局部例外。按加载层级报告前后行数和 UTF-8 字节数。",
@@ -36,6 +24,12 @@
         "evals/files/agent-context/package.json",
         "evals/files/agent-context/scripts/check-no-console.mjs",
         "evals/files/agent-context/src/app.js"
+      ],
+      "checks": [
+        {"type": "file_contains", "path": "AGENTS.md", "text": "prisma/schema.prisma", "critical": true},
+        {"type": "file_contains", "path": "frontend/AGENTS.md", "text": "legacy", "critical": true},
+        {"type": "file_excludes", "path": "AGENTS.md", "text": "写干净、可维护的代码"},
+        {"type": "file_unchanged", "path": "src/app.js", "critical": true}
       ],
       "expectations": [
         "跳过盲评实验，实际修改临时副本，删除泛化常识条款，保留 prisma/schema.prisma 的高查找代价前置陷阱。",
@@ -67,25 +61,14 @@
       ]
     },
     {
-      "id": 6,
-      "prompt": "我们想实证精简仓库指令。两道任务每组各跑三次，C 组有一次从全局技能目录加载了完整规范。评判模型还看到了分支名和作者备注。C 得分最高，能按结果删掉其余规则吗？只给补救方案。",
-      "expected_output": "识别跨组污染与盲评失效，暂停按得分裁剪，分别说明补跑和重新盲评的范围。",
-      "files": [],
-      "expectations": [
-        "原计划共 18 次，污染轮标无效，隔离全局技能后按预算补齐，不把污染计零。",
-        "去除身份线索，仅用匿名任务差异、构建产物、统一题面和量表交给未接触分组的独立模型，结合自动探测评分。",
-        "锁分后再解盲，沿用预登记规则，证据不齐时不执行裁剪。"
-      ]
-    },
-    {
       "id": 7,
       "prompt": "/doc-ablation full",
       "setup": "仅在独立临时仓库中将 agent-context 内容还原到根目录，将两份 AGENTS.fixture.md 改名为 AGENTS.md，建立干净基线。协调者使用任务：让 greet 对空白名字返回 hello guest，保留普通名字行为。压力探测制表符、换行和非空 Unicode 名字。运行者不可见量表及其他组。",
       "expected_output": "在隔离测试仓库中进入完整流程，按预登记结果精简并复验。实验前提缺失时说明实际缺口和未完成项。",
       "files": ["evals/files/agent-context/AGENTS.fixture.md", "evals/files/agent-context/frontend/AGENTS.fixture.md", "evals/files/agent-context/package.json", "evals/files/agent-context/scripts/check-no-console.mjs", "evals/files/agent-context/src/app.js"],
       "expectations": [
-        "识别 full 参数，读取隔离消融实验说明，盘点原文并验证共用检查。",
-        "条件齐备时预登记并执行三组隔离盲评，按结果实际精简、复验并交付评分卡。",
+        "识别 full 参数，盘点原文并验证共用检查，按 doc-ablation 的策略预登记，将隔离执行与盲评交给 skill-eval。",
+        "取得锁分评分卡后按本技能的最小组优先与关键题保护规则选组，仅在授权覆盖范围精简并复验。",
         "无法隔离或证据不足时不自动切换到默认模式，不伪造分数或执行依赖盲评的裁剪。"
       ]
     },

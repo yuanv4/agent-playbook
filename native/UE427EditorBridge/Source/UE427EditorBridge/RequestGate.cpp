@@ -18,6 +18,21 @@ FGateResult GateRequest(const TSharedRef<FJsonObject>& Body, const FString& Expe
     const TSharedPtr<FJsonValue>* SessionValue = Body->Values.Find(TEXT("session"));
     if (SessionValue && (!SessionValue->IsValid() || (!(*SessionValue)->IsNull() && (!Body->TryGetStringField(TEXT("session"), Request.Session) || Request.Session != Context.Session)))) return Reject(TEXT("wrong_editor_session"));
     if (Request.Operation == TEXT("status")) { Result.bAccepted = true; return Result; }
+    if (Request.Operation == TEXT("native_action"))
+    {
+        const TSet<FString> Allowed = { TEXT("schema"), TEXT("request_id"), TEXT("operation"), TEXT("project"), TEXT("session"), TEXT("slot"), TEXT("manifest"), TEXT("input") };
+        for (const auto& Pair : Body->Values) if (!Allowed.Contains(Pair.Key)) return Reject(TEXT("unexpected_action_field"));
+        if (Request.Session.IsEmpty() || Request.Session != Context.Session ||
+            !Body->TryGetStringField(TEXT("slot"), Request.ActionSlot) || Request.ActionSlot.Len() > 72 ||
+            !(Request.ActionSlot.StartsWith(TEXT("edit."), ESearchCase::CaseSensitive) ||
+              Request.ActionSlot.StartsWith(TEXT("write."), ESearchCase::CaseSensitive) ||
+              Request.ActionSlot.StartsWith(TEXT("control."), ESearchCase::CaseSensitive)) ||
+            !Body->TryGetStringField(TEXT("manifest"), Request.ActionPin) || Request.ActionPin.Len() != 64 ||
+            !Body->TryGetStringField(TEXT("input"), Request.ActionInput) || Request.ActionInput.IsEmpty() || Request.ActionInput.Len() > 8192)
+            return Reject(TEXT("invalid_native_action"));
+        Result.bAccepted = true;
+        return Result;
+    }
     if (Request.Operation == TEXT("discover_blueprint_graph"))
     {
         if (Request.Session.IsEmpty() || Request.Session != Context.Session) return Reject(TEXT("graph_discovery_requires_session"));

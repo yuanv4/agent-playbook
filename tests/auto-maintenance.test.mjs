@@ -136,6 +136,7 @@ for (const check of [{ installed: 'missing' }, { installed: 'outdated_or_incompa
   const result = await run(request(), { allowMaintenance: true, approve: () => assert.fail('no approval') });
   assert.deepEqual(calls, ['check']);
   assert.equal(result.report.maintenance.reason, 'explicit_maintenance_required');
+  assert.match(result.report.nextAction, /current bridge/i);
   assert.equal(result.receiptPath, '');
   assert.equal(result.report.maintenance.receipt_role, undefined);
 });test('current disk with stopped Editor returns start action without timeout', async () => {

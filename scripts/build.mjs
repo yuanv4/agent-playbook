@@ -4,7 +4,8 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ue427StandaloneFiles } from '../skills/catalog.mjs'
 
-const bridge = ['native/UE427EditorBridge/Source', 'native/UE427EditorBridge/UE427EditorBridge.uplugin']
+// Include UAT's packaging inputs so the standalone server computes the same cache key as the source tree.
+const bridge = ['native/UE427EditorBridge/Source', 'native/UE427EditorBridge/UE427EditorBridge.uplugin', 'native/UE427EditorBridge/Config/FilterPlugin.ini']
 
 function assemble(source, output, entries, overrides = {}) {
   const manifest = JSON.parse(readFileSync(`${source}/package.json`, 'utf8'))

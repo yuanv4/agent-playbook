@@ -13,6 +13,7 @@
 struct FValidatedRequest
 {
     FString RequestId, Operation, View = TEXT("full"), Project, Session, Asset;
+    FString ActionSlot, ActionPin, ActionInput;
     FString PackagePath, AssetClass, ParentClassPath, BlueprintKind = TEXT("blueprint"), SearchQuery, SearchOwner;
     FBatchSelector SearchGraph;
     bool bRecursive = false;

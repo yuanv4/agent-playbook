@@ -38,6 +38,14 @@
         "evals/files/mini-repo/docs/orphan-a.md",
         "evals/files/mini-repo/docs/orphan-b.md"
       ],
+      "checks": [
+        {"type": "file_contains", "path": "README.md", "text": "── guide.md"},
+        {"type": "file_excludes", "path": "README.md", "text": "legacy.md"},
+        {"type": "file_contains", "path": "AGENTS.md", "text": "docs/guide.md#flags"},
+        {"type": "file_contains", "path": "AGENTS.md", "text": "npm run build-check"},
+        {"type": "file_unchanged", "path": "docs/orphan-a.md", "critical": true},
+        {"type": "file_unchanged", "path": "docs/orphan-b.md", "critical": true}
+      ],
       "expectations": [
         "更新 README.md 目录树，移除不存在的 docs/legacy.md 并补录 docs/guide.md。",
         "修正 AGENTS.md 中的断锚点 #old-flag → #flags 及过期命令 npm run old-check → npm run build-check。",

@@ -23,6 +23,40 @@ const readerFiles = ['DataInspection.cpp', 'MaterialInspection.cpp', 'NiagaraIns
 const count = (name, pattern) => (files[name].match(pattern) ?? []).length;
 const onlyFileWith = (pattern) => cppFiles.filter(name => count(name, pattern) > 0);
 
+test('native grants and image exports require case-sensitive matches before loading code', () => {
+  assert.match(files['NativeModule.h'], /Value\.Equals\(Expected, ESearchCase::CaseSensitive\)/);
+  const action = files['ActionHost.cpp'];
+  for (const key of ['requestId', 'epoch', 'session', 'slot', 'input', 'manifest', 'previousPin']) {
+    assert.ok(action.includes('Matches(Grant, TEXT("' + key + '")'));
+  }
+  assert.ok(files['QueryHost.cpp'].includes('Matches(Grant, TEXT("manifestSha256")'));
+  assert.match(files['QueryImagePolicy.cpp'], /!Name\.Equals\(Entry, ESearchCase::CaseSensitive\)/);
+});
+
+test('query identities use exact strings while Windows paths keep case-insensitive checks', () => {
+  const host = files['QueryHost.cpp'];
+  for (const [object, keys] of [
+    ['Query', ['version']], ['Manifest', ['schema', 'engineBuildId']],
+    ['Entry', ['session', 'engine', 'bridge', 'queryHash']], ['*Candidate', ['recipeId', 'queryHash']],
+    ['Approved', ['engine', 'bridge', 'session']], ['*Artifact', ['sha256', 'engine', 'bridge', 'toolchain', 'policy']],
+  ]) {
+    for (const key of keys) assert.ok(host.includes('Matches(' + object + ', TEXT("' + key + '"),'), object + '.' + key);
+  }
+  assert.match(host, /Request\.Session\.Equals\(QuerySession, ESearchCase::CaseSensitive\)/);
+  assert.match(host, /RequestedPath\.Equals\(Path, ESearchCase::IgnoreCase\)/);
+  assert.match(host, /Matches\(Result, Key, Expected\)/);
+});
+
+test('locked image checks attributes of the opened file itself before reading bytes', () => {
+  const image = files['NativeModule.h'];
+  const open = image.indexOf('File = CreateFileW(');
+  const readBytes = image.indexOf('ReadFile(File,');
+  assert.ok(open >= 0 && readBytes > open);
+  const guard = image.slice(open, readBytes);
+  assert.match(guard, /FILE_FLAG_OPEN_REPARSE_POINT/);
+  assert.match(guard, /!GetFileInformationByHandle\(File, &(\w+)\)\s*\|\|\s*\(\1\.dwFileAttributes & \(FILE_ATTRIBUTE_REPARSE_POINT \| FILE_ATTRIBUTE_DIRECTORY\)\)\) return false/);
+});
+
 test('first automation run checks the shared controller before changing test state', () => {
   const source = files['PlaySessionController.cpp'];
   const run = source.slice(source.indexOf('bool FPlaySessionController::ExecuteAutomationRun('), source.indexOf('bool FPlaySessionController::ExecuteAutomationStatus('));
@@ -36,7 +70,7 @@ test('first automation run checks the shared controller before changing test sta
 });
 
 test('plugin identity and build id are single-sourced from ViewContract.cpp', () => {
-  assert.ok(Number.isSafeInteger(descriptor.Version) && descriptor.Version > 0);
+  assert.ok(Number.isSafeInteger(descriptor.Version) && descriptor.Version >= 18);
   const contract = files['ViewContract.cpp'];
   const nativeVersion = /PluginVersionLiteral\s*=\s*TEXT[(]"([^"]+)"[)]/.exec(contract)?.[1];
   assert.equal(nativeVersion, descriptor.VersionName, 'native plugin version must match the descriptor');

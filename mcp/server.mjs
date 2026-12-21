@@ -1,3 +1,4 @@
+import { confirmStep, windowsQueryDialog } from './ue427/confirmation.mjs';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -42,16 +43,8 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, req
   }
   const { json, category } = await callTool(params.name, args, {
     engineRoot, signal, ipc: UE427_IPC === '1', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
-    async confirm(scope, stepSignal) {
-      if (!server.getClientCapabilities()?.elicitation?.form) return false;
-      const display = JSON.stringify(scope).replace(/[\p{Cf}\u007f-\u009f\u2028\u2029]/gu, char =>
-        char.split('').map(unit => '\\u' + unit.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
-      const answer = await server.elicitInput({
-        mode: 'form', message: `Approve this UE4.27 step only? ${display}`,
-        requestedSchema: { type: 'object', properties: { approve: { type: 'boolean', title: 'Approve this step', default: false } }, required: ['approve'] },
-      }, { signal: stepSignal, relatedRequestId: requestId });
-      return answer.action === 'accept' && answer.content?.approve === true;
-    },
+    confirm: (scope, stepSignal) => confirmStep(server, scope, stepSignal, requestId,
+      process.env.UE427_QUERY_DIALOG === 'windows' ? windowsQueryDialog : undefined),
   });
   return result(json, category !== 'ok');
 });

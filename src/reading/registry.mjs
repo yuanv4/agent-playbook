@@ -8,7 +8,7 @@ import { sameReadSelection, propertyReadSelection, domainFieldSets } from '../pr
 import { materialFieldSets, niagaraFieldSets } from './domain-fields.mjs';
 import { READ_ANALYSES, validateAnalysisSelection } from '../read-analyses.mjs';
 import { projectionSchema, validateProjection } from '../read-projection.mjs';
-import { BUILD_ID, QUERY_READ_BUILDS, OFFLINE_READ_BUILDS, HISTORICAL_DATA_BUILD_ID } from '../contract/wire.mjs';
+import { BUILD_ID, BLUEPRINT_RECEIPT_BUILDS, QUERY_READ_BUILDS, OFFLINE_READ_BUILDS, HISTORICAL_DATA_BUILD_ID } from '../contract/wire.mjs';
 
 const string = { type: 'string', minLength: 1 };
 const names = { type: 'array', minItems: 1, maxItems: 128, uniqueItems: true, items: { ...string, maxLength: 128 } };
@@ -62,7 +62,8 @@ const sourceReference = { ...object({ receiptPath: string, project: string, asse
 export const readParameters = object({
   project: { ...string, description: 'Absolute .uproject identity. Optional with source or offline catalog discovery.' },
   target: { ...string, description: 'Asset long package path, for example /Game/Textures/T_Test.' },
-  action: { type: 'string', enum: ['read', 'discover', 'validate_edit'], default: 'read' },
+  action: { type: 'string', enum: ['read', 'discover', 'validate_edit', 'validate_query'], default: 'read',
+    description: 'validate_query checks the proposed resident read and configured query DLL against the local manifest using project, session and target. No Editor access, module load, build or deployment.' },
   editAction: { type: 'string', enum: Object.keys(batchSchemas), description: 'With discover, list a batch action’s operations offline.' },
   op: { ...string, description: 'With editAction, return the exact operation schema. Omit for material_batch.' },
   edit: { type: 'object', additionalProperties: true, description: 'For validate_edit only. Full ue427_edit arguments including project. Checks request syntax offline without testing live state, authorizing or publishing.' },
@@ -90,7 +91,7 @@ export const queryGapGuidance = Object.freeze({
 });
 export const readToolDefinition = Object.freeze({
   name: 'ue427_read', effect: 'read',
-  description: `Discover and run approved UE4.27 C++ query recipes over resident objects, or submit a constrained scalar C++ query. Discover without target returns an offline index. Set content to see its schema and examples. Fixed Blueprint structure reads can load the target and dependencies. Data and material structure reads can do the same. All three can run PostLoad and callbacks and require load authorization even for resident assets. Other live reads require an approved compiled query artifact. Returns typed facts, bounded output, diagnostics and the complete expected source. Pass source unchanged for offline analysis, selection and pagination. Does not explicitly compile or deploy artifacts, save, or retry. Registry and StaticMesh live reads remain disabled. ${queryGapGuidance.guidance}`,
+  description: `Discover and run approved UE4.27 C++ query recipes over resident objects, or submit a constrained scalar C++ query. Discover without target returns an offline index. Set content to see its schema and examples. Fixed Blueprint structure reads can load the target and dependencies. Data and material structure reads can do the same. All three can run PostLoad and callbacks and require load authorization even for resident assets. Other live reads run a compiled native query DLL approved for the session or by static manifest. Returns typed facts, bounded output, diagnostics and the complete expected source. Pass source unchanged for offline analysis, selection and pagination. Does not compile code, deploy the bridge, save assets or retry. Registry and StaticMesh live reads remain disabled. ${queryGapGuidance.guidance}`,
   parameters: object({
     ...readParameters.properties,
     content: { type: 'string', enum: Object.keys(catalogContents), default: 'properties' },
@@ -161,10 +162,13 @@ export function readArguments(input) {
   const original = args.source?.operation === 'query' ? args.source.selection?.parameters : args.source?.selection;
   const content = args.content ?? recipe?.content ?? querySourceContent ?? sourceContent ?? (args.query ? 'cpp.query' : 'properties');
   const action = args.action ?? (content === 'properties' && original?.discover === true ? 'discover' : 'read');
-  if (!['read', 'discover'].includes(action)) fail(`Unknown action: got ${JSON.stringify(action)}, expected read, discover or validate_edit`);
+  if (!['read', 'discover', 'validate_query'].includes(action)) fail(`Unknown action: got ${JSON.stringify(action)}, expected read, discover, validate_query or validate_edit`);
   if (typeof content !== 'string' || !Object.hasOwn(contents, content)) fail(`Unknown content: got ${JSON.stringify(content)}; expected one of ${Object.keys(catalogContents).join(', ')}`);
   if (recipe && recipe.content !== content) fail('Recipe content mismatch');
   const spec = contents[content];
+  if (action === 'validate_query' && (args.source !== undefined || spec.native || spec.analysis || !text(args.session))) {
+    fail('validate_query requires a new resident query with an explicit session');
+  }
   if (spec.native && ['cursor', 'selector', 'budget'].some(key => args[key] !== undefined)) fail('Blueprint structure reads support projection windows, not cursors, selectors or acquisition budgets');
   if (args.query !== undefined) {
     if (content !== 'cpp.query' || args.source || args.recipe || args.action === 'discover') fail('query source requires a new cpp.query read');
@@ -222,7 +226,7 @@ export function readArguments(input) {
     const sourceSelectionKeys = s.operation === 'query' ? ['query', 'parameters'] : historicalDirectory ? ['packagePath', 'recursive', ...(s.operation === 'discover_registry' ? ['assetClass', 'tagNames'] : [])] : s.operation === 'read' ? ['target', 'propertyNames', 'discover', 'readBudget'] : s.operation === 'inspect_niagara' ? ['sections', 'objectPaths', 'fieldSets'] : s.view === 'data' ? ['propertyNames', 'rowNames'] : s.view === 'defaults' ? ['propertyNames'] : s.view === 'material' ? ['fieldSets'] : [];
     exact(s.selection, sourceSelectionKeys, 'original native selection');
     if (s.operation === 'read_blueprint_structure') {
-      if (s.build !== BUILD_ID || s.view !== 'structure' || !spec.native || Object.keys(s.selection).length) fail('Blueprint structure requires its original view, current build and empty selection');
+      if (!BLUEPRINT_RECEIPT_BUILDS.includes(s.build) || s.view !== 'structure' || !spec.native || Object.keys(s.selection).length) fail('Blueprint structure requires its original view, supported build and empty selection');
     } else if (!['query', 'read', 'inspect', 'inspect_niagara', 'discover_registry', 'cached_registry_subpaths'].includes(s.operation)) fail('Unsupported source operation');
     let sourceContract = s;
     if (s.operation === 'query') {
@@ -265,14 +269,14 @@ export function readArguments(input) {
   } else {
     if (!result.project || !result.target) fail('project and target are required without source');
     if (action === 'discover' && content !== 'properties') fail('Target discovery supports properties only');
-    if (content === 'properties' && action === 'read' && !result.fields) fail('properties read requires fields or a recipe');
+    if (content === 'properties' && action !== 'discover' && !result.fields) fail('properties read requires fields or a recipe');
   }
   if (spec.analysis && !(action === 'discover' && !result.target && !result.source)) validateAnalysisSelection(result);
   if (!spec.analysis && args.relatedSources !== undefined) fail('relatedSources requires analysis content');
   if (action === 'discover' && !result.target && !result.source) result.catalogContent = args.content ?? recipe?.content;
   return result;
 }
-export function isOfflineRead(args) { return args.action === 'validate_edit' || args.source !== undefined || args.action === 'discover' && args.target === undefined; }
+export function isOfflineRead(args) { return ['validate_edit', 'validate_query'].includes(args.action) || args.source !== undefined || args.action === 'discover' && args.target === undefined; }
 export function readCatalog(content) {
   const common = content === undefined ? readToolDefinition.parameters.properties : {};
   const selectedRecipes = content === undefined ? recipes : Object.fromEntries(Object.entries(recipes).filter(([, recipe]) => recipe.content === content));
@@ -282,26 +286,27 @@ export function readCatalog(content) {
       const keys = [...required, ...spec.optional, 'target', 'asset'];
       const fields = Object.fromEntries(keys.map(k => [k, readToolDefinition.parameters.properties[k]]));
       const parameters = object({ ...fields, content: { const: id }, action: { const: 'read' } });
-      const example = { project: 'C:/Project/Project.uproject', session: 'expected-session', content: id, ...spec.example };
+      const example = { project: 'C:/Demo/Demo.uproject', session: 'expected-session', content: id, ...spec.example };
       return { id, availability: 'enabled', mayLoad: true, examples: [example],
         parameters: { ...parameters, required, oneOf: [{ required: ['target'] }, { required: ['asset'] }] } };
     }
     const properties = { project: readParameters.properties.project, target: readParameters.properties.target, action: { type: 'string', enum: id === 'properties' ? ['read', 'discover'] : ['read'] }, content: { const: id }, source: readParameters.properties.source, maxOutputBytes: readParameters.properties.maxOutputBytes, cursor: readParameters.properties.cursor, session: string };
+    if (!spec.native && !spec.disabled && !spec.analysis) properties.action.enum.push('validate_query');
     for (const key of ['fields', 'rows', 'subject', 'budget', 'query']) if (spec[key] || key === 'budget' && id === 'properties') properties[key] = readParameters.properties[key];
     if (spec.selector) properties.selector = spec.selector;
     if (!spec.analysis) properties.projection = projectionSchema;
     if (spec.analysis && spec.relatedSources) properties.relatedSources = readParameters.properties.relatedSources;
     const contentRecipes = Object.entries(selectedRecipes).filter(([, recipe]) => recipe.content === id).map(([name]) => name);
     if (contentRecipes.length) properties.recipe = { type: 'string', enum: contentRecipes };
-    const exampleSource = { receiptPath: 'C:/Project/Saved/UE427EditorBridge/example.json', project: 'C:/Project/Project.uproject', asset: '/Game/Example/Asset.Asset', session: 'expected-session', build: BUILD_ID, requestId: 'expected-request-id', operation: spec.operation, view: spec.view, selection: {} };
+    const exampleSource = { receiptPath: 'C:/Demo/Saved/UE427EditorBridge/example.json', project: 'C:/Demo/Demo.uproject', asset: '/Game/Example.Example', session: 'expected-session', build: BUILD_ID, requestId: 'expected-request-id', operation: spec.operation, view: spec.view, selection: {} };
     if (['discover_registry', 'cached_registry_subpaths'].includes(spec.operation)) Object.assign(exampleSource, { asset: '/Game/Example', selection: { packagePath: '/Game/Example', recursive: false } });
-    const offlineExample = { content: id, source: exampleSource, ...(spec.mode === 'pair' ? { relatedSources: [{ ...exampleSource, receiptPath: 'C:/Project/Saved/UE427EditorBridge/after.json', requestId: 'after-request-id' }] } : {}), ...(spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map(key => [key, 'Example'])) } : {}) };
+    const offlineExample = { content: id, source: exampleSource, ...(spec.mode === 'pair' ? { relatedSources: [{ ...exampleSource, receiptPath: 'C:/Demo/Saved/UE427EditorBridge/after.json', requestId: 'after-request-id' }] } : {}), ...(spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map(key => [key, 'Example'])) } : {}) };
     if (spec.native) delete properties.cursor;
     for (const key of Object.keys(properties)) {
       if (['content', 'action', 'selector', 'recipe'].includes(key)) continue;
       if (content !== undefined) common[key] = properties[key];
       properties[key] = { $ref: `#/common/${key}` };
     }
-    return { id, availability: spec.disabled ? 'disabled_live_historical_only' : 'enabled', ...(spec.disabled ? { reason: spec.disabled } : {}), parameters: object(properties), examples: [spec.analysis || spec.disabled ? offlineExample : { project: 'C:/Project/Project.uproject', target: '/Game/Example/Asset', content: id, ...(id === 'properties' ? { fields: ['SRGB', 'LODBias'] } : id === 'cpp.query' ? { query: { version: 'ue427-cpp-query-v1', target: { type: 'UTexture2D' }, source: 'emit("width", target.GetSizeX());' } } : {}) }] };
+    return { id, availability: spec.disabled ? 'disabled_live_historical_only' : 'enabled', ...(spec.disabled ? { reason: spec.disabled } : {}), parameters: object(properties), examples: [spec.analysis || spec.disabled ? offlineExample : { project: 'C:/Demo/Demo.uproject', target: '/Game/Example', content: id, ...(id === 'properties' ? { fields: ['SRGB', 'LODBias'] } : id === 'cpp.query' ? { query: { version: 'ue427-cpp-query-v1', target: { type: 'UTexture2D' }, source: 'emit("width", target.GetSizeX());' } } : {}) }] };
   }), recipes: selectedRecipes };
 }

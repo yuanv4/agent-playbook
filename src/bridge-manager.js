@@ -98,6 +98,55 @@ async function tree(root) {
   return files;
 }
 const treeHash = async root => await exists(root) ? hash(JSON.stringify(await tree(root))) : null;
+
+// Only exclude a process when its image is in a different, verifiable engine.
+// Never return command lines (they may contain credentials).
+async function editorScope(processes, engineRoot, project, touchesProject) {
+  if (!Array.isArray(processes)) fail(CODES.processProbeFailed, 'Editor process probe did not return a process list');
+  const counts = { sameEngine: 0, sameProject: 0, unknown: 0, unrelated: 0 };
+  const binary = path.join('Engine', 'Binaries', 'Win64', 'UE4Editor.exe');
+  const sameFile = async (a, b) => {
+    const [left, right] = await Promise.all([a, b].map(file => fs.stat(file, { bigint: true })));
+    if (!left.ino || !right.ino) throw new Error('File identity unavailable');
+    return left.dev === right.dev && left.ino === right.ino;
+  };
+  async function classify(process) {
+    const image = process?.ExecutablePath;
+    if (!isLocalAbsolutePath(image)) return 'unknown';
+    const root = path.resolve(image, '../../../..');
+    if (path.relative(root, image).toLowerCase() !== binary.toLowerCase()) return 'unknown';
+    if (samePath(root, engineRoot)) return 'sameEngine';
+    await safePath(image);
+    if (!(await fs.stat(image)).isFile()) return 'unknown';
+    if (await sameFile(root, engineRoot) || await sameFile(image, path.join(engineRoot, binary))) return 'sameEngine';
+    const args = process.CommandLine?.match(/(?:[^\s"]+|"[^"]*")+/g) ?? [];
+    const projects = args.map(arg => arg.replaceAll('"', '').replace(/^-project=/i, '')).filter(arg => /\.uproject$/i.test(arg));
+    if (projects.some(file => samePath(file, project))) return 'sameProject';
+    if (touchesProject) {
+      if (projects.length !== 1 || !isLocalAbsolutePath(projects[0])) return 'unknown';
+      if (await sameFile(projects[0], project)) return 'sameProject';
+    }
+    return 'unrelated';
+  }
+  for (const process of processes) counts[await classify(process).catch(() => 'unknown')]++;
+  return { ...counts, blocking: processes.length - counts.unrelated };
+}
+
+const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+function maintenancePlan(state) {
+  if (state.conflicts.length) return { deployment: 'conflict', nextAction: 'When affected Editors have exited, manually back up and move conflicting copies outside Plugins, then recheck. No files were moved.' };
+  if (state.pluginEnabled && ['current_unverified', 'cache_verified'].includes(state.installed)) {
+    return { deployment: 'not_needed', nextAction: state.editorScope.blocking
+      ? 'Run status for a live handshake. Disk verification is not live verification.'
+      : 'Start the project Editor when needed and run status for a live handshake.' };
+  }
+  if (state.editorScope.blocking) return { deployment: 'deferred', nextAction: state.cacheValid
+    ? 'Cache ready. Keep working. After affected Editors exit naturally and unknown processes are resolved, recheck and deploy with separate approval. No automatic deployment.'
+    : 'Keep working. With approval, run prepare now for cache only. Defer deployment until affected Editors exit naturally and unknown processes are resolved.' };
+  return { deployment: 'available', nextAction: state.cacheValid
+    ? 'Cache ready. Run deploy with separate approval, then start the project Editor and verify.'
+    : 'Run prepare for cache only or deploy with approval.' };
+}
 const defaults = {
   sourceRoot: OWNED_SOURCE,
   registryEngine, editors, reopen,
@@ -197,15 +246,14 @@ export function createBridgeManager(overrides = {}) {
       const projectPluginBefore = await treeHash(projectPlugin);
       if (projectData.AdditionalPluginDirectories !== undefined && (!Array.isArray(projectData.AdditionalPluginDirectories) || projectData.AdditionalPluginDirectories.some(p => typeof p !== 'string' || !p))) fail(CODES.invalidProject, 'AdditionalPluginDirectories must be an array of non-empty paths');
       const additionalRoots = (projectData.AdditionalPluginDirectories || []).map(p => path.resolve(projectDir, p));
-      const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
       async function scanCopies({ includeProjectTarget = false } = {}) {
         const engineRoots = [...await extensionPluginRoots(path.join(engineRoot, 'Engine')), path.join(engineRoot, 'Enterprise', 'Plugins')];
         const projectRoots = [...await extensionPluginRoots(projectDir), path.join(projectDir, 'Mods')];
         const scan = async roots => [...new Set((await Promise.all(roots.map(findPluginCopies))).flat())];
         return {
-          engineCopies: (await scan(engineRoots)).filter(p => !same(p, plugin)),
-          projectCopies: (await scan(projectRoots)).filter(p => includeProjectTarget || !same(p, projectPlugin)),
-          additionalCopies: (await scan(additionalRoots)).filter(p => !same(p, plugin)),
+          engineCopies: (await scan(engineRoots)).filter(p => !samePath(p, plugin)),
+          projectCopies: (await scan(projectRoots)).filter(p => includeProjectTarget || !samePath(p, projectPlugin)),
+          additionalCopies: (await scan(additionalRoots)).filter(p => !samePath(p, plugin)),
         };
       }
       const { engineCopies, projectCopies, additionalCopies } = await scanCopies();
@@ -222,6 +270,7 @@ export function createBridgeManager(overrides = {}) {
       state = { ...state, outcome: 'checked', conflicts, project, engineRoot, cacheRoot, cachePath: cache, pluginPath: plugin, projectPluginPath: projectPlugin, fingerprint, engineBuildId: buildId, nativeVersion: sourceDescriptor.VersionName, pluginScanScopeLimitations: ['All platform directories are scanned conservatively, including platforms not active in this Editor; dynamically added ExtraSearchPaths cannot be known offline.'], pluginEnabled, pluginExplicitlyDisabled: explicitDisabled };
       async function readCache() {
         try {
+          await safePath(path.join(cache, 'manifest.json'));
           const manifest = await json(path.join(cache, 'manifest.json'));
           if (manifest.fingerprint !== fingerprint) throw new Error('Fingerprint mismatch');
           const result = await validatePackage(path.join(cache, 'package'), engine, sourceFiles, sourceDescriptor);
@@ -243,16 +292,21 @@ export function createBridgeManager(overrides = {}) {
         }
       }
       if (validated && installed === 'current_unverified' && JSON.stringify(checkedFiles ?? await tree(plugin)) === JSON.stringify(validated.files)) installed = 'cache_verified';
-      const editors = await ops.editors();
-      if (!Array.isArray(editors)) fail(CODES.processProbeFailed, 'Editor process probe did not return a process list');
-      state = { ...state, installed, cacheValid: !!validated, editorCount: editors.length };
-      const hasConflict = conflicts.length > 0;
-      if (action === 'check') return { ...state, outcome: 'checked', nextAction: hasConflict ? 'Close all Editors, manually back up and move the reported conflicting copies outside Plugins, then run check again. No files were moved.' : editors.length ? 'Close all UE4Editor processes before deployment; do not discard unsaved work.' : installed === 'cache_verified' && state.pluginEnabled ? 'Run editor status for a live handshake; disk verification is not live verification.' : 'Run deploy to prepare and install with approval, or prepare for cache only.' };
+      async function probeEditors() {
+        const rows = await ops.editors();
+        const scope = await editorScope(rows, engineRoot, project, !pluginEnabled || args.reopenEditor === true);
+        state.editorCount = rows.length;
+        state.editorScope = scope;
+        return scope.blocking;
+      }
+      state = { ...state, installed, cacheValid: !!validated };
+      await probeEditors();
+      if (action === 'check') return { ...state, ...maintenancePlan(state) };
       if (action === 'deploy' && projectPluginPresent) fail(CODES.projectPluginConflict, `A project-local ${NAME} exists at ${projectPlugin}. Deployment is blocked: manually back it up and move it outside the project's Plugins directory, then retry. No files were moved or deleted.`);
       if (action === 'deploy' && engineCopies.length) fail(CODES.duplicatePluginConflict, `Competing engine plugin copies exist: ${engineCopies.join(', ')}. Manually inspect and remove/relocate duplicates before retrying; no copies were changed.`);
       if (action === 'deploy' && projectCopies.length) fail(CODES.duplicatePluginConflict, `Competing project plugin copies exist: ${projectCopies.join(', ')}. Manually inspect and remove/relocate duplicates before retrying; no copies were changed.`);
       if (action === 'deploy' && additionalCopies.length) fail(CODES.duplicatePluginConflict, `Competing additional plugin copies exist: ${additionalCopies.join(', ')}. Manually inspect and relocate duplicates before retrying; no copies were changed.`);
-      if (action === 'deploy' && editors.length) fail(CODES.editorBusy, 'Close ALL UE4Editor processes and retry. Preserve unsaved work and confirm the processes have exited before deployment.');
+      if (action === 'deploy' && state.editorScope.blocking) fail(CODES.editorBusy, 'Deployment deferred: affected or unidentified Editor processes are running.');
       if (!validated) {
         await permission(`Prepare native bridge: write isolated cache under ${cacheRoot} and run Unreal BuildPlugin using ${engineRoot}. Cancellation waits for UAT to exit; no force kill.`);
         await safePath(cacheRoot);
@@ -307,7 +361,7 @@ export function createBridgeManager(overrides = {}) {
         } finally { await handle.close(); await fs.unlink(publicationLock); }
       }
       state = { ...state, cacheValid: true, dllHash: validated.dllHash };
-      if (action === 'prepare') return { ...state, outcome: 'prepared', nextAction: 'Cache prepared only. Run deploy with approval after closing all editors without discarding unsaved work.' };
+      if (action === 'prepare') return { ...state, outcome: 'prepared', ...maintenancePlan(state) };
       const backupRoot = path.join(engineRoot, 'DSHBridgeBackups');
       const enableProjectOverride = !state.pluginEnabled;
       await permission(`Deploy shared engine-level ${NAME} to ${plugin}, affecting ALL projects using this engine; preserve any prior engine plugin and project file outside Plugins in ${backupRoot}.`);
@@ -320,7 +374,7 @@ export function createBridgeManager(overrides = {}) {
       const handle = await fs.open(lock, 'wx').catch(e => { if (e.code === 'EEXIST') fail(CODES.deployBusy, 'Engine-wide deployment lock exists; inspect it before retrying'); throw e; });
       unlock = async () => { await handle.close(); await ops.unlinkDeployLock(lock); };
       if (await fs.readFile(project, 'utf8') !== originalProject || await treeHash(plugin) !== pluginBefore || await treeHash(projectPlugin) !== projectPluginBefore) fail(CODES.targetChanged, 'Project or plugin changed after approval; run check again');
-      if ((await ops.editors()).length) fail(CODES.editorBusy, 'An editor started after approval; close it without discarding unsaved work and retry');
+      if (await probeEditors()) fail(CODES.editorBusy, 'Deployment deferred: an affected or unidentified Editor appeared after approval.');
       await checkEngine();
       const fresh = await validatePackage(path.join(cache, 'package'), engine, sourceFiles, sourceDescriptor);
       if (JSON.stringify(fresh.files) !== JSON.stringify(validated.files)) fail(CODES.cacheChanged, 'Cache changed after approval');
@@ -336,11 +390,11 @@ export function createBridgeManager(overrides = {}) {
       await fs.mkdir(path.dirname(plugin), { recursive: true });
       // Last possible checks before replacement. There is no OS-wide lock against a user starting UE.
       await safePath(plugin);
-      if ((await ops.editors()).length) fail(CODES.editorBusy, 'An editor started before replacement');
       if (await fs.readFile(project, 'utf8') !== originalProject || await treeHash(plugin) !== pluginBefore || await treeHash(projectPlugin) !== projectPluginBefore) fail(CODES.targetChanged, 'Deployment target changed before replacement');
       const finalCopies = await scanCopies({ includeProjectTarget: true });
       if (finalCopies.engineCopies.length || finalCopies.projectCopies.length || finalCopies.additionalCopies.length) fail(CODES.targetChanged, 'A conflicting plugin appeared after approval; manually back it up and move it outside plugin search paths, then run check again');
       let moved = false, installedNew = false, projectReplaced = false;
+      if (await probeEditors()) fail(CODES.editorBusy, 'Deployment deferred: an affected or unidentified Editor appeared before replacement.');
       await checkEngine();
       abort(signal);
       try {
@@ -368,7 +422,7 @@ export function createBridgeManager(overrides = {}) {
       if (args.reopenEditor) {
         try {
           await permission(`Launch ${path.join(engineRoot, 'Engine/Binaries/Win64/UE4Editor.exe')} with project ${project}; this does not verify the live bridge.`);
-          if ((await ops.editors()).length) fail(CODES.editorBusy, 'An editor is already running; refusing automatic reopen');
+          if (await probeEditors()) fail(CODES.editorBusy, 'An affected or unidentified Editor is running; refusing automatic reopen');
           abort(signal);
           await ops.reopen({ engineRoot, project });
           state.editorLaunched = true;
@@ -378,7 +432,9 @@ export function createBridgeManager(overrides = {}) {
       }
       return state;
     } catch (error) {
-      state = { ...state, outcome: error.code === CODES.cancelled ? 'cancelled' : 'failed', errorCode: error.code || CODES.operationFailed, error: String(error.message).slice(0, 1800), nextAction: error.code === CODES.editorBusy ? 'Close all UE4Editor processes, then retry. Never discard unsaved work.' : 'Resolve the error and run check again; retained build logs/backups are diagnostic evidence.' };
+      state = { ...state, outcome: error.code === CODES.cancelled ? 'cancelled' : 'failed', errorCode: error.code || CODES.operationFailed, error: String(error.message).slice(0, 1800),
+        ...(error.code === CODES.editorBusy && state.editorScope ? maintenancePlan(state) :
+          { nextAction: 'Resolve the error and run check again; retained build logs/backups are diagnostic evidence.' }) };
       return state;
     } finally {
       if (unlock) try { await unlock(); } catch (error) {

@@ -9,18 +9,17 @@ export const ueWorkflowSkills = [
 
 export const ueSkills = [...ueWorkflowSkills, 'ue427-mcp'].sort();
 
-export const customManualSkills = [
-  'dsh-grill-me',
-  'dsh-handoff',
-];
+export const customManualSkills = [];
 
 export const customSkills = [
   'doc-ablation',
   'doc-gardening',
+  'experience-capture',
   ...customManualSkills,
   'file-hygiene',
   'harmonyos-screen-events',
   'ops-compose',
+  'skill-eval',
 ].sort();
 
 export const manualSkills = [...customManualSkills].sort();

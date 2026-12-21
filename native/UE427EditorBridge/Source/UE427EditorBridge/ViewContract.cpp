@@ -3,9 +3,9 @@
 namespace
 {
 // The only place these wire identity literals exist in the native module.
-const TCHAR* const PluginVersionLiteral = TEXT("0.12.2");
+const TCHAR* const PluginVersionLiteral = TEXT("0.12.3");
 const TCHAR* const ModuleNameLiteral = TEXT("UE427EditorBridge");
-const TCHAR* const BuildIdLiteral = TEXT("UE427EditorBridge-0.12.2-cpp-query-v1");
+const TCHAR* const BuildIdLiteral = TEXT("UE427EditorBridge-0.12.3-cpp-query-v1");
 
 const TCHAR* const ReportVersionBlueprint = TEXT("ue427-editor-report-v2");
 const TCHAR* const ReportVersionData = TEXT("ue427-data-report-v1");
@@ -249,7 +249,7 @@ bool FindViewContract(const FString& Operation, const FString& View, FViewContra
 
 TArray<const TCHAR*> StatusCapabilities()
 {
-    return TArray<const TCHAR*>{ TEXT("runtime_identity_v1"), TEXT("cpp_query_v1"), TEXT("asset_index_search_v1"), TEXT("blueprint_create_v3"), TEXT("blueprint_batch_v4"), TEXT("blueprint_unlua_bind_v1"), TEXT("blueprint_delete_nodes_v1"), TEXT("data_batch_typed_containers_v10"), TEXT("data_structure_typed_containers_v8"), TEXT("material_structure_v4"), TEXT("material_batch_v5"), TEXT("actor_batch_v1"), TEXT("runtime_inspect_v1"), TEXT("play_control_v1"), TEXT("python_exec_v1"), TEXT("live_coding_v1"), TEXT("dirty_packages_v1"), TEXT("explicit_save_v1"), TEXT("blueprint_structure_v3"), TEXT("blueprint_graph_discovery_v2"), CapabilityBlueprintEdit, CapabilityIntDefaultEdit, CapabilityBoolDefaultEdit, CapabilityFloatDefaultEdit, CapabilityWidgetTreeEdit, CapabilityWidgetClickEvent };
+    return TArray<const TCHAR*>{ TEXT("runtime_identity_v1"), TEXT("cpp_query_v1"), TEXT("native_action_v1"), TEXT("asset_index_search_v1"), TEXT("blueprint_create_v3"), TEXT("blueprint_batch_v4"), TEXT("blueprint_unlua_bind_v1"), TEXT("blueprint_delete_nodes_v1"), TEXT("data_batch_typed_containers_v10"), TEXT("data_structure_typed_containers_v8"), TEXT("material_structure_v4"), TEXT("material_batch_v5"), TEXT("actor_batch_v1"), TEXT("runtime_inspect_v1"), TEXT("play_control_v1"), TEXT("python_exec_v1"), TEXT("live_coding_v1"), TEXT("dirty_packages_v1"), TEXT("explicit_save_v1"), TEXT("blueprint_structure_v3"), TEXT("blueprint_graph_discovery_v2"), CapabilityBlueprintEdit, CapabilityIntDefaultEdit, CapabilityBoolDefaultEdit, CapabilityFloatDefaultEdit, CapabilityWidgetTreeEdit, CapabilityWidgetClickEvent };
 }
 
 namespace BridgeIdentity

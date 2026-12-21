@@ -32,10 +32,10 @@ export function createAutoMaintenance({ manageBridge = defaultManager, editorReq
       return wrap('check_failed', { check }, 'Resolve the maintenance diagnostic, then invoke the normal read again.');
     }
     if (check.conflicts?.length) {
-      return wrap('plugin_conflict', { check }, 'Close all Editors, back up and move conflicting bridge copies outside Plugins manually, then invoke the normal read again. No files were moved.');
+      return wrap('plugin_conflict', { check }, check.nextAction ?? 'Inspect conflicting copies manually before planning maintenance. No files were moved.');
     }
     const healthyDisk = current(check.installed) && check.pluginEnabled;
-    if (healthyDisk && check.editorCount === 0) {
+    if (healthyDisk && (check.editorScope?.blocking ?? check.editorCount) === 0) {
       return wrap('start_editor_required', { check }, 'Start the project Editor, then invoke the normal read again.');
     }
     if (healthyDisk) {
@@ -45,12 +45,14 @@ export function createAutoMaintenance({ manageBridge = defaultManager, editorReq
       receipt = runtime.receipt;
       cancelled(signal);
       const live = receipt.report;
-      if (runtime.compatible) {
+      if (runtime.compatible && (request.operation !== 'query' || request.query.artifact.bridge === live.build_id)) {
         const runtimeIdentity = runtime.identity;
         if (runtimeIdentity.state === 'conflict') return wrap('runtime_identity_conflict', { check, runtimeIdentity }, 'Resolve the disagreement between the loaded module, module record and checked plugin before reading. No inspection was published.');
         let result;
         try {
-          result = request.operation === 'status' ? receipt : await editorRequest(withSession(request, session ?? live.session), { signal });
+          result = request.operation === 'status' ? receipt : await editorRequest(withSession(request, session ?? live.session), {
+            signal, ...(request.operation === 'query' ? { queryRuntime: live } : {}),
+          });
         } catch (error) {
           if (error?.code === CODES.editorBusy) {
             const nativeError = typeof error.nativeError === 'string' && Buffer.byteLength(error.nativeError, 'utf8') <= 512 ? error.nativeError : undefined;
@@ -60,9 +62,12 @@ export function createAutoMaintenance({ manageBridge = defaultManager, editorReq
           }
           throw error;
         }
-        return { ...result, report: { ...result.report, autoMaintenance: { disk: check.installed, pluginEnabled: true, live: 'verified', buildId: live.build_id, runtimeIdentity } } };
+        return { ...result, report: { ...result.report, autoMaintenance: { disk: check.installed, pluginEnabled: true,
+          live: 'verified', buildId: live.build_id, runtimeIdentity } } };
       }
     }
-    return wrap('explicit_maintenance_required', { check, ...(receipt ? { live: { buildId: receipt.report.build_id, capabilities: receipt.report.capabilities, session: receipt.report.session } } : {}) }, 'The read does not prepare or deploy the bridge. Use an existing compatible bridge, or invoke ue427_bridge with action prepare or deploy after approval.');
+    return wrap('explicit_maintenance_required', { check, ...(receipt ? { live: { buildId: receipt.report.build_id, capabilities: receipt.report.capabilities, session: receipt.report.session } } : {}) },
+      receipt ? 'Check the requested capability, session and artifact against the live bridge. Continue independent work. No read was retried or upgrade started.'
+        : check.nextAction ?? 'Check that the current bridge is installed and enabled. Prepare a cache with approval if needed. Defer deployment until affected Editors exit.');
   };
 }

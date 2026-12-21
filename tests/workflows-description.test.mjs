@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
 
+const manualGroup = { directory: 'custom', manualNames: ['demo-manual'], names: ['demo-manual', 'doc-ablation'] };
+
 test('skill discovery rejects empty descriptions without stripping quoted text or inline hashes', () => {
-  const skill = raw => `---\r\nname: dsh-grill-me\r\ndescription: ${raw}\r\ndisable-model-invocation: true\r\n---\r\nbody`;
+  const skill = raw => `---\r\nname: demo-manual\r\ndescription: ${raw}\r\ndisable-model-invocation: true\r\n---\r\nbody`;
   for (const raw of ['', '   ', '" \t"', "'　'", '# note', ' #comment']) {
     assert.equal(parseSkillMarkdown(skill(raw)), undefined, raw);
-    assert.equal(parseWorkflow(skill(raw), 'dsh-grill-me', workflowGroups.custom), undefined, raw);
+    assert.equal(parseWorkflow(skill(raw), 'demo-manual', manualGroup), undefined, raw);
   }
   for (const raw of ['" # text "', "' # text '", 'C#']) {
-    const parsed = parseWorkflow(skill(raw), 'dsh-grill-me', workflowGroups.custom);
+    const parsed = parseWorkflow(skill(raw), 'demo-manual', manualGroup);
     assert.equal(parsed.frontmatter.description, raw === 'C#' ? raw : ' # text ');
     assert.equal(parsed.frontmatter.modelInvocable, false);
   }
@@ -17,29 +19,29 @@ test('skill discovery rejects empty descriptions without stripping quoted text o
 
 test('only custom directories infer a missing name, and an explicit name must match', () => {
   const missing = '---\ndescription: "# helper"\ndisable-model-invocation: true\n---\nbody';
-  const declared = missing.replace('description:', 'name: dsh-grill-me\ndescription:');
+  const declared = missing.replace('description:', 'name: demo-manual\ndescription:');
   assert.equal(parseWorkflow(missing, 'custom').frontmatter.name, 'custom');
-  assert.equal(parseWorkflow(missing, 'dsh-grill-me', workflowGroups.custom), undefined);
-  assert.equal(parseSkillMarkdown(declared, 'custom').frontmatter.name, 'dsh-grill-me');
+  assert.equal(parseWorkflow(missing, 'demo-manual', manualGroup), undefined);
+  assert.equal(parseSkillMarkdown(declared, 'custom').frontmatter.name, 'demo-manual');
   assert.equal(parseWorkflow(declared, 'custom'), undefined);
-  assert.equal(parseWorkflow(declared, 'dsh-grill-me', workflowGroups.custom).frontmatter.name, 'dsh-grill-me');
+  assert.equal(parseWorkflow(declared, 'demo-manual', manualGroup).frontmatter.name, 'demo-manual');
 });
 
 test('trailing comments on quoted descriptions do not change invocation policy', () => {
-  const doc = (description, disable = 'true') => `---\nname: dsh-grill-me\ndescription: ${description}\ndisable-model-invocation: ${disable}\n---\nbody`;
+  const doc = (description, disable = 'true') => `---\nname: demo-manual\ndescription: ${description}\ndisable-model-invocation: ${disable}\n---\nbody`;
   for (const raw of ['"  " # empty', "'\t' # note", "'' # empty"]) {
     assert.equal(parseSkillMarkdown(doc(raw)), undefined, raw);
-    assert.equal(parseWorkflow(doc(raw), 'dsh-grill-me', workflowGroups.custom), undefined, raw);
+    assert.equal(parseWorkflow(doc(raw), 'demo-manual', manualGroup), undefined, raw);
   }
   for (const [raw, expected] of [["'it''s #1' # note", "it's #1"], ['" # keep " # note', ' # keep '], ['"a \\\" # b" # note', 'a " # b']]) {
-    assert.equal(parseWorkflow(doc(raw), 'dsh-grill-me', workflowGroups.custom).frontmatter.description, expected);
+    assert.equal(parseWorkflow(doc(raw), 'demo-manual', manualGroup).frontmatter.description, expected);
   }
   assert.equal(parseSkillMarkdown(doc('value', '"true" # note')), undefined);
 
-  const customManual = '---\nname: dsh-grill-me\ndescription: Manual custom skill\ndisable-model-invocation: true\n---\nbody';
+  const customManual = '---\nname: demo-manual\ndescription: Manual custom skill\ndisable-model-invocation: true\n---\nbody';
   const customAuto = '---\nname: doc-ablation\ndescription: Auto custom skill\n---\nbody';
-  assert.equal(parseWorkflow(customManual, 'dsh-grill-me', workflowGroups.custom).frontmatter.modelInvocable, false);
-  assert.equal(parseWorkflow(customManual.replace('true', 'false'), 'dsh-grill-me', workflowGroups.custom), undefined);
+  assert.equal(parseWorkflow(customManual, 'demo-manual', manualGroup).frontmatter.modelInvocable, false);
+  assert.equal(parseWorkflow(customManual.replace('true', 'false'), 'demo-manual', manualGroup), undefined);
   assert.equal(parseWorkflow(customAuto, 'doc-ablation', workflowGroups.custom).frontmatter.modelInvocable, true);
   assert.equal(parseWorkflow(customAuto.replace('---\nbody', 'disable-model-invocation: true\n---\nbody'), 'doc-ablation', workflowGroups.custom), undefined);
 });

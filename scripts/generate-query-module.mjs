@@ -27,22 +27,31 @@ export const RECIPE_DEFINITIONS = Object.freeze({
   'world.actors': def('inspect', 'world', ['WorldInspection']),
 });
 const shared = ['BridgeUtils.h', 'AssetResolver.h', 'AssetResolver.cpp', 'ReflectedFields.h', 'ReflectedFields.cpp', 'ReflectedValueWriter.h', 'ReflectedValueWriter.cpp', 'ReflectedValueTraversal.h', 'PropertyReadTypes.h', 'RequestGate.h', 'ReceiptBuilder.h', 'ReceiptBuilder.cpp', 'ViewContract.h', 'ViewContract.cpp'];
+// RequestGate.h embeds batch types in FValidatedRequest. Only their declarations
+// belong in the query module. Never link the edit dispatchers or batch implementations.
+const requestTypes = ['BlueprintBatch.h', 'DataBatch.h', 'MaterialBatch.h', 'ActorBatch.h', 'ComponentScalar.h',
+  'MaterialScalar.h', 'MaterialVector.h', 'MaterialStatic.h', 'MaterialTexture.h', 'MaterialSources.h'];
 const modules = ['Core', 'CoreUObject', 'Engine', 'UnrealEd', 'Slate', 'SlateCore', 'UMG', 'UMGEditor', 'MovieScene', 'MovieSceneTracks', 'BlueprintGraph', 'Json', 'Projects'];
 
-export async function generateRecipeModule({ recipeId, queryHash, identity = {}, includeTests = false } = {}) {
-  const recipe = RECIPE_DEFINITIONS[recipeId];
-  if (!recipe) throw new TypeError('Unknown or disabled native recipe');
-  if (!/^[a-f0-9]{64}$/.test(queryHash ?? '')) throw new TypeError('queryHash must be lowercase SHA256');
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ue427-query-module-'));
+async function moduleDirectory(queryHash, hostParent, prefix) {
+  const root = await fs.mkdtemp(hostParent ? path.join(hostParent, 'q-') : path.join(os.tmpdir(), prefix));
   const moduleName = `UE427Query_${queryHash.slice(0, 20)}`;
-  const pluginRoot = path.join(root, moduleName);
+  const pluginRoot = path.join(root, hostParent ? 'Plugins' : '', moduleName);
   const sourceDir = path.join(pluginRoot, 'Source', moduleName);
   const cleanup = () => fs.rm(root, { recursive: true, force: true });
+  return { root, moduleName, pluginRoot, sourceDir, cleanup };
+}
+
+export async function generateRecipeModule({ recipeId, queryHash, identity = {}, includeTests = false, hostParent } = {}) {
+  const recipe = RECIPE_DEFINITIONS[recipeId];
+  if (typeof recipeId !== 'string' || !Object.hasOwn(RECIPE_DEFINITIONS, recipeId)) throw new TypeError('Unknown or disabled native recipe');
+  if (!/^[a-f0-9]{64}$/.test(queryHash ?? '')) throw new TypeError('queryHash must be lowercase SHA256');
+  const { root, moduleName, pluginRoot, sourceDir, cleanup } = await moduleDirectory(queryHash, hostParent, 'ue427-query-module-');
   try {
     await fs.mkdir(sourceDir, { recursive: true });
     const bridge = path.join(repository, 'native/UE427EditorBridge/Source/UE427EditorBridge');
     const sources = path.join(repository, 'native/QueryRecipes/Source');
-    for (const name of shared) await fs.copyFile(path.join(bridge, name), path.join(sourceDir, name));
+    for (const name of [...shared, ...requestTypes]) await fs.copyFile(path.join(bridge, name), path.join(sourceDir, name));
     for (const name of ['RecipeParameters.cpp', 'RecipeDispatch.h', 'RecipeEntry.cpp']) await fs.copyFile(path.join(sources, name), path.join(sourceDir, name));
     await fs.copyFile(path.join(sources, 'RecipeSelectors.h'), path.join(sourceDir, 'RecipeSelectors.h'));
     await fs.copyFile(path.join(sources, 'RecipeSelectors.cpp'), path.join(sourceDir, 'RecipeSelectors.cpp'));
@@ -85,7 +94,7 @@ export async function generateRecipeModule({ recipeId, queryHash, identity = {},
 }
 export const generateQueryModule = generateRecipeModule;
 
-export async function generateConstrainedQueryModule({ spec, identity = {} } = {}) {
+export async function generateConstrainedQueryModule({ spec, identity = {}, hostParent } = {}) {
   validateQuerySpec(spec);
   const queryHash = queryIdentity(spec);
   const objectPath = spec.target.objectPath ?? '';
@@ -135,11 +144,7 @@ export async function generateConstrainedQueryModule({ spec, identity = {} } = {
 `,
   };
   const generated = compileQueryModule(spec, { policy: APPROVED_UE_POLICY, binding });
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ue427-cpp-query-module-'));
-  const moduleName = `UE427Query_${queryHash.slice(0, 20)}`;
-  const pluginRoot = path.join(root, moduleName);
-  const sourceDir = path.join(pluginRoot, 'Source', moduleName);
-  const cleanup = () => fs.rm(root, { recursive: true, force: true });
+  const { root, moduleName, pluginRoot, sourceDir, cleanup } = await moduleDirectory(queryHash, hostParent, 'ue427-cpp-query-module-');
   try {
     await fs.mkdir(sourceDir, { recursive: true });
     await fs.writeFile(path.join(sourceDir, 'ConstrainedQuery.cpp'), generated.source);

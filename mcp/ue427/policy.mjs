@@ -22,6 +22,34 @@ async function screenshotPath(args) {
   }
 }
 
+export async function waitForDecision(signal, decide) {
+  signal.throwIfAborted();
+  let abort;
+  const interrupted = new Promise((_, reject) => {
+    abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+  try {
+    const result = await Promise.race([interrupted, Promise.resolve().then(() => {
+      signal.throwIfAborted();
+      return decide();
+    })]);
+    signal.throwIfAborted();
+    return result;
+  } finally { signal.removeEventListener('abort', abort); }
+}
+
+export async function confirmNative(options, scope, signal) {
+  try {
+    if (typeof options.confirm !== 'function') return false;
+    return await waitForDecision(signal, () => options.confirm(scope, signal)) === true;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error?.code === 'approval_denied') throw error;
+    deny('The host could not complete confirmation for ' + scope.phase + '.');
+  }
+}
+
 export async function effectPolicy(group, toolName, args, signal, confirm) {
   const { action } = args;
   if (typeof confirm !== 'function') deny('This operation requires explicit confirmation');
@@ -33,25 +61,12 @@ export async function effectPolicy(group, toolName, args, signal, confirm) {
   }
   if (group === 'bridge' && args.closeEditor) throw new TypeError('Bridge deployment cannot close Editors');
   const ask = async (phase, req) => {
-    signal.throwIfAborted();
-    let abort;
-    const interrupted = new Promise((_, reject) => {
-      abort = () => reject(signal.reason);
-      signal.addEventListener('abort', abort, { once: true });
+    const prompt = structuredClone({
+      phase, args, reason: req.reason, effects: req.effects,
+      ...(req.resolvedEngineRoot !== undefined ? { resolvedEngineRoot: req.resolvedEngineRoot } : {}),
+      ...(req.buildBat !== undefined ? { buildBat: req.buildBat } : {}),
     });
-    try {
-      const prompt = structuredClone({
-        phase, args, reason: req.reason, effects: req.effects,
-        ...(req.resolvedEngineRoot !== undefined ? { resolvedEngineRoot: req.resolvedEngineRoot } : {}),
-        ...(req.buildBat !== undefined ? { buildBat: req.buildBat } : {}),
-      });
-      const allowed = await Promise.race([interrupted, Promise.resolve().then(() => {
-        signal.throwIfAborted();
-        return confirm(prompt, signal);
-      })]);
-      signal.throwIfAborted();
-      if (allowed !== true) deny(`Not authorized: ${phase}`);
-    } finally { signal.removeEventListener('abort', abort); }
+    if (await waitForDecision(signal, () => confirm(prompt, signal)) !== true) deny(`Not authorized: ${phase}`);
   };
   const name = `${group}.${group === 'read' ? args.content : action ?? 'execute'}`;
   const tool = group === 'bridge' ? 'ue427_bridge_manage' : group === 'read' && args.content === 'data.structure' ? 'ue427_data_inspect'

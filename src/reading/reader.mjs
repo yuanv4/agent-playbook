@@ -3,8 +3,8 @@ import { requestBody } from '../request-body.mjs';
 import { discoverEdit } from '../edit-catalog.mjs';
 import { queryIdentity } from '../query/compiler.mjs';
 import { validateQuerySpec } from '../query/policy.mjs';
-import { QUERY_VERSION, QUERY_POLICY, queryDigest } from './query-contract.mjs';
-import { parseOfflineReceipt, parseReceipt } from '../protocol.mjs';
+import { QUERY_VERSION, recipeQueryPlan } from './query-contract.mjs';
+import { parseOfflineReceipt } from '../protocol.mjs';
 import { runReadAnalysis } from '../read-analyses.mjs';
 import { projectFacts, projectionHints } from '../read-projection.mjs';
 import { queryWidgetReceipt } from '../widget-query.mjs';
@@ -26,12 +26,13 @@ export function planRead(input) {
     return { args, offline: true, request: createRequest({ operation, project, asset: target, session }) };
   }
   if (args.structureTool) return { args, offline: false, structureTool: args.structureTool, params: args.params };
-  if (isOfflineRead(args)) return { args, offline: true };
+  const offline = isOfflineRead(args);
+  if (offline && args.action !== 'validate_query') return { args, offline };
   const spec = contents[args.content];
   if (spec.native) return { args, offline: false, native: true, request: createRequest({ operation: spec.operation, project: args.project, asset: args.target, session: args.session }) };
   if (args.content === 'cpp.query') {
     const ir = validateQuerySpec(args.query);
-    return { args, offline: false, request: { operation: 'cpp', view: 'query', project: args.project, asset: args.target, session: args.session }, queryPlan: { version: QUERY_VERSION, recipeId: 'cpp.query', queryHash: ir.queryHash ?? queryIdentity(args.query), spec: args.query } };
+    return { args, offline, request: { operation: 'cpp', view: 'query', project: args.project, asset: args.target, session: args.session }, queryPlan: { version: QUERY_VERSION, recipeId: 'cpp.query', queryHash: ir.queryHash ?? queryIdentity(args.query), spec: args.query } };
   }
   const wire = { operation: spec.operation, view: spec.view, project: args.project, asset: args.target, session: args.session };
   if (spec.operation === 'read') {
@@ -47,7 +48,7 @@ export function planRead(input) {
     if (spec.operation === 'inspect_niagara') { wire.sections = args.selector?.sections; wire.objectPaths = args.selector?.objectPaths; }
   }
   const recipeId = args.recipe ?? args.content;
-  return { args, offline: false, request: createRequest(wire), queryPlan: { version: QUERY_VERSION, recipeId, queryHash: queryDigest({ version: QUERY_VERSION, recipeId, policy: QUERY_POLICY }) } };
+  return { args, offline, request: createRequest(wire), queryPlan: recipeQueryPlan(recipeId) };
 }
 const contentByKind = Object.freeze({ data_asset: 'data.asset', data_table: 'data.rows', material: 'material.graph', material_instance: 'material.overrides' });
 function sourceArguments(args, report) {
@@ -375,8 +376,27 @@ function boundedFailure(result, args) {
   if (bytes(result) <= args.maxOutputBytes) return result;
   return { content: args.content, status: 'failed', error: { code: 'output_budget', message: 'Failure identity, source or diagnostic exceeds maxOutputBytes.' }, output: { complete: false, omissions: [{ state: 'omitted', reason: 'output_budget', fields: ['diagnostic', 'source'] }] }, recovery: { automaticRetry: false, nextAction: 'Increase maxOutputBytes and pass the unchanged original arguments explicitly.' } };
 }
-function recovery(args, error) {
-  const nextAction = args.source
+function recovery(args, error, queryPlan) {
+  const artifactIssue = !args.source && ['query_artifact_unavailable', 'query_artifact_ambiguous', 'query_artifact_mismatch', 'query_runtime_mismatch'].includes(error.code);
+  const structure = artifactIssue && ['blueprint', 'blueprint.functions', 'blueprint.defaults', 'widget.tree', 'widget.animations'].includes(args.content);
+  const preparation = error.code === 'query_artifact_unavailable' && queryPlan && {
+    recipeId: queryPlan.recipeId, queryHash: queryPlan.queryHash,
+    repositoryPreview: queryPlan.spec ? 'npm run prepare:query -- --request <ue427-read.json>' : 'npm run prepare:query -- --recipe ' + queryPlan.recipeId,
+    requiresBuildApproval: true, requiresSeparateTrust: true,
+  };
+  const nextAction = artifactIssue
+    ? 'Check the query manifest, DLL and session independently of bridge deployment. A missing query does not require restarting the Editor.' +
+      (preparation ? ' With a session-query-v2 bridge and no static manifest, pass the absolute build evidence path as queryCandidate on the live MCP read. The host asks once before staging and loading.' : '') +
+      (structure ? ' If authored structure answers the question, request blueprint.structure separately with load approval. Coverage differs.' : '')
+    : error.code === 'approval_denied'
+      ? 'No native query approval was granted. Do not retry or seek approval through another channel automatically.'
+    : error.nativeError === 'query_session_approval_required'
+      ? 'Check the MCP host and bridge session. A changed or revoked query requires a fresh user decision in the host.'
+    : error.nativeError === 'query_manifest_untrusted'
+      ? 'The manifest no longer matches the approved digest. Check the staged file and session. A replacement needs independent review and explicit approval.'
+    : error.nativeError === 'query_trust_not_configured'
+      ? 'Check bridge preflight for query_trust. A bridge without session query support needs a one-time upgrade or its existing pinned static manifest.'
+    : error.nextAction ?? (args.source
     ? 'Check the unchanged source reference and expected identity, or acquire a new receipt explicitly.'
     : error.nativeError === 'level_not_resident'
       ? 'The target is a .umap level that is not currently open/resident in the Editor. Open the map in the Editor first, then retry ue427_read with content="blueprint.structure" and the map long package path.'
@@ -384,8 +404,11 @@ function recovery(args, error) {
         ? 'The resident .umap level has no LevelScriptBlueprint authored on its PersistentLevel.'
         : args.content === 'blueprint.structure'
           ? 'Inspect the result and bridge status before explicitly requesting another read; loading can have side effects.'
-          : 'Check discovery and bridge status. If the asset is not resident, open it explicitly in the Editor before a new read.';
-  return { content: args.content, status: 'failed', error: Object.fromEntries(Object.entries({ code: error.code ?? 'read_failed', diagnostic: error.diagnostic, message: error.message, requestId: error.requestId, session: error.session, receiptPath: error.receiptPath, nativeError: error.nativeError, report: error.report, recovery: error.recovery }).filter(([, value]) => value !== undefined)), recovery: { automaticRetry: false, ...(args.content === 'blueprint.structure' ? {} : queryGapGuidance), nextAction, ...(args.content === 'properties' && !args.source ? { suggestedCall: { project: args.project, target: args.target, action: 'discover', ...(args.subject ? { subject: args.subject } : {}) } } : {}) }, ...(args.source ? { source: args.source, freshness: 'historical' } : {}) };
+          : 'Check discovery and bridge status. If the asset is not resident, open it explicitly in the Editor before a new read.');
+  return { content: args.content, status: 'failed', error: Object.fromEntries(Object.entries({ code: error.code ?? 'read_failed', diagnostic: error.diagnostic, message: error.message, requestId: error.requestId, session: error.session, receiptPath: error.receiptPath, nativeError: error.nativeError, report: error.report, recovery: error.recovery }).filter(([, value]) => value !== undefined)), recovery: { automaticRetry: false, ...(args.content === 'blueprint.structure' ? {} : queryGapGuidance), nextAction,
+    ...(preparation ? { preparation } : {}),
+    ...(structure ? { suggestedCall: { content: 'blueprint.structure', project: args.project, target: args.target, ...(args.session ? { session: args.session } : {}) }, requiresLoadApproval: true } : {}),
+    ...(args.content === 'properties' && !args.source && error.code !== 'approval_denied' ? { suggestedCall: { project: args.project, target: args.target, action: 'discover', ...(args.subject ? { subject: args.subject } : {}) } } : {}) }, ...(args.source ? { source: args.source, freshness: 'historical' } : {}) };
 }
 export async function executeRead(plan, { acquire, readReceipt, prepareQuery }, { signal } = {}) {
   const { args } = plan;
@@ -414,7 +437,7 @@ export async function executeRead(plan, { acquire, readReceipt, prepareQuery }, 
       signal?.throwIfAborted();
       if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > MAX_INPUT) throw new RangeError('Source receipt exceeds the UTF-8 input budget');
       if (source.operation === 'read_blueprint_structure') {
-        const report = parseReceipt(text, { request: plan.request, requestId: source.requestId });
+        const report = parseOfflineReceipt(text, { request: { ...plan.request }, requestId: source.requestId, build: source.build });
         if (report.status !== 'ok' || report.source !== 'editor_memory' || report.asset !== source.asset || report.build_id !== source.build ||
             report.view !== undefined && report.view !== source.view || report.operation !== undefined && report.operation !== source.operation) {
           throw new TypeError('Blueprint structure receipt identity mismatch');
@@ -446,12 +469,18 @@ export async function executeRead(plan, { acquire, readReceipt, prepareQuery }, 
     const parameters = Object.fromEntries(Object.entries(plan.request).filter(([key, value]) => !['project', 'asset', 'session'].includes(key) && value !== undefined));
     if (args.query) Object.assign(parameters, { querySpec: args.query });
     const request = createRequest({ operation: 'query', view: 'query', project: args.project, asset: args.target, session: args.session ?? args.query?.expectedRuntime?.session, query: { version: QUERY_VERSION, recipeId: plan.queryPlan.recipeId, queryHash: plan.queryPlan.queryHash, artifact }, parameters });
+    if (args.action === 'validate_query') {
+      requestBody(request);
+      return { action: args.action, status: 'valid', scope: 'local_query_artifact', published: false, liveStateChecked: false,
+        recipeId: request.query.recipeId, queryHash: request.query.queryHash, bridge: artifact.bridge, sha256: artifact.sha256,
+        nextAction: 'Verify the live session and bridge separately. Editor trust and asset residency are checked only on a separate read.' };
+    }
     const acquired = await acquire(request, { signal });
     signal?.throwIfAborted();
     if (acquired.report?.status !== 'ok') return boundedFailure({ content: args.content, status: acquired.report?.status ?? 'failed', facts: { [args.content]: { state: 'unavailable' } }, diagnostic: acquired.report, receiptPath: acquired.receiptPath, recovery: { automaticRetry: false, ...queryGapGuidance, nextAction: acquired.report?.nextAction ?? 'Check bridge status and resolve the reported failure before explicitly requesting a new read.' } }, args);
     return projectRead(args, acquired.report, reference(acquired.report, acquired.receiptPath, request));
   } catch (error) {
     if (signal?.aborted || error.code === 'cancelled') throw error;
-    return boundedFailure(recovery(args, error), args);
+    return boundedFailure(recovery(args, error, plan.queryPlan), args);
   }
 }

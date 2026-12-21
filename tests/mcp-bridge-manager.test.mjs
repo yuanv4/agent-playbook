@@ -93,6 +93,27 @@ test('source changes invalidate cache fingerprint', async t => {
   assert.equal(second.cacheValid, false);
 });
 
+test('old installation stays outdated even with a matching prior cache and after DLL tampering', async t => {
+  const f = await fixture(t);
+  const descriptor = path.join(f.sourceRoot, 'UE427EditorBridge.uplugin');
+  const version = (Version, VersionName) => f.put(descriptor, { Version, VersionName, Installed: true, EnabledByDefault: true });
+  await version(17, '0.12.2');
+  const old = await f.manage({ ...f.args, action: 'deploy' }, { approve: f.approve });
+  assert.equal(old.outcome, 'deployed', old.error);
+  assert.equal((await f.manage(f.args)).installed, 'cache_verified');
+  await version(18, '0.12.3');
+  for (const tamper of [false, true]) {
+    if (tamper) await f.put(path.join(old.pluginPath, 'Binaries/Win64/UE4Editor-UE427EditorBridge.dll'), 'changed');
+    const check = await f.manage(f.args);
+    assert.notEqual(check.fingerprint, old.fingerprint);
+    assert.equal(check.cacheValid, false);
+    assert.equal(check.installed, 'outdated_or_incompatible');
+    assert.equal(check.deployment, 'available');
+    assert.equal('readCompatibility' in check, false);
+  }
+  assert.equal(f.counters.builds, 1);
+});
+
 test('deploy installs shared engine plugin, leaves project unchanged when enabled by default', async t => {
   const f = await fixture(t);
   const result = await f.manage({ ...f.args, action: 'deploy', reopenEditor: true }, { approve: f.approve });
@@ -231,13 +252,72 @@ test('duplicate appearing during approval blocks replacement', async t => {
   await assert.rejects(fs.stat(result.pluginPath), {code:'ENOENT'});
 });
 
-test('any active editor blocks deployment, even closeEditor true; prepare remains cache-only', async t => {
+test('unknown Editor ownership blocks deployment, even closeEditor true; prepare remains cache-only', async t => {
   const f = await fixture(t, { editors: async () => [{ ProcessId: 123, CommandLine: 'unrelated project' }] });
   const result = await f.manage({ ...f.args, action: 'deploy', closeEditor: true }, { approve: f.approve });
   assert.equal(result.errorCode, 'editor_busy');
+  assert.equal(result.editorScope.unknown, 1);
+  assert.equal(result.deployment, 'deferred');
+  assert.match(result.nextAction, /prepare now/);
   assert.equal(f.counters.builds, 0);
   assert.equal(f.counters.approvals.length, 0);
   assert.equal((await f.manage({ ...f.args, action: 'prepare' }, { approve: f.approve })).outcome, 'prepared');
+});
+
+test('prepare while editing, defer the swap, then reuse the cache at the next approved deployment', async t => {
+  const processes = [];
+  const f = await fixture(t, { editors: async () => processes });
+  const image = root => path.join(root, 'Engine/Binaries/Win64/UE4Editor.exe');
+  const other = image(path.join(f.root, 'EngineInstall-2'));
+  const project = path.join(f.root, 'Other project/Other.uproject');
+  await f.put(other, 'other');
+  await f.put(project, {});
+  processes.push({ ExecutablePath: other, CommandLine: '"other" -project="' + project + '" -secret=redact' },
+    { ExecutablePath: image(f.engineRoot), CommandLine: 'another project' });
+  const prepare = await f.manage({ ...f.args, action: 'prepare' }, { approve: f.approve });
+  assert.equal(prepare.outcome, 'prepared');
+  assert.equal(prepare.deployment, 'deferred');
+  assert.equal(prepare.editorCount, 2);
+  assert.deepEqual(prepare.editorScope, { sameEngine: 1, sameProject: 0, unknown: 0, unrelated: 1, blocking: 1 });
+  assert.doesNotMatch(JSON.stringify(prepare), /redact/i);
+  const deploy = () => f.manage({ ...f.args, action: 'deploy', reopenEditor: true }, { approve: f.approve });
+  assert.equal((await deploy()).errorCode, 'editor_busy');
+  await assert.rejects(fs.stat(prepare.pluginPath), { code: 'ENOENT' });
+  processes.pop();
+  assert.equal((await f.manage(f.args)).deployment, 'available');
+  assert.equal((await deploy()).outcome, 'deployed');
+  assert.equal(f.counters.reopens, 1);
+  assert.equal(f.counters.builds, 1);
+  processes.push({ ExecutablePath: image(f.engineRoot) });
+  const healthy = await f.manage(f.args);
+  assert.equal(healthy.deployment, 'not_needed');
+  assert.match(healthy.nextAction, /handshake/);
+  assert.doesNotMatch(healthy.nextAction, /close|deploy/i);
+});
+
+test('another engine cannot override an open or unidentified project, and unknown images block deployment', async t => {
+  const row = {};
+  const f = await fixture(t, { editors: async () => [row] });
+  const deploy = () => f.manage({ ...f.args, action: 'deploy' }, { approve: f.approve });
+  row.ExecutablePath = path.join(f.root, 'Other/Engine/Binaries/Win64/UE4Editor.exe');
+  assert.equal((await deploy()).editorScope.unknown, 1);
+  await f.put(row.ExecutablePath, 'other');
+  row.CommandLine = 'Editor "' + f.project + '"';
+  assert.equal((await deploy()).editorScope.sameProject, 1);
+  await f.put(f.project, { EngineAssociation: '4.27', DisableEnginePluginsByDefault: true });
+  delete row.CommandLine;
+  assert.equal((await deploy()).editorScope.unknown, 1);
+  assert.equal(f.counters.approvals.length, 0);
+});
+
+test('a new affected process at final replacement blocks deployment and refreshes counts', async t => {
+  let count = 0;
+  const f = await fixture(t, { editors: async () => ++count === 3 ? [{}] : [] });
+  const result = await f.manage({ ...f.args, action: 'deploy' }, { approve: f.approve });
+  assert.equal(result.errorCode, 'editor_busy');
+  assert.equal(result.editorScope.unknown, 1);
+  assert.equal(result.deployment, 'deferred');
+  await assert.rejects(fs.stat(result.pluginPath), { code: 'ENOENT' });
 });
 
 test('build failure returns retained diagnostic path without deploying', async t => {
