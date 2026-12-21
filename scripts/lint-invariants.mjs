@@ -3,10 +3,10 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModuleBoundaries } from './module-boundaries.mjs';
 import { groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
-import { toolDefinitions } from '../src/core/index.js';
-import { contents, recipes, readCatalog } from '../src/reading/registry.mjs';
-import { BUILD_ID } from '../src/contract/wire.mjs';
-import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../src/ue427-static-check.mjs';
+import { toolDefinitions } from '../tools/ue427/src/core/index.js';
+import { contents, recipes, readCatalog } from '../tools/ue427/src/reading/registry.mjs';
+import { BUILD_ID } from '../tools/ue427/src/contract/wire.mjs';
+import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../tools/ue427/src/build/ue427-static-check.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const errors = [];
@@ -24,20 +24,20 @@ function walk(dir, pred, out = []) {
 }
 
 // 1. UE4.27 C++ invariants: *.generated.h last #include, no UE5-only APIs, FGCObject implements AddReferencedObjects
-const cppCheck = checkUe427CppDirectory(join(root, 'native'), { baseDir: root });
-check(cppCheck.checkedFiles > 0, 'native/ must contain C++ source files');
+const cppCheck = checkUe427CppDirectory(join(root, 'tools/ue427/native'), { baseDir: root });
+check(cppCheck.checkedFiles > 0, 'tools/ue427/native/ must contain C++ source files');
 for (const issue of cppCheck.issues) check(false, issue.message);
 
 // 2. Runtime .uplugin module must not depend on Editor-only modules in .Build.cs
-const modCheck = checkUe427ModuleBoundaries(join(root, 'native'), { baseDir: root, allowEditorGuards: false });
+const modCheck = checkUe427ModuleBoundaries(join(root, 'tools/ue427/native'), { baseDir: root, allowEditorGuards: false });
 for (const issue of modCheck.issues) check(false, issue.message);
 
 // 3. Standalone entry points must not depend on host adapters. Offline recipes also exclude the Editor.
 const modules = directory => walk(join(root, directory), p => /\.[cm]?[jt]s$/.test(p))
   .map(file => relative(root, file).replaceAll('\\', '/'));
 errors.push(...checkModuleBoundaries({
-  standalone: [...modules('src/core'), 'mcp/server.mjs', 'skills/catalog.mjs'],
-  offline: [...modules('src/reading'), 'src/performance-evidence.mjs', 'src/asset-inventory.mjs', 'mcp/ue427/offline.mjs'],
+  standalone: [...modules('tools/ue427/src/core'), 'tools/ue427/mcp/server.mjs', 'skills/catalog.mjs'],
+  offline: [...modules('tools/ue427/src/reading'), 'tools/ue427/src/performance-evidence.mjs', 'tools/ue427/src/asset-inventory.mjs', 'tools/ue427/mcp/ue427/offline.mjs'],
 }, file => readFileSync(join(root, file), 'utf8')));
 
 // 4. Tool schema & fail-closed boundaries (single source of truth in src/core/tools.js & registry.mjs)
@@ -83,12 +83,12 @@ const catalog = readCatalog();
 check(Object.keys(catalog.recipes ?? recipes).length >= Object.keys(recipes).length, 'readCatalog must expose all recipes');
 
 // 5. Native plugin version parity with wire BUILD_ID
-const bridgeUplugin = JSON.parse(readFileSync(join(root, 'native/UE427EditorBridge/UE427EditorBridge.uplugin'), 'utf8'));
+const bridgeUplugin = JSON.parse(readFileSync(join(root, 'tools/ue427/native/UE427EditorBridge/UE427EditorBridge.uplugin'), 'utf8'));
 check(BUILD_ID.includes(bridgeUplugin.VersionName), `BUILD_ID (${BUILD_ID}) must include UE427EditorBridge VersionName (${bridgeUplugin.VersionName})`);
 
 // 6. Standalone packages must not require DSH.
 const manifest = dir => JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
-for (const dir of ['.', 'skills', 'mcp']) {
+for (const dir of ['.', 'skills', 'tools/ue427/mcp']) {
   const pkg = manifest(dir);
   const allDeps = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.devDependencies });
   check(!pkg.dsh && !pkg.engines?.dsh && !allDeps.some(name => name.startsWith('@deepseek-ai/')), `${dir} requires DSH`);
@@ -119,7 +119,7 @@ for (const mdFile of mdFiles) {
 }
 
 // 8. Performance evidence must retain aggregate floating-point overflow guard
-const perfSrc = readFileSync(join(root, 'src/performance-evidence.mjs'), 'utf8');
+const perfSrc = readFileSync(join(root, 'tools/ue427/src/performance-evidence.mjs'), 'utf8');
 check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-evidence.mjs: missing Number.isFinite(duration) overflow guard');
 
 // 9. Skills must live under categorized directories, stay concise (<= 8192 bytes), have valid frontmatter, and declare static openai.yaml when manual-only

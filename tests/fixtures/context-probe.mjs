@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const src = file => pathToFileURL(resolve('src', file)).href;
+const src = file => pathToFileURL(resolve('tools/ue427/src', file)).href;
 const checks = [];
 async function probe(name, test) {
   try { await test(); checks.push([name, 1]); }
@@ -30,13 +30,13 @@ if (process.argv[2] === 'offline') {
   await probe('recipes', async () => {
     await import(src('read-analyses.mjs'));
     const dir = 'reading/recipes/offline';
-    for (const file of readdirSync('src/' + dir)) {
+    for (const file of readdirSync('tools/ue427/src/' + dir)) {
       if (file.endsWith('.mjs')) await import(src(`${dir}/${file}`));
     }
   });
   guard.deregister();
   await probe('exports', async () => {
-    const build = await import(src('build-runner.mjs'));
+    const build = await import(src('build/build-runner.mjs'));
     const query = await import(src('query/index.mjs'));
     for (const name of ['BUILD_READ_ACTIONS', 'buildToolSchema']) assert.equal(typeof build[name], 'object', name);
     for (const fn of ['assertLiveCodingReceipt', 'parseBuildParams', 'discoverTargets', 'runBuildTool']) assert.equal(typeof build[fn], 'function', fn);
@@ -45,7 +45,7 @@ if (process.argv[2] === 'offline') {
     for (const fn of ['QueryError', 'compileQuery', 'createUeBuildPlan', 'generateQueryModule', 'queryIdentity', 'queryLimits', 'runProcess', 'runFixtureQuery', 'validatePolicy', 'validateQuerySpec']) assert.equal(typeof query[fn], 'function', fn);
   });
   await probe('receipts1024', async () => {
-    const { assertLiveCodingReceipt: validate } = await import(src('build-runner.mjs'));
+    const { assertLiveCodingReceipt: validate } = await import(src('build/build-runner.mjs'));
     const fields = ['available', 'enabled_for_session', 'has_started', 'compile_supported'];
     for (let i = 0; i < 1024; i++) {
       const action = i & 1 ? 'compile' : 'status';

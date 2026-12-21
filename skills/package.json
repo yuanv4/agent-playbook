@@ -1,6 +1,6 @@
 {
   "name": "playbook-agent-skills",
-  "description": "Portable self-contained Agent Skills for Magpie, Codex, Claude Code, Antigravity and DSH.",
+  "description": "Portable self-contained Agent Skills.",
   "version": "1.0.0",
   "license": "MIT",
   "type": "module",

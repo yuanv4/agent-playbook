@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const [mode] = process.argv.slice(2)
-if (!['ue', 'package'].includes(mode)) throw new Error(`Unknown test suite ${mode}`)
+if (!['unit', 'package'].includes(mode)) throw new Error(`Unknown test suite ${mode}`)
 
 const root = mkdtempSync(join(tmpdir(), 'playbook-test-build-'))
 
@@ -24,8 +24,10 @@ function test() {
   if (status !== 0) return status
   const suite = ['--test', '--test-isolation=none']
   if (mode === 'package') return run([...suite, 'tests/package/*.test.mjs'])
-  const files = readdirSync('tests').filter(name => name.endsWith('.test.mjs'))
-  return run([...suite, ...files.map(name => join('tests', name))])
+  const files = ['tests/repo', 'tests/ue427'].flatMap(dir =>
+    readdirSync(dir).filter(name => name.endsWith('.test.mjs')).map(name => join(dir, name))
+  )
+  return run([...suite, ...files])
 }
 
 try {

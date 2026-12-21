@@ -20,7 +20,11 @@ function dependencies(file, text) {
   return imports;
 }
 
-const editor = new Set(['src/client.js', 'src/bridge-manager.js', 'src/editor-process.mjs', 'node:child_process', 'child_process']);
+const editor = new Set([
+  'tools/ue427/src/client.js', 'tools/ue427/src/bridge-manager.js', 'tools/ue427/src/editor-process.mjs',
+  'src/client.js', 'src/bridge-manager.js', 'src/editor-process.mjs',
+  'node:child_process', 'child_process',
+]);
 
 export function checkModuleBoundaries({ standalone, offline }, read = file => readFileSync(file, 'utf8')) {
   const errors = [];

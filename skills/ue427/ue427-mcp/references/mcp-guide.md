@@ -1,6 +1,6 @@
 # UE4.27 MCP 配置与边界参考
 
-所有支持 MCP 的宿主（通过 Magpie 统一注册，或直接配置到 DSH、Codex、Claude Desktop、Claude Code、Antigravity IDE）共用同一个本地 stdio 服务。
+所有支持 stdio MCP 的宿主共用同一个本地服务。
 
 ## 启动与环境变量
 

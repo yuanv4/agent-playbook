@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runNode } from '../subprocess.mjs';
+import { runNode } from '../fixtures/subprocess.mjs';
 import { buildRoot } from '../fixtures/build-paths.mjs';
-import { ue427StandaloneFiles } from '../../skills/catalog.mjs';
+import { ue427StandaloneFiles } from '../../scripts/ue427/ue427-package-files.mjs';
 
 test('MCP archive includes bundled server, bridge sources, and standalone scripts without host adapters or skills', t => {
   const npmCli = process.env.npm_execpath;
@@ -34,7 +34,7 @@ test('MCP archive includes bundled server, bridge sources, and standalone script
   ];
   for (const file of required) assert.ok(files.has(file), `missing ${file}`);
   for (const file of files) {
-    assert.ok(!['adapters/', 'skills/', 'tests/', '.audit/', 'audit/', '.agents/', '.cursor/', 'node_modules/', 'docs/archive/', 'native/DSHImpactFixture/'].some(prefix => file.startsWith(prefix)), `unexpected ${file}`);
+    assert.ok(!['adapters/', 'skills/', 'tests/', '.audit/', 'audit/', '.agents/', '.cursor/', 'node_modules/', 'docs/archive/', 'native/DSHImpactFixture/', 'native/ImpactFixture/'].some(prefix => file.startsWith(prefix)), `unexpected ${file}`);
     assert.doesNotMatch(file, /(^|\/)(?:AGENTS|CLAUDE)\.md$/i);
   }
 });

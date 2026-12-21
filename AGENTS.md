@@ -1,0 +1,14 @@
+# Agent Playbook
+
+核心目标：将跨项目、跨宿主可复用的工作方法沉淀为可独立订阅的技能（`skills/`），并将高频强边界操作工程化为独立分发的工具服务（当前为 `tools/ue427/`）。详细布局与 MCP 使用见 [README.md](README.md) 与 [tools/ue427/docs/mcp.md](tools/ue427/docs/mcp.md)。
+
+## 决策边界
+
+- **宿主无关与独立交付**：`skills/` 与 `tools/` 不得耦合特定宿主或同步工具。
+- **Fail-closed 与安全边界**：离线能力不依赖 Editor/子进程；UE 实时访问与有副作用操作（含动态原生查询/动作）须显式确认，编辑与保存分离，结果不明时禁止自动重放。
+- **护栏优先于散文**：可机械检查的约束优先下沉到 [lint-invariants.mjs](scripts/lint-invariants.mjs)、Schema 或测试，不在文档重复规则。
+
+## 维护与验证
+
+- 增删或改名技能同步更新 [catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)；构建独立 MCP 包运行 `npm run build`。
+- 变更后按影响范围运行：`npm run check`、`npm run check:package`、Python 回归（`python -B -m unittest discover -s tests/ue427/audio` / `tests/ue427/platform`）与 `git diff --check`。

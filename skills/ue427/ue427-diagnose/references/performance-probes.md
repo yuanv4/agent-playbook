@@ -1,13 +1,13 @@
 # UE4.27 Windows 性能探针与独立会话
 
-下列脚本与原生探针源码随 UE4.27 MCP 包与源码仓库一起分发，位于 `scripts/ue427/performance/`。
+下列脚本与原生探针源码随 UE4.27 MCP 包与源码仓库一起分发，位于 `scripts/performance/`（源码仓库位于 `tools/ue427/scripts/performance/`）。
 
 ## 编译原生帧探针（`build_capture_probe.py`）
 
 使用已构建的 Windows UE4.27 Editor 的可信 UBT 响应文件编译探针（兼容引擎自带 Python 3.7）。结果写入独立系统临时目录并输出 DLL 路径。宿主须核对运行进程与引擎 ABI，仅在游戏线程调用探针，卸载后清理本次构建目录。
 
 ```powershell
-python -B scripts/ue427/performance/build_capture_probe.py capture_query `
+python -B scripts/performance/build_capture_probe.py capture_query `
   --engine-root 'D:/UE_4.27' `
   --compile-response 'C:/Build/Module.Example.cpp.obj.response' `
   --link-response 'C:/Build/UE4Editor-Example.dll.response'

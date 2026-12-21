@@ -6,12 +6,12 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { buildRoot } from '../fixtures/build-paths.mjs';
 import { createRequire } from 'node:module';
-import { BASE_CAPABILITIES, BUILD_ID, OPERATION_CAPABILITIES } from '../../src/contract/wire.mjs';
-import { installTransport } from '../support-v2-transport.mjs';
+import { BASE_CAPABILITIES, BUILD_ID, OPERATION_CAPABILITIES } from '../../tools/ue427/src/contract/wire.mjs';
+import { installTransport } from '../fixtures/support-v2-transport.mjs';
 
 const archive = join(buildRoot, 'dist/mcp');
 const manifest = JSON.parse(readFileSync(join(archive, 'package.json'), 'utf8'));
-const sdk = createRequire(new URL('../../mcp/package.json', import.meta.url));
+const sdk = createRequire(new URL('../../tools/ue427/mcp/package.json', import.meta.url));
 const { Client } = sdk('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = sdk('@modelcontextprotocol/sdk/client/stdio.js');
 const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');
@@ -59,9 +59,9 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.equal(existsSync(join(installed, 'adapters')), false);
   assert.ok(existsSync(join(installed, 'native/UE427EditorBridge/UE427EditorBridge.uplugin')));
   const filter = 'native/UE427EditorBridge/Config/FilterPlugin.ini';
-  assert.deepEqual(readFileSync(join(installed, filter)), readFileSync(new URL('../../' + filter, import.meta.url)));
-  assert.ok(existsSync(join(installed, 'scripts/ue427/platform/compact_apk.py')));
-  assert.ok(existsSync(join(installed, 'scripts/ue427/audio/soundwave.py')));
+  assert.deepEqual(readFileSync(join(installed, filter)), readFileSync(new URL('../../tools/ue427/' + filter, import.meta.url)));
+  assert.ok(existsSync(join(installed, 'scripts/platform/compact_apk.py')));
+  assert.ok(existsSync(join(installed, 'scripts/audio/soundwave.py')));
   const project = join(cwd, 'demo', 'Demo.uproject');
   mkdirSync(dirname(project));
   writeFileSync(project, '{}');

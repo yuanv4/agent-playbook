@@ -2,15 +2,17 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ue427StandaloneFiles } from '../skills/catalog.mjs'
+import { ue427StandaloneFiles } from './ue427/ue427-package-files.mjs'
 
 // Include UAT's packaging inputs so the standalone server computes the same cache key as the source tree.
+const ue427Root = 'tools/ue427'
 const bridge = ['native/UE427EditorBridge/Source', 'native/UE427EditorBridge/UE427EditorBridge.uplugin', 'native/UE427EditorBridge/Config/FilterPlugin.ini']
 
 function assemble(source, output, entries, overrides = {}) {
   const manifest = JSON.parse(readFileSync(`${source}/package.json`, 'utf8'))
   mkdirSync(output, { recursive: true })
-  for (const entry of ['LICENSE', ...entries]) cpSync(entry, join(output, entry), { recursive: true })
+  cpSync('LICENSE', join(output, 'LICENSE'))
+  for (const entry of entries) cpSync(join(ue427Root, entry), join(output, entry), { recursive: true })
   cpSync(`${source}/README.md`, `${output}/README.md`)
   writeFileSync(`${output}/package.json`, JSON.stringify({ ...manifest, ...overrides }, null, 2) + '\n')
 }
@@ -67,7 +69,7 @@ function bundleMcp(output) {
     const esbuild = fileURLToPath(import.meta.resolve('esbuild/bin/esbuild'))
     const bundle = join(intermediate, 'service.mjs')
     const metafile = join(intermediate, 'metafile.json')
-    const options = ['mcp/server.mjs', '--bundle', '--platform=node', '--format=esm', '--log-level=warning', '--legal-comments=eof', `--metafile=${metafile}`,
+    const options = ['tools/ue427/mcp/server.mjs', '--bundle', '--platform=node', '--format=esm', '--log-level=warning', '--legal-comments=eof', `--metafile=${metafile}`,
       "--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
       `--outfile=${bundle}`]
     // Inherited stdio works in Windows hosts that disallow child-process pipes.
@@ -94,7 +96,7 @@ const staging = mkdtempSync(join(dist, '.playbook-build-'))
 let keepStaging = false
 try {
   const mcpOutput = join(staging, 'mcp')
-  assemble('mcp', mcpOutput, [...bridge, 'docs/mcp.md', ...ue427StandaloneFiles], { main: 'bin/server.mjs', dependencies: undefined })
+  assemble('tools/ue427/mcp', mcpOutput, [...bridge, 'docs/mcp.md', ...ue427StandaloneFiles], { main: 'bin/server.mjs', dependencies: undefined })
   bundleMcp(mcpOutput)
   publish(mcpOutput, join(dist, 'mcp'))
   console.log('Built dist/mcp')

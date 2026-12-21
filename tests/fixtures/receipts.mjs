@@ -4,7 +4,7 @@
  * future wire-contract tests) so guide field names cannot drift from the
  * reports the bridge actually emits.
  */
-import { BUILD_ID } from '../../src/contract/wire.mjs';
+import { BUILD_ID } from '../../tools/ue427/src/contract/wire.mjs';
 
 const envelope = {
   schema: 'ue427-editor-receipt-v1', request_id: 'fixture', project: 'C:/Fixture/Fixture.uproject',

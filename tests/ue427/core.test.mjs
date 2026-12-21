@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createUE427Service, editSchemaLookup, renderToolResult } from '../../tools/ue427/src/core/index.js';
+import { prepareQuery } from '../fixtures/query-envelope.mjs';
+import { project, ready, CAPABILITIES, domainReport } from '../fixtures/support.mjs';
+
+const inspect = { project, target: '/Game/Test', content: 'blueprint' };
+const editArgs = () => ({ project, asset: '/Game/Test', session: 's', operations: [{ op: 'add_variable', name: 'Health', type: 'int', expected_dirty: false }] });
+const allow = { authorize: () => true, assertWritable: () => true };
+const checked = { outcome: 'checked', installed: 'current_unverified', pluginEnabled: true, editorCount: 1, conflicts: [] };
+const result = report => ({ report, receiptPath: 'receipt.json', elapsedMs: 1 });
+
+function fixture(policy = allow, overrides = {}) {
+  const calls = [];
+  const service = createUE427Service({
+    prepareQuery, policy,
+    async manageBridge(input, options) {
+      calls.push({ kind: 'manager', input });
+      return overrides.manageBridge ? overrides.manageBridge(input, options) : checked;
+    },
+    async editorRequest(input, options) {
+      calls.push({ kind: 'editor', input, signal: options.signal });
+      if (overrides.editorRequest) return overrides.editorRequest(input, options);
+      return result(input.operation === 'status' ? ready({ capabilities: [...CAPABILITIES, 'blueprint_edit_v1'] }) : domainReport(input));
+    },
+  });
+  return { service, calls };
+}
+
+test('core requires both host policy callbacks without requiring DSH services', () => {
+  for (const policy of [undefined, {}, { authorize() {} }, { assertWritable() {} }]) {
+    assert.throws(() => createUE427Service({ policy }), TypeError);
+  }
+  assert.equal(typeof createUE427Service({ policy: allow }).execute, 'function');
+});
+
+test('offline edit schema exposes availability without authorization or I/O', async () => {
+  const forbidden = () => { throw new Error('unexpected authorization'); };
+  const { service, calls } = fixture({ authorize: forbidden, assertWritable: forbidden });
+  const schema = await service.execute('ue427_editor_edit_schema', { op: 'add_variable' });
+  assert.equal(schema.availability.enabled, true);
+  assert.deepEqual(schema.observations.requiredContents, ['blueprint']);
+  const disabled = editSchemaLookup({ op: 'graph_add_call_node' });
+  assert.equal(disabled.availability.enabled, false);
+  assert.deepEqual(disabled.observations.requiredContents, []);
+  assert.equal(disabled.observations.nextAction, 'stop_disabled');
+  for (const op of ['stage_int_variable_default', 'stage_bool_variable_default', 'stage_float_variable_default']) {
+    const stage = await service.execute('ue427_editor_edit_schema', { op });
+    assert.deepEqual(stage.observations.requiredContents, ['blueprint', 'blueprint.defaults']);
+    assert.equal(stage.observations['blueprint.defaults'].atomicWithBlueprint, false);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('validation and disabled operations reject before host authorization or I/O', async () => {
+  let authorizations = 0;
+  const { service, calls } = fixture({ authorize() { authorizations++; return true; }, assertWritable: () => true });
+  for (const [name, args] of [
+    ['unknown', inspect],
+    ['ue427_read', { ...inspect, loadIfNeeded: true }],
+    ['ue427_read', { ...inspect, content: 'registry' }],
+    ['ue427_read', { project, target: '/Game/Test', content: 'static_mesh' }],
+    ['ue427_editor_edit', { ...editArgs(), operations: [] }],
+  ]) await assert.rejects(service.execute(name, args));
+  assert.equal(authorizations, 0);
+  assert.deepEqual(calls, []);
+});
+
+test('core requires an explicit true authorization before any read I/O', async () => {
+  for (const decision of [false, undefined, null, 'allowed-once']) {
+    const { service, calls } = fixture({ authorize: () => decision, assertWritable: () => true });
+    assert.equal((await service.execute('ue427_read', inspect)).error.code, 'approval_denied');
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('host policy sees immutable request data and the same cancellation signal', async () => {
+  const args = { ...inspect };
+  const signal = new AbortController().signal;
+  let authorization;
+  const { service, calls } = fixture({
+    assertWritable: () => true,
+    authorize(context) {
+      authorization = context;
+      assert.equal(context.request.project, project);
+      assert.equal(Object.isFrozen(context.request), true);
+      args.target = '/Game/Changed';
+      return true;
+    },
+  });
+  const value = await service.execute('ue427_read', args, { signal });
+  assert.equal(value.identity.asset, '/Game/Test');
+  assert.equal(authorization.signal, signal);
+  assert.equal(authorization.viewOnly, true);
+  assert.deepEqual(calls.map(call => call.input.operation ?? call.input.action), ['check', 'status', 'query']);
+  assert.equal(calls.at(-1).input.session, 's');
+  assert.equal(calls.at(-1).input.parameters.loadIfNeeded, false);
+});
+
+test('core refuses writes without explicit writable permission', async () => {
+  for (const decision of [false, undefined, null]) {
+    let authorized = false;
+    const { service, calls } = fixture({ assertWritable: () => decision, authorize() { authorized = true; return true; } });
+    await assert.rejects(service.execute('ue427_editor_edit', editArgs()), { code: 'approval_denied' });
+    await assert.rejects(service.execute('ue427_bridge_manage', { project, action: 'deploy' }), { code: 'approval_denied' });
+    assert.equal(authorized, false);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('edit uses the authorized snapshot and requires the matching live bridge', async () => {
+  const args = editArgs();
+  const { service, calls } = fixture({
+    assertWritable: () => true,
+    authorize({ request }) { assert.equal(request.operations[0].name, 'Health'); args.operations[0].name = 'Changed'; return true; },
+  });
+  await service.execute('ue427_editor_edit', args);
+  assert.deepEqual(calls.map(call => call.input.operation), ['status', 'edit_blueprint']);
+  assert.equal(calls[1].input.operations[0].name, 'Health');
+  for (const live of [ready({ session: 'other' }), ready({ build_id: 'old' }), ready()]) {
+    const rejected = fixture(allow, { editorRequest: () => result(live) });
+    await assert.rejects(rejected.service.execute('ue427_editor_edit', editArgs()), /mismatch/);
+    assert.equal(rejected.calls.length, 1);
+  }
+});
+
+test('cancellation before or during approval prevents publication', async () => {
+  for (const before of [true, false]) {
+    const controller = new AbortController();
+    if (before) controller.abort();
+    const { service, calls } = fixture({ assertWritable: () => true, authorize() { controller.abort(); return true; } });
+    await assert.rejects(service.execute('ue427_editor_edit', editArgs(), { signal: controller.signal }), { code: 'cancelled' });
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('cancellation during the live handshake prevents edit publication with a cancellation code', async () => {
+  const controller = new AbortController();
+  const { service, calls } = fixture(allow, { editorRequest() {
+    controller.abort();
+    return result(ready({ capabilities: [...CAPABILITIES, 'blueprint_edit_v1'] }));
+  } });
+  await assert.rejects(service.execute('ue427_editor_edit', editArgs(), { signal: controller.signal }), { code: 'cancelled' });
+  assert.deepEqual(calls.map(call => call.input.operation), ['status']);
+});
+
+test('published request errors retain identity and are never replayed', async () => {
+  const error = Object.assign(new Error('result unknown'), { code: 'request_timeout', requestId: 'original', receiptPath: 'pending.json' });
+  const { service, calls } = fixture(allow, { editorRequest(input) {
+    if (input.operation === 'status') return result(ready({ capabilities: [...CAPABILITIES, 'blueprint_edit_v1'] }));
+    throw error;
+  } });
+  await assert.rejects(service.execute('ue427_editor_edit', editArgs()), actual => actual === error);
+  assert.deepEqual(calls.map(call => call.input.operation), ['status', 'edit_blueprint']);
+});
+
+test('maintenance preserves phase approvals and verify uses a fresh handshake', async () => {
+  const reasons = [];
+  const { service, calls } = fixture({ assertWritable: () => true, authorize(context) { reasons.push(context.reason); return true; } }, {
+    async manageBridge(input, { approve }) { await approve('build'); await approve('replace'); return { outcome: 'deployed' }; },
+  });
+  assert.equal((await service.execute('ue427_bridge_manage', { project, action: 'deploy' })).outcome, 'deployed');
+  assert.deepEqual(reasons, ['build', 'replace']);
+  assert.equal((await service.execute('ue427_bridge_manage', { project, action: 'verify' })).status, 'live_verified');
+  assert.deepEqual(calls.map(call => call.input.action ?? call.input.operation), ['deploy', 'status']);
+  await service.execute('ue427_bridge_manage', { project });
+  assert.equal(calls.at(-1).input.action, undefined);
+});
+
+test('maintenance snapshots action and project before writable permission awaits', async () => {
+  const args = { project, action: 'prepare' };
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { service, calls } = fixture({ authorize: () => true, assertWritable: () => gate });
+  const pending = service.execute('ue427_bridge_manage', args);
+  args.action = 'deploy';
+  args.project = 'changed.uproject';
+  release(true);
+  await pending;
+  assert.equal(calls[0].input.action, 'prepare');
+  assert.equal(calls[0].input.project, project);
+});
+
+test('maintenance verify uses the project authorized before awaiting approval', async () => {
+  const args = { project, action: 'verify' };
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let reason;
+  const { service, calls } = fixture({ assertWritable: () => true, authorize(context) { reason = context.reason; return gate; } });
+  const pending = service.execute('ue427_bridge_manage', args);
+  args.project = project.replace('Fixture.uproject', 'Other.uproject');
+  release(true);
+  const value = await pending;
+  assert.match(reason, /Verify the running/);
+  assert.ok(reason.includes(project));
+  assert.equal(calls[0].input.project, project);
+  assert.equal(value.project, project);
+});
+
+test('invalid maintenance input causes no policy callbacks or I/O', async () => {
+  let callbacks = 0;
+  const { service, calls } = fixture({ authorize() { callbacks++; return true; }, assertWritable() { callbacks++; return true; } });
+  for (const args of [
+    { project: 'relative.uproject', action: 'prepare' },
+    { project: 'relative.uproject', action: 'verify' },
+    { project, action: 'deploy', engineRoot: 'relative' },
+    { project, action: 'deploy', extra: {} },
+  ]) {
+    const value = await service.execute('ue427_bridge_manage', args).catch(error => error);
+    assert.ok(value instanceof Error || value.outcome === 'failed');
+  }
+  assert.equal(callbacks, 0);
+  assert.deepEqual(calls, []);
+});
+
+test('shared rendering returns bounded selected facts and source unchanged', () => {
+  const value = { content: 'blueprint', facts: { blueprint: { graphs: [] } }, source: { receiptPath: 'receipt.json' } };
+  const content = renderToolResult('ue427_read', inspect, value);
+  assert.deepEqual(JSON.parse(content[0].text), value);
+});

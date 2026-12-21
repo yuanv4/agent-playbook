@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { runBuildTool } from '../../src/build-runner.mjs';
+import { runBuildTool } from '../../tools/ue427/src/build/build-runner.mjs';
 
 const [project, mode] = process.argv.slice(2);
 const result = await runBuildTool({ action: 'compile', project, engineRoot: process.cwd(), skipStaticCheck: true }, {

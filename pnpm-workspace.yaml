@@ -1,6 +1,6 @@
 packages:
   - 'skills'
-  - 'mcp'
+  - 'tools/ue427/mcp'
 allowBuilds:
   esbuild: set this to true or false
 autoInstallPeers: true

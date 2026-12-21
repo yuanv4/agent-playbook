@@ -1,13 +1,11 @@
 node_modules
-.dshx/
 .env
 *.tgz
 coverage/
 .DS_Store
-lib/*.cjs
-native/**/Binaries/
-native/**/Intermediate/
-native/**/Saved/
+tools/ue427/native/**/Binaries/
+tools/ue427/native/**/Intermediate/
+tools/ue427/native/**/Saved/
 .vs/
 *.log
 /dist/

@@ -1,6 +1,6 @@
 # UE4.27 SoundWave 制作辅助模块
 
-脚本 `scripts/ue427/audio/soundwave.py` 随 UE4.27 MCP 包与源码仓库一起分发，可在启用 Python Editor Script Plugin 与 Editor Scripting Utilities 的 UE4.27 Editor Python 中导入使用（将所在目录加入 `sys.path`，或复制到项目脚本目录）。
+脚本 `scripts/audio/soundwave.py`（源码仓库位于 `tools/ue427/scripts/audio/soundwave.py`）随 UE4.27 MCP 包与源码仓库一起分发，可在启用 Python Editor Script Plugin 与 Editor Scripting Utilities 的 UE4.27 Editor Python 中导入使用（将所在目录加入 `sys.path`，或复制到项目脚本目录）。
 
 ## 接口
 

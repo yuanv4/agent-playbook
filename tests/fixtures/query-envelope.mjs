@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { BUILD_ID } from '../../src/contract/wire.mjs';
-import { QUERY_POLICY, queryEcho } from '../../src/reading/query-contract.mjs';
-import { parseReceipt } from '../../src/protocol.mjs';
+import { BUILD_ID } from '../../tools/ue427/src/contract/wire.mjs';
+import { QUERY_POLICY, queryEcho } from '../../tools/ue427/src/reading/query-contract.mjs';
+import { parseReceipt } from '../../tools/ue427/src/protocol.mjs';
 
 // This artifact is resolved only by in-memory service fixtures. No DLL is opened.
 export const queryArtifact = Object.freeze({ path: path.resolve('fixture-query.dll'), sha256: 'a'.repeat(64), engine: '4.27.2|fixture', bridge: BUILD_ID, toolchain: 'fixture|x64', policy: QUERY_POLICY });

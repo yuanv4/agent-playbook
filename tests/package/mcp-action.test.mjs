@@ -5,11 +5,11 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { ACTION_VERSION, BUILD_ID } from '../../src/contract/wire.mjs';
+import { ACTION_VERSION, BUILD_ID } from '../../tools/ue427/src/contract/wire.mjs';
 import { buildRoot } from '../fixtures/build-paths.mjs';
-import { installTransport } from '../support-v2-transport.mjs';
+import { installTransport } from '../fixtures/support-v2-transport.mjs';
 
-const sdk = createRequire(new URL('../../mcp/package.json', import.meta.url));
+const sdk = createRequire(new URL('../../tools/ue427/mcp/package.json', import.meta.url));
 const { Client } = sdk('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = sdk('@modelcontextprotocol/sdk/client/stdio.js');
 const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');

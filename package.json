@@ -14,22 +14,22 @@
   },
   "workspaces": [
     "skills",
-    "mcp"
+    "tools/ue427/mcp"
   ],
   "scripts": {
-    "test": "npm run test:ue",
-    "bench:ue": "node scripts/benchmark-ue427.mjs",
+    "test": "npm run test:unit",
+    "bench:ue": "node scripts/ue427/benchmark-ue427.mjs",
     "test:pack": "node scripts/test-runtime.mjs package",
-    "test:performance": "node --test --test-isolation=none tests/performance-evidence.test.mjs",
-    "check:read": "node scripts/check-read-coverage.mjs",
-    "check:query": "node scripts/check-cpp-query.mjs",
-    "prepare:action": "node scripts/prepare-action.mjs",
-    "prepare:query": "node scripts/prepare-query.mjs",
-    "stage:query": "node scripts/stage-query.mjs",
-    "check:analysis-recipes": "node scripts/check-analysis-recipes.mjs --test",
+    "test:performance": "node --test --test-isolation=none tests/ue427/performance-evidence.test.mjs",
+    "check:read": "node scripts/ue427/check-read-coverage.mjs",
+    "check:query": "node scripts/ue427/check-cpp-query.mjs",
+    "prepare:action": "node scripts/ue427/prepare-action.mjs",
+    "prepare:query": "node scripts/ue427/prepare-query.mjs",
+    "stage:query": "node scripts/ue427/stage-query.mjs",
+    "check:analysis-recipes": "node scripts/ue427/check-analysis-recipes.mjs --test",
     "lint:invariants": "node scripts/lint-invariants.mjs",
     "build": "node scripts/build.mjs",
-    "test:ue": "node scripts/test-runtime.mjs ue",
+    "test:unit": "node scripts/test-runtime.mjs unit",
     "check": "npm run lint:invariants && npm run check:read && npm test",
     "check:package": "npm run test:pack"
   },

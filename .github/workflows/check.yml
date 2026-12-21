@@ -21,8 +21,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: npm run check
       - run: npm run check:package
-      - run: python -B -m unittest discover -s tests/audio
-      - run: python -B -m unittest discover -s tests/platform
+      - run: python -B -m unittest discover -s tests/ue427/audio
+      - run: python -B -m unittest discover -s tests/ue427/platform
       - name: Check whitespace in submitted changes
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
