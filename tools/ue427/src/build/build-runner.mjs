@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { snapshot } from '../edit-operations.mjs';
 import { CODES } from '../errors.mjs';
+import { assertNoPathLinks } from '../path-safety.mjs';
 import { checkUe427Project } from './ue427-static-check.mjs';
 import { diagnoseBuildLogFile } from './build-diagnostics.mjs';
 import { withBuildLock } from './build-lock.mjs';
@@ -59,29 +60,9 @@ async function safeEnginePath(p) {
   if (!isLocalAbsolutePath(p)) {
     throw Object.assign(new Error(`Invalid local path: ${p}`), { code: CODES.unsafePath });
   }
-  let cursor = path.resolve(p);
-  let canonical;
-  for (;;) {
-    const parent = path.dirname(cursor);
-    let info;
-    try { info = await fs.lstat(cursor); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-    if (info) {
-      if (info.isSymbolicLink()) {
-        throw Object.assign(new Error(`Symbolic link or junction refused: ${cursor}`), { code: CODES.unsafePath });
-      }
-      if (parent !== cursor) {
-        const actual = canonical ?? await fs.realpath(cursor);
-        canonical = await fs.realpath(parent);
-        const expected = path.join(canonical, path.basename(cursor));
-        const comparable = v => process.platform === 'win32' ? path.normalize(v).toLowerCase() : path.normalize(v);
-        if (comparable(actual) !== comparable(expected)) {
-          throw Object.assign(new Error(`Symbolic link or junction refused: ${cursor}`), { code: CODES.unsafePath });
-        }
-      }
-    } else canonical = undefined;
-    if (parent === cursor) break;
-    cursor = parent;
-  }
+  return assertNoPathLinks(p, cursor => {
+    throw Object.assign(new Error(`Symbolic link or junction refused: ${cursor}`), { code: CODES.unsafePath });
+  });
 }
 
 export async function resolveBuildEngineRoot(args, deps = {}) {
@@ -92,17 +73,18 @@ export async function resolveBuildEngineRoot(args, deps = {}) {
   if (!isLocalAbsolutePath(raw)) {
     return { engineRoot: null, buildBat: null, error: { code: CODES.unsafePath, message: `Engine root must be a local absolute drive path: ${raw}` } };
   }
+  let canonicalRoot;
   try {
-    await safeEnginePath(raw);
+    canonicalRoot = await safeEnginePath(raw);
   } catch (error) {
     return { engineRoot: null, buildBat: null, error: { code: error.code ?? CODES.unsafePath, message: error.message } };
   }
   let info;
-  try { info = await fs.lstat(raw); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  try { info = await fs.lstat(canonicalRoot); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   if (info && !info.isDirectory()) {
     return { engineRoot: null, buildBat: null, error: { code: CODES.invalidEngine, message: `Engine root must be a directory: ${raw}` } };
   }
-  const engineRoot = info ? await fs.realpath(raw) : raw;
+  const engineRoot = canonicalRoot;
   const buildBat = path.join(engineRoot, 'Engine', 'Build', 'BatchFiles', 'Build.bat');
   return { engineRoot, buildBat, error: null };
 }

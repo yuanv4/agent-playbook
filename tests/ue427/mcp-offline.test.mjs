@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -10,7 +10,7 @@ import { fixture, args as evidenceBytes } from '../fixtures/performance-evidence
 import { dataAsset } from '../fixtures/receipts.mjs';
 import { callTool } from '../../tools/ue427/mcp/ue427/run.mjs';
 function workspace(t) {
-  const root = mkdtempSync(join(tmpdir(), 'ue427-offline-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-offline-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const cwd = join(root, '项目 甲');
   mkdirSync(cwd);

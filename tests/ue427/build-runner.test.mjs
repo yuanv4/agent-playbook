@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runBuildTool, parseBuildParams } from '../../tools/ue427/src/build/build-runner.mjs';
@@ -9,7 +9,7 @@ import { createRequest, isRequest } from '../../tools/ue427/src/request.mjs';
 import { makeReceipt, parseWith } from '../fixtures/support.mjs';
 
 function makeProject(t, withStaticBug = false) {
-  const dir = mkdtempSync(join(tmpdir(), 'ue427 build runner-'));
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427 build runner-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'Source', 'Demo'), { recursive: true });
   writeFileSync(join(dir, 'Demo.uproject'), JSON.stringify({

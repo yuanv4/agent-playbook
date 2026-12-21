@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { APPROVED_UE_POLICY, QUERY_VERSION, QueryError, FIXTURE_POLICY, compileQuery, generateQueryModule, createUeBuildPlan, queryIdentity, validateQuerySpec, runFixtureQuery, runProcess } from '../../tools/ue427/src/query/index.mjs';
+import { APPROVED_UE_POLICY, QUERY_VERSION, QueryError, FIXTURE_POLICY, compileQuery, generateQueryModule, createUeBuildPlan, queryIdentity, validateQuerySpec, defaultFixtureCompiler, selectFixtureCompiler, fixtureLinkArgs, runFixtureQuery, runProcess } from '../../tools/ue427/src/query/index.mjs';
 const spec = (source, limits) => ({ version: QUERY_VERSION, target: { type: 'Texture' }, source, ...(limits ? { limits } : {}) });
 const extendedPolicy = () => structuredClone(FIXTURE_POLICY);
 
@@ -58,8 +58,8 @@ test('generated runtime compiles when the UE check macro is already defined', as
     const generated = generateQueryModule(spec('emit("value", 1);'), { policy: FIXTURE_POLICY, binding: { preamble: '', targetBinding: '' } });
     const sourceFile = path.join(root, 'query.cpp');
     await writeFile(sourceFile, generated.source);
-    const compiler = process.platform === 'win32' ? 'C:\\Program Files\\LLVM\\bin\\clang++.exe' : 'clang++';
-    const compiled = await runProcess(compiler, ['-std=c++17', '-Dcheck(Expression)=static_assert(Expression)', '-shared', ...(process.platform === 'win32' ? [] : ['-fPIC']), sourceFile, '-o', path.join(root, process.platform === 'win32' ? 'query.dll' : 'query.so')], { cwd: root, logFile: path.join(root, 'compile.log'), timeoutMs: 30000, stage: 'compile' });
+    const compiler = defaultFixtureCompiler();
+    const compiled = await runProcess(compiler, ['-std=c++17', '-Dcheck(Expression)=static_assert(Expression)', '-shared', ...(process.platform === 'win32' ? [] : ['-fPIC']), ...fixtureLinkArgs(compiler), sourceFile, '-o', path.join(root, process.platform === 'win32' ? 'query.dll' : 'query.so')], { cwd: root, logFile: path.join(root, 'compile.log'), timeoutMs: 30000, stage: 'compile' });
     assert.equal(compiled.ok, true, JSON.stringify(compiled));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -135,4 +135,56 @@ test('compiled queries reject a policy signature whose native value needs a user
   assert.equal(result.diagnostics[0].stage, 'compile');
   assert.match(result.diagnostics[0].output, /Approved numbers must have built-in arithmetic types/);
   assert.equal(result.evidence, undefined);
+});
+
+test('selectFixtureCompiler prefers newest Clang version, respects UE427_CLANGXX, and detects lld-link', () => {
+  const makeFs = (dirs, files) => ({
+    exists: p => files.has(p),
+    listDir: dir => (dirs.get(dir) ?? []).map(name => ({ name, isDirectory: () => true })),
+  });
+  const vs2026 = 'C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\VC\\Tools\\Llvm\\x64\\bin\\clang++.exe';
+  const vs2022 = 'C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise\\VC\\Tools\\Llvm\\x64\\bin\\clang++.exe';
+  const standalone = 'C:\\Program Files\\LLVM\\bin\\clang++.exe';
+
+  // (a) VS Clang 22 beats standalone LLVM 20.
+  const dirsA = new Map([
+    ['C:\\Program Files\\Microsoft Visual Studio', ['18']],
+    ['C:\\Program Files\\Microsoft Visual Studio\\18', ['Enterprise']],
+    ['C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\VC\\Tools\\Llvm\\x64\\lib\\clang', ['22']],
+    ['C:\\Program Files\\LLVM\\lib\\clang', ['20']],
+  ]);
+  const filesA = new Set([vs2026, standalone]);
+  assert.equal(selectFixtureCompiler({ platform: 'win32', env: {}, ...makeFs(dirsA, filesA) }), vs2026);
+
+  // (b) Standalone LLVM 22 beats older VS Clang 19.
+  const dirsB = new Map([
+    ['C:\\Program Files\\Microsoft Visual Studio', ['2022']],
+    ['C:\\Program Files\\Microsoft Visual Studio\\2022', ['Enterprise']],
+    ['C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise\\VC\\Tools\\Llvm\\x64\\lib\\clang', ['19']],
+    ['C:\\Program Files\\LLVM\\lib\\clang', ['22']],
+  ]);
+  const filesB = new Set([vs2022, standalone]);
+  assert.equal(selectFixtureCompiler({ platform: 'win32', env: {}, ...makeFs(dirsB, filesB) }), standalone);
+
+  // (c) UE427_CLANGXX env override wins.
+  assert.equal(selectFixtureCompiler({ platform: 'win32', env: { UE427_CLANGXX: 'D:\\custom\\clang++.exe' }, ...makeFs(dirsA, filesA) }), 'D:\\custom\\clang++.exe');
+
+  // (d) -fuse-ld=lld added iff sibling lld-link.exe exists and compiler is absolute.
+  const lld = 'C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\VC\\Tools\\Llvm\\x64\\bin\\lld-link.exe';
+  assert.deepEqual(fixtureLinkArgs(vs2026, { platform: 'win32', exists: p => p === lld }), ['-fuse-ld=lld']);
+  assert.deepEqual(fixtureLinkArgs(vs2026, { platform: 'win32', exists: () => false }), []);
+  assert.deepEqual(fixtureLinkArgs('clang++', { platform: 'win32', exists: () => true }), []);
+  assert.deepEqual(fixtureLinkArgs('clang++', { platform: 'linux', exists: () => true }), []);
+
+  // (e) defaultFixtureCompiler checks UE427_CLANGXX dynamically even after caching.
+  const prevClangxx = process.env.UE427_CLANGXX;
+  try {
+    delete process.env.UE427_CLANGXX;
+    defaultFixtureCompiler();
+    process.env.UE427_CLANGXX = 'D:\\override\\clang++.exe';
+    assert.equal(defaultFixtureCompiler(), 'D:\\override\\clang++.exe');
+  } finally {
+    if (prevClangxx === undefined) delete process.env.UE427_CLANGXX;
+    else process.env.UE427_CLANGXX = prevClangxx;
+  }
 });

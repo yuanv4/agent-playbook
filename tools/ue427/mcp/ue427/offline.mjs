@@ -1,7 +1,7 @@
 import { lstat, opendir } from 'node:fs/promises';
 import { INVENTORY_LIMITS } from '../../src/asset-inventory.mjs';
 import { analyzePerformanceEvidence, summarizeFrameCsv } from '../../src/performance-evidence.mjs';
-import { inside, isStrictAbsolute, localPath, readBytes, utf8 } from './files.mjs';
+import { isStrictAbsolute, localPath, readBytes, utf8 } from './files.mjs';
 
 async function readLocal(file, root, limit, signal) {
   signal?.throwIfAborted();
@@ -13,6 +13,7 @@ async function readLocal(file, root, limit, signal) {
 
 export function offlineIO(root) {
   const visited = new Set();
+  const canonicalRoots = new Map();
   return {
     async readReceipt(file, { signal, maxInputBytes }) {
       if (typeof root !== 'string' || !isStrictAbsolute(root)) throw new TypeError('Expected an absolute input root');
@@ -21,8 +22,13 @@ export function offlineIO(root) {
     },
     async listDirectory(directory, { rootPath, signal }) {
       signal?.throwIfAborted();
-      if (!isStrictAbsolute(root) || !inside(root, rootPath) || !inside(rootPath, directory)) throw new TypeError('Path outside inventory root');
-      const path = await localPath(directory, root);
+      if (!isStrictAbsolute(root) || !isStrictAbsolute(rootPath)) throw new TypeError('Path outside inventory root');
+      let canonicalRootPath = canonicalRoots.get(rootPath);
+      if (!canonicalRootPath) {
+        canonicalRootPath = await localPath(rootPath, root);
+        canonicalRoots.set(rootPath, canonicalRootPath);
+      }
+      const path = await localPath(directory, canonicalRootPath, { rootVerified: true });
       const info = await lstat(path, { bigint: true });
       if (!info.isDirectory()) throw new TypeError('Expected an inventory directory');
       const key = `${info.dev}:${info.ino}`;

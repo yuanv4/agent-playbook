@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { editors, encoded, psQuote, registryEngine, reopen } from './editor-process.mjs';
 import { CODES, fail } from './errors.mjs';
+import { assertNoPathLinks } from './path-safety.mjs';
 
 const NAME = 'UE427EditorBridge';
 const OWNED_SOURCE = fileURLToPath(new URL('../native/UE427EditorBridge/', import.meta.url));
@@ -21,32 +22,13 @@ function isLocalAbsolutePath(value) {
 
 // Reject all links, not just links known to escape. Never follow a junction during copying.
 async function safePath(p) {
-  let cursor = path.resolve(p);
-  let canonical;
-  for (;;) {
-    const parent = path.dirname(cursor);
-    const info = await pathInfo(cursor);
-    if (info) {
-      if (info.isSymbolicLink()) fail(CODES.unsafePath, `Symbolic link or junction refused: ${cursor}`);
-      // Some Windows environments resolve junctions in lstat as ordinary directories.
-      // Compare against the canonical parent so unrelated parent aliases are harmless.
-      if (parent !== cursor) {
-        const actual = canonical ?? await fs.realpath(cursor);
-        canonical = await fs.realpath(parent);
-        const expected = path.join(canonical, path.basename(cursor));
-        const comparable = p => process.platform === 'win32' ? path.normalize(p).toLowerCase() : path.normalize(p);
-        if (comparable(actual) !== comparable(expected)) fail(CODES.unsafePath, `Symbolic link or junction refused: ${cursor}`);
-      }
-    } else canonical = undefined;
-    if (parent === cursor) break;
-    cursor = parent;
-  }
+  return assertNoPathLinks(p, cursor => fail(CODES.unsafePath, `Symbolic link or junction refused: ${cursor}`));
 }
 async function findPluginCopies(root) {
   if (!await exists(root)) return [];
   const found = [];
   async function visit(dir) {
-    await safePath(dir);
+    dir = await safePath(dir);
     const entries = await fs.readdir(dir, { withFileTypes: true });
     const descriptors = entries.filter(entry => entry.name.toLowerCase().endsWith('.uplugin'));
     if (descriptors.some(entry => entry.name.toLowerCase() === (NAME + '.uplugin').toLowerCase()) || path.basename(dir).toLowerCase() === NAME.toLowerCase()) {
@@ -232,11 +214,10 @@ export function createBridgeManager(overrides = {}) {
       const sourceFiles = await tree(sourceRoot);
       const sourceDescriptor = await json(path.join(sourceRoot, NAME + '.uplugin'));
       const fingerprint = hash(JSON.stringify({ sourceFiles, engineRoot, buildId, version }));
-      const cacheRoot = args.cacheRoot ?? path.join(path.parse(engineRoot).root, 'DSHBuilds/UE427BridgeCache');
+      const cacheRoot = await safePath(args.cacheRoot ?? path.join(path.parse(engineRoot).root, 'DSHBuilds/UE427BridgeCache'));
       const cache = path.join(cacheRoot, fingerprint);
       const plugin = path.join(engineRoot, 'Engine', 'Plugins', NAME);
       const projectPlugin = path.join(projectDir, 'Plugins', NAME);
-      await safePath(cacheRoot);
       await safePath(plugin);
       await safePath(projectPlugin);
       const inside = (child, parent) => { const relative = path.relative(parent, child); return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative)); };

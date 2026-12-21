@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import test from 'node:test';
@@ -8,7 +8,7 @@ import { outcome, formatResult } from '../../tools/ue427/mcp/ue427/result.mjs';
 import { BASE_CAPABILITIES, BUILD_ID } from '../../tools/ue427/src/contract/wire.mjs';
 
 function fixture(t) {
-  const parent = mkdtempSync(join(tmpdir(), 'ue427-mcp-'));
+  const parent = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-mcp-')));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, '工作 目录');
   mkdirSync(root);
@@ -59,7 +59,7 @@ test('project discovery stays within the configured root and requires disambigua
 });
 
 test('multi-project mode requires explicit absolute projects and applies optional default engineRoot', async t => {
-  const parent = mkdtempSync(join(tmpdir(), 'ue427-multi-'));
+  const parent = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-multi-')));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const projADir = join(parent, 'ProjectA');
   const projBDir = join(parent, 'ProjectB');
@@ -120,7 +120,7 @@ test('multi-project mode requires explicit absolute projects and applies optiona
 });
 
 test('missing default engineRoot does not break discover or explicit overrides, and non-directory/drive-less paths are rejected', async t => {
-  const parent = mkdtempSync(join(tmpdir(), 'ue427-engine-edge-'));
+  const parent = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-engine-edge-')));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const projDir = join(parent, 'Proj');
   const overrideEngine = join(parent, 'UE_Override');

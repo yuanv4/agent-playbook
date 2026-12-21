@@ -1,5 +1,6 @@
-import { lstat, open, readdir, realpath, stat } from 'node:fs/promises';
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { lstat, open, readdir, stat } from 'node:fs/promises';
+import { extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
+import { assertNoPathLinks } from '../../src/path-safety.mjs';
 
 export function inside(root, target) {
   const path = relative(root, target);
@@ -12,33 +13,55 @@ export function isStrictAbsolute(file) {
   return isAbsolute(file);
 }
 
-export function resolveLocal(file, root) {
+function resolveSyntax(file, root) {
   if (typeof file !== 'string' || !file.trim() || /[\x00-\x1f]/.test(file)) throw new TypeError('Expected a local path');
   if (process.platform === 'win32' && (/^[\\/]/.test(file) || /^[a-z]:(?![\\/])/i.test(file))) throw new TypeError('Expected a local drive absolute path');
   if (!root && !isStrictAbsolute(file)) throw new TypeError('Expected a local drive absolute path');
   const path = root ? resolve(root, file) : resolve(file);
   if (process.platform === 'win32' && (!/^[a-z]:\\/i.test(path) || path.slice(2).includes(':'))) throw new TypeError('Expected a local drive path');
+  return path;
+}
+
+export function resolveLocal(file, root) {
+  const path = resolveSyntax(file, root);
   if (root && !inside(root, path)) throw new TypeError('Path outside workspace');
   return path;
 }
 
-export async function localPath(file, root, { allowMissing = false } = {}) {
-  const path = resolveLocal(file, root);
-  const actual = await realpath(path).catch(async error => {
-    if (!allowMissing || error.code !== 'ENOENT' || dirname(path) === path || path === root) throw error;
-    // A dangling link is an existing entry and must not be treated as a missing path.
-    await lstat(path).then(() => { throw error; }, missing => { if (missing.code !== 'ENOENT') throw missing; });
-    const parent = await localPath(dirname(path), root, { allowMissing });
-    return join(parent, basename(path));
-  });
-  if (relative(path, actual) || (root && !inside(root, actual))) throw new TypeError('Refusing redirected path outside the selected location');
-  for (let cursor = path; ;) {
-    const info = await lstat(cursor).catch(error => { if (error.code !== 'ENOENT') throw error; });
-    if (info?.isSymbolicLink()) throw new TypeError('Refusing redirected path outside the selected location');
-    const parent = dirname(cursor);
-    if (parent === cursor || (root && !relative(root, cursor))) break;
-    cursor = parent;
+function splitLocalParts(p) {
+  const { root } = parse(p);
+  const rest = p.slice(root.length).split(/[\\/]+/).filter(Boolean);
+  return { driveRoot: root, parts: rest };
+}
+
+export async function localPath(file, root, { allowMissing = false, rootVerified = false } = {}) {
+  const rejectLink = () => { throw new TypeError('Refusing redirected path outside the selected location'); };
+  const actualRoot = root === undefined ? undefined : rootVerified ? resolveLocal(root) : await assertNoPathLinks(resolveLocal(root), rejectLink);
+  const candidate = resolveSyntax(file, actualRoot);
+  if (actualRoot !== undefined && !inside(actualRoot, candidate)) {
+    let allowedAlias = false;
+    if (process.platform === 'win32') {
+      const { driveRoot: rootDrive, parts: rootParts } = splitLocalParts(actualRoot);
+      const { driveRoot: candidateDrive, parts: candidateParts } = splitLocalParts(candidate);
+      if (rootDrive.toLowerCase() === candidateDrive.toLowerCase() && candidateParts.length >= rootParts.length) {
+        const hasAliasCandidate = rootParts.every((part, i) =>
+          candidateParts[i].toLowerCase() === part.toLowerCase() || candidateParts[i].includes('~')
+        );
+        if (hasAliasCandidate) {
+          const prefix = join(candidateDrive, ...candidateParts.slice(0, rootParts.length));
+          const canonicalPrefix = await assertNoPathLinks(prefix, rejectLink);
+          if (inside(actualRoot, canonicalPrefix)) allowedAlias = true;
+        }
+      }
+    }
+    if (!allowedAlias) throw new TypeError('Path outside workspace');
   }
+  if (!allowMissing) {
+    const leaf = await lstat(candidate);
+    if (leaf.isSymbolicLink()) rejectLink();
+  }
+  const actual = await assertNoPathLinks(candidate, rejectLink, actualRoot);
+  if (actualRoot !== undefined && !inside(actualRoot, actual)) rejectLink();
   return actual;
 }
 

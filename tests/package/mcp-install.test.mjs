@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -19,7 +19,7 @@ const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');
 test('the standalone MCP archive serves tools over stdio offline and against a simulated Editor without host dependencies', async t => {
   const npmCli = process.env.npm_execpath;
   assert.ok(npmCli, 'Run this check with npm run test:pack');
-  const cwd = mkdtempSync(join(tmpdir(), 'ue427 安装-'));
+  const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427 安装-')));
   let transport;
   t.after(async () => {
     await transport?.close();

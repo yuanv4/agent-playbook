@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -19,7 +19,7 @@ const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');
 const digest = data => createHash('sha256').update(data).digest('hex');
 
 test('packaged stdio service stages once after consent and reuses Editor trust from a second host', async t => {
-  const cwd = mkdtempSync(join(tmpdir(), 'ue427-stdio-'));
+  const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-stdio-')));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const archive = join(buildRoot, 'dist/mcp');
   const engine = join(cwd, 'UE');

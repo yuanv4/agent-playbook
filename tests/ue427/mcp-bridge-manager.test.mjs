@@ -3,11 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createBridgeManager } from '../../tools/ue427/src/bridge-manager.js';
+import { runBuildTool } from '../../tools/ue427/src/build/build-runner.mjs';
+import { BASE_CAPABILITIES, BUILD_ID, OPERATION_CAPABILITIES } from '../../tools/ue427/src/contract/wire.mjs';
+import { assertNoPathLinks } from '../../tools/ue427/src/path-safety.mjs';
+import { localPath } from '../../tools/ue427/mcp/ue427/files.mjs';
+import { offlineIO } from '../../tools/ue427/mcp/ue427/offline.mjs';
 import { callTool } from '../../tools/ue427/mcp/ue427/run.mjs';
 
 async function fixture(t, overrides = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bridge-manager-test-'));
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'bridge-manager-test-')));
   t.after(() => fs.rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }));
   const engineRoot = path.join(root, 'EngineInstall');
   const sourceRoot = path.join(root, 'native');
@@ -652,4 +658,74 @@ test('Bridge tool gets independent permission for cache, shared deployment, proj
   assert.ok(committed.backupPath);
   assert.equal(f.counters.reopens, 0);
   assert.equal(f.counters.builds, 1);
+});
+
+test('accepts Windows 8.3 short-name aliases while rejecting same-parent junctions', { skip: process.platform !== 'win32' }, async t => {
+  const f = await fixture(t);
+  const longDir = path.join(f.root, 'LongEngineDirectory');
+  await fs.cp(f.engineRoot, longDir, { recursive: true });
+  const shortDir = execFileSync('cmd.exe', ['/c', `for %I in ("${longDir}") do @echo %~sI`], { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true }).trim();
+  if (!shortDir || shortDir.toLowerCase() === longDir.toLowerCase() || !path.basename(shortDir).includes('~')) {
+    t.skip('NTFS 8.3 short names are disabled on this volume');
+    return;
+  }
+
+  const canonical = await assertNoPathLinks(shortDir, cursor => assert.fail(`Unexpected unsafe path: ${cursor}`));
+  assert.equal(canonical.toLowerCase(), (await fs.realpath(longDir)).toLowerCase());
+
+  const checked = await f.manage({ ...f.args, engineRoot: shortDir });
+  assert.equal(checked.outcome, 'checked', checked.error);
+
+  const fileInLong = path.join(longDir, 'Engine/Build/Build.version');
+  const fileViaShort = path.join(shortDir, 'Engine/Build/Build.version');
+  assert.equal((await localPath(fileViaShort, longDir)).toLowerCase(), (await fs.realpath(fileInLong)).toLowerCase());
+
+  const shortCacheInsideEngine = await f.manage({ ...f.args, engineRoot: longDir, cacheRoot: path.join(shortDir, 'cache') });
+  assert.equal(shortCacheInsideEngine.errorCode, 'unsafe_cache');
+
+  const buildPlan = await runBuildTool({ action: 'plan', project: f.project, engineRoot: shortDir }, { findEditorPids: async () => [] });
+  assert.equal(buildPlan.engineRoot.toLowerCase(), (await fs.realpath(longDir)).toLowerCase());
+
+  const listing = await offlineIO(longDir).listDirectory(path.join(shortDir, 'Engine'), { rootPath: path.join(shortDir, 'Engine') });
+  assert.ok(listing.entries.some(entry => entry.name === 'Build'));
+
+  // Outside paths whose differing segment has no "~" must reject as outside workspace without probing external junctions.
+  const shortRoot = execFileSync('cmd.exe', ['/c', `for %I in ("${f.root}") do @echo %~sI`], { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true }).trim();
+  const otherJunction = path.join(f.root, 'OtherLink');
+  await fs.symlink(f.sourceRoot, otherJunction, 'junction');
+  await assert.rejects(localPath(path.join(shortRoot, 'OtherLink', 'UE427EditorBridge.uplugin'), longDir), /outside/);
+
+  // Screenshot validation accepts a short-path output_path under a canonicalized project.
+  const longProjDir = path.join(f.root, 'LongProjectFolder');
+  await fs.mkdir(path.join(longProjDir, 'Saved'), { recursive: true });
+  await f.put(path.join(longProjDir, 'Test.uproject'), { EngineAssociation: '4.27' });
+  const shortProjDir = execFileSync('cmd.exe', ['/c', `for %I in ("${longProjDir}") do @echo %~sI`], { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true }).trim();
+  const sent = [];
+  const shot = await callTool('ue427_inspect_runtime', {
+    action: 'screenshot', project: path.join(shortProjDir, 'Test.uproject'), session: 's',
+    output_path: path.join(shortProjDir, 'Saved', 'shot.png'),
+  }, {
+    ipc: true,
+    confirm: () => true,
+    editorRequest(req) {
+      sent.push(req);
+      const report = req.operation === 'status'
+        ? { status: 'ready', build_id: BUILD_ID, project: req.project, session: 's', capabilities: [...BASE_CAPABILITIES, ...Object.values(OPERATION_CAPABILITIES)] }
+        : { status: 'ok', session: 's', project: req.project, request_id: 'r' };
+      return { report, receiptPath: 'simulated.json', elapsedMs: 1 };
+    },
+  });
+  assert.equal(shot.category, 'ok', shot.json);
+  assert.equal(sent.at(-1).runtime.output_path.toLowerCase(), path.join(longProjDir, 'Saved', 'shot.png').toLowerCase());
+
+  // A junction inside the same parent directory must still be refused even when its name contains "~".
+  const sameParentLink = path.join(f.root, 'FAKE83~1');
+  await fs.symlink(longDir, sameParentLink, 'junction');
+  await assert.rejects(
+    assertNoPathLinks(sameParentLink, cursor => { throw new Error(`refused:${cursor}`); }),
+    /refused:/,
+  );
+  const blocked = await f.manage({ ...f.args, engineRoot: sameParentLink });
+  assert.equal(blocked.errorCode, 'unsafe_path');
+  await assert.rejects(localPath(path.join(sameParentLink, 'Engine/Build/Build.version'), f.root), /redirected/);
 });

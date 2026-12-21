@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +16,7 @@ const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');
 const digest = data => createHash('sha256').update(data).digest('hex');
 
 test('packaged native actions reuse only code across hosts and require distinct execution decisions', async t => {
-  const cwd = mkdtempSync(join(tmpdir(), 'ue427-action-'));
+  const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-action-')));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const session = randomUUID().toUpperCase();
   const project = join(cwd, 'Example.uproject');

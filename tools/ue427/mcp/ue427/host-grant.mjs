@@ -6,8 +6,7 @@ export async function writeGrant(base, grant, signal, kind = 'query') {
   const action = kind === 'action';
   const version = action ? 'ue427-action-approval-v1' : 'ue427-host-approval-v1';
   signal.throwIfAborted();
-  const dir = join(resolveLocal(base), 'UE427EditorBridge', action ? 'ActionApprovals' : 'QueryApprovals', grant.session);
-  await localPath(dir, undefined, { allowMissing: true });
+  const dir = await localPath(join(resolveLocal(base), 'UE427EditorBridge', action ? 'ActionApprovals' : 'QueryApprovals', grant.session), undefined, { allowMissing: true });
   await mkdir(dir, { recursive: true });
   await localPath(dir);
   const file = join(dir, grant.requestId + '.json');

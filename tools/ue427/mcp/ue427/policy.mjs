@@ -1,21 +1,20 @@
-import { dirname, join, relative } from 'node:path';
+import { dirname, relative } from 'node:path';
 import { lstat } from 'node:fs/promises';
-import { isStrictAbsolute, localPath, resolveLocal } from './files.mjs';
+import { isStrictAbsolute, localPath } from './files.mjs';
 
 function deny(message) { throw Object.assign(new Error(message), { code: 'approval_denied' }); }
 
 async function screenshotPath(args) {
   const root = dirname(args.project);
   if (!args.output_path || !isStrictAbsolute(args.output_path)) throw new TypeError('Screenshot requires an absolute PNG path within the project');
-  const file = resolveLocal(args.output_path, root);
+  const file = await localPath(args.output_path, root, { allowMissing: true });
   let dir = file;
   for (;;) {
     const info = await lstat(dir).catch(error => { if (error.code !== 'ENOENT') throw error; });
     if (info) {
       if (dir === file && (!args.overwrite || !info.isFile() || info.nlink > 1)) throw new TypeError('Refusing to replace screenshot target');
       if (dir !== file && !info.isDirectory()) throw new TypeError('Expected a project directory for the screenshot');
-      const verified = await localPath(dir, root);
-      return dir === file ? verified : join(verified, relative(dir, file));
+      return file;
     }
     if (dirname(dir) === dir) throw new TypeError('Missing screenshot parent directory');
     dir = dirname(dir);
