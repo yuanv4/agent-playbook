@@ -1,17 +1,19 @@
 # Agent Skills
 
-本目录为统一管理的便携技能库，按一级分类目录组织，供 Magpie 或其他 Agent 宿主按单技能路径直接订阅和同步，无需导出脚本。
+按下表选择技能，订阅 `SKILL.md` 所在的整个目录。例如要巡检文档，向 Magpie 提供 `skills/custom/doc-gardening/`。同步时保留子目录，无需导出。
 
 ## 目录约定
 
-- 每个技能位于 `skills/<category>/<skill-name>/`，以 `SKILL.md` 为入口。
-- 技能目录保持自包含：正文和 `references/` 中的相对链接均解析到本技能目录内部，不假定技能位于仓库根目录。
+- 新增或改名时，同步更新 [catalog.mjs](catalog.mjs) 和下方索引。
+- `SKILL.md` 和 `references/` 的相对链接只指向本技能目录内的文件，确保单独同步后仍可用。
 - 手动触发技能（`disable-model-invocation: true`）在源码中静态维护 `agents/openai.yaml`（`allow_implicit_invocation: false`），确保 Codex 等宿主直接识别。
 - 评测夹具放在技能目录的 `evals/` 子目录中，不影响运行时加载。
 
 ## 分类与技能清单
 
 ### `ue427/`（UE4.27 专项工作流，配套独立 MCP 服务）
+
+使用 `ue427_*` 工具前，先[注册服务](../docs/mcp.md#注册服务)并[离线自检](../docs/mcp.md#离线使用)。
 
 | 技能 | 说明 |
 | --- | --- |

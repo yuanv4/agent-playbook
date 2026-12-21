@@ -1,16 +1,16 @@
 # UE4.27 按需检查
 
-本页提供版本事实。日常资产与反射接口核对见 [ue427-develop](../../skills/ue427/ue427-develop/SKILL.md)，依赖与系统边界变更见 [ue427-system-change](../../skills/ue427/ue427-system-change/SKILL.md)，诊断见 [ue427-diagnose](../../skills/ue427/ue427-diagnose/SKILL.md)。先核对目标 checkout 的引擎关联及 `Engine/Build/Build.version`。下列源码位置均相对于目标引擎根，不代表已检查本次工程。
+先核对当前工作树的引擎关联和 `Engine/Build/Build.version`。以下路径相对于目标引擎根目录。资产与反射接口核对见 [ue427-develop](../../skills/ue427/ue427-develop/SKILL.md)，跨模块迁移见 [ue427-system-change](../../skills/ue427/ue427-system-change/SKILL.md)，运行时故障见 [ue427-diagnose](../../skills/ue427/ue427-diagnose/SKILL.md)，构建失败见 [ue427-build-package](../../skills/ue427/ue427-build-package/SKILL.md)。
 
 ## 反射与对象寿命
 
-反射头的 `*.generated.h` 必须是最后一条 `#include`，不是文件最后一行。UCLASS 和类声明仍在它后面。核对 `Engine/Source/Programs/UnrealHeaderTool/Private/HeaderParser.cpp` 及 `Engine/Source/Runtime/Engine/Classes/Components/SceneComponent.h` 中的 include 顺序。
+把 `*.generated.h` 放在反射头的最后一条 `#include`，其后仍可有 UCLASS 和类声明。核对 `Engine/Source/Programs/UnrealHeaderTool/Private/HeaderParser.cpp` 和 `Engine/Source/Runtime/Engine/Classes/Components/SceneComponent.h`。
 
-可达 UObject 中，反射系统能追踪的 `UPROPERTY()` 强对象引用参与 GC 保活。未反射裸指针不会因放在 C++ 成员中自动保活。对象本身不可达时，成员也不能自行保证存活。`UPROPERTY` 标记的弱引用仍是弱引用。
+可达 UObject 中，GC 会追踪 `UPROPERTY()` 强对象引用。持有者不可达时，该成员无法单独保活目标。未反射的裸指针和弱引用都不保活，给弱引用加 `UPROPERTY` 也不改变这一点。
 
-`TWeakObjectPtr<T>` 不保活对象，访问前按生命周期检查有效性。非 UObject 持有者确需强持有 UObject 时，可在 `FGCObject` 的有效注册寿命内实现 `AddReferencedObjects(FReferenceCollector&)`，显式报告所持引用。只继承而不报告对象没有效果。
+访问 `TWeakObjectPtr<T>` 前检查有效性。非 UObject 持有者需要强持有时，在 `FGCObject` 有效注册期内通过 `AddReferencedObjects(FReferenceCollector&)` 显式报告引用，仅继承无效。
 
-按需核对目标引擎的以下实现。
+在目标引擎中核对 GC 与弱引用实现。
 
 - `Engine/Source/Runtime/CoreUObject/Private/UObject/GarbageCollection.cpp`
 - `Engine/Source/Runtime/CoreUObject/Public/UObject/WeakObjectPtr.h`
@@ -18,11 +18,11 @@
 
 ## 模块、编辑器与蓝图消费者
 
-`WITH_EDITOR` 包裹编辑器行为代码，`WITH_EDITORONLY_DATA` 包裹编辑器专用数据，不能互换。后者不等价于当前正在运行 Editor。核对声明、实现及序列化路径在目标配置中的一致性。
+用 `WITH_EDITOR` 包裹编辑器行为，用 `WITH_EDITORONLY_DATA` 包裹编辑器专用数据。两者不可互换，后者也不能判断 Editor 是否正在运行。按目标配置核对声明、实现与序列化路径。
 
-模块类型和目标来自当前 checkout 的 `.uproject`、`.uplugin`、`.Build.cs` 与 `.Target.cs`。Runtime 对 UnrealEd、UMGEditor 等模块的直接或传递依赖可能使非 Editor 目标失败。仅 Editor 构建成功不排除泄漏。不同 worktree 的依赖须分别核对。
+逐个工作树核对 `.uproject`、`.uplugin`、`.Build.cs` 与 `.Target.cs`。Runtime 直接或间接依赖 UnrealEd、UMGEditor 等模块时，Editor 构建可能成功，非 Editor 目标仍可能失败。
 
-公开蓝图函数、属性、引脚可能被原生、Blueprint、UnLua 和已保存资产消费。名称扫描只是线索，不能证明没有资产引用。改名可能影响节点 GUID、连线、实例 override、序列化数据、默认值与地图实例。消费者查询与常规核对归 `ue427-develop`，跨模块反射契约迁移归 `ue427-system-change`。
+改名公开蓝图函数、属性或引脚前，检查原生代码、Blueprint、UnLua 和已保存资产中的引用。仅搜索名称无法排除资产引用。逐项核对节点 GUID、连线、实例覆盖、序列化数据、默认值与地图实例。
 
 ## 版本适配
 

@@ -2,7 +2,7 @@
 
 DSH、Codex、Claude Code、Antigravity 等宿主均共用同一个本地 stdio 服务，可通过 Magpie 统一分发给全部 Agent，也可按需在各宿主单独注册。
 
-[工具清单](#工具与参数) · [离线发现](#离线使用) · [编辑预检](#查编辑参数和预检请求) · [蓝图续读](#分段读取大型蓝图) · [连接 Editor](#连接-editor-与确认操作) · [结果不明时的处理](#执行边界与恢复) · [独立脚本](workflows/ue427-toolkit.md)
+[工具清单](#工具与参数) · [离线发现](#离线使用) · [编辑预检](#查编辑参数和预检请求) · [蓝图续读](#分段读取大型蓝图) · [连接 Editor](#连接-editor-与确认操作) · [删除节点](#删除事件图节点) · [绑定 UnLua](#绑定-unlua-模块) · [结果不明时的处理](#执行边界与恢复) · [独立脚本](workflows/ue427-toolkit.md)
 
 ## 注册服务
 
@@ -18,10 +18,12 @@ agy mcp add -e "UE427_ROOT=C:/UE_4.27" ue427 -- node "C:/Playbook/dist/mcp/bin/s
 
 | 服务进程环境变量 | 用途 |
 | --- | --- |
-| `UE427_ROOT` | 可选。已存在的 UE4.27 引擎安装绝对目录，作为 `ue427_bridge`（`check`/`prepare`/`deploy`）与 `ue427_build`（`plan`/`compile`）的默认 `engineRoot`；未设置时按 `.uproject` 的 `EngineAssociation` 查注册表。 |
+| `UE427_ROOT` | 可选。指向已存在的本机 UE4.27 引擎安装目录，供桥接检查、准备、部署、构建计划、编译及实时读取的自动维护使用。支持 `engineRoot` 的操作优先用显式参数，其次用此变量，两者均省略时按 `.uproject` 的 `EngineAssociation` 查注册表。 |
 | `UE427_IPC` | 仅 `1` 允许访问 Editor。紧跟环境参数再加 `--env UE427_IPC=1`（Antigravity 用 `-e UE427_IPC=1`）。 |
 | `UE427_MANIFEST` | 可选。宿主提供的已批准查询产物清单（绝对路径）。 |
 | `UE427_ARTIFACT_ROOT` | 仅配合 `UE427_MANIFEST` 使用（绝对路径）。默认取清单父目录。 |
+
+Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4.27`。服务拒绝 UNC、无盘符路径、符号链接和目录联接。UE 资产包名仍用 `/Game/…`。
 
 ## 工具与参数
 
@@ -44,7 +46,7 @@ agy mcp add -e "UE427_ROOT=C:/UE_4.27" ue427 -- node "C:/Playbook/dist/mcp/bin/s
 
 用 `ue427_read` 查询目录，无需项目或 Editor。省略 `target`，传 `{"action":"discover"}` 取索引，或用 `{"action":"discover","content":"blueprint.structure"}` 直接取该主题的参数和示例。带 `target` 的属性发现会访问 Editor。
 
-- **项目路径**、日志与性能文件路径，以及显式 `engineRoot`/`cacheRoot`/`expectedPluginPath` 均须传绝对路径；离线回执、资产盘点与截图限制在目标 `.uproject` 所在项目目录内。`ue427_lookup` 必须传原项目。
+- **项目范围**由 `project` 指向的 `.uproject` 确定。离线回执、资产盘点与截图限于该项目目录。仅凭 `source` 续读时，`source.project` 也须指向有效的本机 `.uproject`。`ue427_lookup` 必须传原项目。
 - **续读**时原样传回 `source`，保留内容和选择条件。若有 `nextCursor`，将它传给 `cursor`。[固定蓝图结构](#分段读取大型蓝图)用 `projection`。编辑前重新读取当前值。
 - **盘点资产**用 `ue427_search` 的 `inventory`。`roots` 指定项目内绝对目录，例如 `[{"directory":"C:/Projects/Demo/Content","mountPath":"/Game"}]`。跳过链接子目录，拒绝越界、链接根及重叠目录。查 `coverage.reasons`、`coverage.truncated` 和 `counts.omittedEntries`。
 - **诊断构建**用 `ue427_build`，传 `{"action":"diagnose_log","logPath":"C:/Projects/Demo/Saved/Logs/build.log"}`。诊断成功后仍须查 `succeeded` 和 `firstCausalError`。`plan` 可检查本机进程，不接收 `session`。
@@ -119,7 +121,7 @@ agy mcp add -e "UE427_ROOT=C:/UE_4.27" ue427 -- node "C:/Playbook/dist/mcp/bin/s
     "expectedDirty": false,
     "operations": [{
       "opId": "bind_lua", "op": "unlua_bind", "expectedModule": "",
-      "module": "GameFlight.FJ_mainfile.UI.WBP_FJ_mainview"
+      "module": "Demo.UI.WBP_Main"
     }]
   }
 }
