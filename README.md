@@ -1,59 +1,67 @@
-# 个人工作手册 · 技能库与 UE4.27 MCP 服务
+# Agent Playbook
 
-Agent Playbook 把项目中反复用到的工作方法写成可单独订阅的技能，把可重复执行的操作做成工具。换项目或 Agent 宿主时，可以继续使用同一套方法和工具。
+跨项目、跨宿主复用的工作方法与工程工具库：将沉淀的工作流封装为可独立订阅的 **Agent Skills**（`skills/`），将高频、强边界操作封装为独立分发的 **UE4.27 MCP 服务与工具链**（`tools/ue427/`）。
 
-## 技能库
-
-从[技能索引](skills/README.md)选择任务，将对应技能目录安装或同步到支持 Agent Skills 的宿主。只使用技能无需构建仓库。个别技能依赖配套工具或其他技能，日常搭配的[外部精选技能](skills/README.md#外部精选技能)见同一索引。
-
-### 个人自制技能（`skills/custom/`）
-
-[个人技能](skills/README.md#custom个人自制技能)覆盖文档维护、工作区清理、HarmonyOS 适配和 Compose 运维。
-
-用 [skill-eval](skills/custom/skill-eval/SKILL.md) 复跑各技能的 `evals/evals.json`。例如 `/skill-eval doc-gardening 3` 在独立副本上验证文档修复。文档精简的分组、阈值与[选组计算](skills/custom/doc-ablation/references/experiment.md)由 `doc-ablation` 维护，`skill-eval` 提供通用实验和盲评方法。现有 CI 检查用例、夹具和评分器，实际模型执行由宿主完成。[用例与命令](skills/custom/skill-eval/references/cases.md)包含独立脚本用法。
-
-[experience-capture](skills/custom/experience-capture/SKILL.md) 在任务完成时筛选新经验，默认只提示，用户选择后再沉淀。技能订阅本身不保证宿主在收尾时调用。需要主动提示时，可在宿主中配置下面这句全局指令：
-
-> 完成有实质性发现的任务后，用 experience-capture 判断是否有已验证、可复用且尚未沉淀的经验。有则在交付结果后简短提示，无则省略。遵守用户指定的输出格式。
-
-### UE4.27 专项工作流（`skills/ue427/`）
-
-[UE4.27 技能](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)覆盖桥接、资产开发、系统变更、诊断和打包。核对引擎行为时查 [4.27 版本参考](tools/ue427/docs/ue427-reference.md)，处理音频、性能采集和移动平台任务时查[独立工具](tools/ue427/docs/ue427-toolkit.md)。
+> 仅使用技能无需安装依赖或构建仓库；需要 UE4.27 MCP 服务或修改仓库代码时再执行构建与检查。
 
 ## 目录结构
 
 | 目录 | 职责 |
 | --- | --- |
-| `skills/` | 可按目录独立同步的技能（`custom/` 与 `ue427/`） |
+| `skills/` | 可按目录独立同步的技能库，分为 `custom/`（通用自制）与 `ue427/`（UE4.27 专项） |
 | `tools/ue427/` | UE4.27 工具栈：`mcp/`、`src/`、`native/`、`scripts/`（随包分发）与 `docs/` |
-| `scripts/` | 仓库构建、约束检查与测试调度（`ue427/` 下为源码仓 UE 开发辅助脚本） |
-| `tests/` | 分组测试：`repo/`（仓级）、`ue427/`（UE 专项含 Python 回归）、`package/` 与 `fixtures/` |
+| `scripts/` | 仓库构建、约束检查与测试调度（`scripts/ue427/` 为源码仓 UE 辅助脚本） |
+| `tests/` | 分组测试：`repo/`（仓级）、`ue427/`（含 Python 回归）、`package/` 与 `fixtures/` |
 
-## 构建与注册 UE4.27 MCP 服务
+## 技能库（`skills/`）
 
-使用 Node.js 22.19+（22 系列）或 24+ 和 pnpm 10，在仓库根运行以下命令。
+从[技能索引](skills/README.md)挑选需要的技能，将 `SKILL.md` 所在的整个目录同步或安装到支持 Agent Skills 的宿主即可使用。
+
+- **个人自制技能（[`skills/custom/`](skills/README.md#custom个人自制技能)）**：覆盖文档维护与精简、技能评测、经验沉淀、工作区洁净、HarmonyOS 息屏适配与 Docker Compose 运维。技能评测方法与 `experience-capture` 的全局指令配置见[使用补充](skills/README.md#使用补充)。
+- **UE4.27 专项工作流（[`skills/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，配套下方 UE4.27 工具链使用。
+- **外部精选技能（[索引](skills/README.md#外部精选技能)）**：记录日常搭配的上游精选技能及适用场景，按需从上游引入。
+
+## UE4.27 MCP 服务与工具（`tools/ue427/`）
+
+### 构建与注册
+
+环境要求：Node.js 22.19+（22 系列）或 24+、pnpm 10。在仓库根目录执行：
 
 ```powershell
 pnpm install --frozen-lockfile
 npm run build
 ```
 
-按[注册指南](tools/ue427/docs/mcp.md#注册服务)配置 `dist/mcp/bin/server.mjs` 的绝对路径。先用[离线发现](tools/ue427/docs/mcp.md#离线使用)验证连接。访问 Editor 需显式开启 `UE427_IPC=1`，加载和写入还需[逐步确认](tools/ue427/docs/mcp.md#连接-editor-与确认操作)。如需分发独立包，运行 `npm pack ./dist/mcp --ignore-scripts`。
+1. **注册服务**：按[注册指南](tools/ue427/docs/mcp.md#注册服务)在宿主 stdio MCP 配置中指向 `dist/mcp/bin/server.mjs` 的绝对路径。
+2. **离线验证**：先用[离线发现](tools/ue427/docs/mcp.md#离线使用)确认服务可用（不依赖 Editor）。
+3. **连接 Editor**：实时访问需显式开启 `UE427_IPC=1`；资产加载、编辑、保存、构建、桥维护及会话级动态[原生查询](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询) / [原生动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作)均需宿主[逐步确认](tools/ue427/docs/mcp.md#连接-editor-与确认操作)。
+4. **独立分发（可选）**：运行 `npm pack ./dist/mcp --ignore-scripts` 打包独立 MCP 包（随包说明见 [tools/ue427/mcp/README.md](tools/ue427/mcp/README.md)）。
 
-新查询 DLL 首次使用时在宿主中确认一次。同一编辑器会话可跨宿主复用该授权，无需复制控制台命令或重启编辑器。首次使用需支持会话授权的桥，详见[配置与撤销](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询)。
+### 相关文档
 
-[原生编辑、写入和运行控制动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作)也可在会话内新增、替换和撤销。每次执行都需要单独确认目标与参数。
-
-常用操作包括[保持编辑器会话](tools/ue427/docs/mcp.md#保持编辑器会话)、[预检独立查询](tools/ue427/docs/mcp.md#预检独立查询)、[单独编译查询 DLL](tools/ue427/docs/mcp.md#在源码仓库单独编译查询)、[预检编辑请求](tools/ue427/docs/mcp.md#查编辑参数和预检请求)、[分段读取大型蓝图](tools/ue427/docs/mcp.md#分段读取大型蓝图)和[回查结果不明的请求](tools/ue427/docs/mcp.md#执行边界与恢复)。
-
-## 验证入口
-
-维护技能时同步更新[技能清单](skills/catalog.mjs)和[索引](skills/README.md)。排查工具调用时，从[服务入口](tools/ue427/mcp/server.mjs)跟到[执行器](tools/ue427/mcp/ue427/)、[核心模块](tools/ue427/src/)及[原生桥](tools/ue427/native/UE427EditorBridge/)。[独立包说明](tools/ue427/mcp/README.md)随构建发布。
-
-| 检查范围 | 在仓库根运行 |
+| 文档 | 内容 |
 | --- | --- |
-| 约束、读取覆盖与单元测试 | `npm run check` |
-| MCP 打包、解包与 stdio 调用 | `npm run check:package` |
-| 音频和平台脚本 | [Python 离线回归](tools/ue427/docs/ue427-toolkit.md#源码仓库回归) |
+| [UE4.27 MCP 使用指南](tools/ue427/docs/mcp.md) | 注册与环境变量、工具清单、离线预检、会话查询/动作授权、大型蓝图分段读取与异常恢复 |
+| [UE4.27 独立工具](tools/ue427/docs/ue427-toolkit.md) | 离线性能分析与帧探针、SoundWave 音频辅助、设备档案解析与 APK 压缩脚本 |
+| [UE4.27 版本参考](tools/ue427/docs/ue427-reference.md) | 反射与对象寿命、模块与编辑器边界、4.27 引擎行为核对要点 |
 
-[Windows CI](.github/workflows/check.yml) 运行上述检查。另可用 `npm run bench:ue` 测量内存回执与目录查询，或用 `npm run bench:ue -- C:/baseline` 对比另一份源码。计时不含 Editor。其他命令见 [package.json](package.json)。
+## 开发与验证
+
+### 维护指引
+
+- **技能维护**：增删或改名技能时同步更新 [skills/catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)。
+- **MCP 排查路径**：[服务入口](tools/ue427/mcp/server.mjs) → [工具执行器](tools/ue427/mcp/ue427/) → [核心模块](tools/ue427/src/) → [原生桥](tools/ue427/native/UE427EditorBridge/)。
+- **规则与边界**：仓库级约定与 fail-closed 约束见 [AGENTS.md](AGENTS.md)。
+
+### 检查命令
+
+在仓库根目录按变更影响范围运行（[Windows CI](.github/workflows/check.yml) 自动执行前 3 项及空白符检查）：
+
+| 检查范围 | 命令 | 说明 |
+| --- | --- | --- |
+| 约束、读取覆盖与单元测试 | `npm run check` | 串行执行 `lint:invariants`、`check:read`、`test:unit` |
+| MCP 打包与 stdio 集成 | `npm run check:package` | 打包、解包并验证独立包 stdio 调用 |
+| 音频与平台 Python 回归 | `python -B -m unittest discover -s tests/ue427/audio`<br>`python -B -m unittest discover -s tests/ue427/platform` | Android SDK 环境变量见[源码仓库回归](tools/ue427/docs/ue427-toolkit.md#源码仓库回归) |
+| 离线性能基准（可选） | `npm run bench:ue` | 测量内存回执与目录查询（不含 Editor）；`npm run bench:ue -- C:/baseline` 对比基线 |
+
+其他开发辅助脚本（查询/动作预构建等）见 [package.json](package.json)。

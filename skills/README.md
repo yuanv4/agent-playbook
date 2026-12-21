@@ -36,6 +36,18 @@
 | [`ops-compose`](custom/ops-compose/SKILL.md) | Synology NAS 与 cloud host（Dockhand）Docker Compose 个人服务运维 |
 | [`skill-eval`](custom/skill-eval/SKILL.md) | 复跑技能用例、评估触发与行为、隔离实验和盲评评分卡 |
 
+## 使用补充
+
+### 复跑技能用例（`skill-eval`）
+
+用 [`skill-eval`](custom/skill-eval/SKILL.md) 复跑各技能的 `evals/evals.json`（例如 `/skill-eval doc-gardening 3` 在独立副本上验证文档修复），独立脚本用法见[用例与命令](custom/skill-eval/references/cases.md)。文档精简的分组、阈值与[选组计算](custom/doc-ablation/references/experiment.md)由 `doc-ablation` 维护，`skill-eval` 提供通用隔离实验与盲评方法；仓库 CI 校验用例、夹具和评分器，实际模型执行由宿主完成。
+
+### 启用经验提示（`experience-capture`）
+
+[`experience-capture`](custom/experience-capture/SKILL.md) 在任务完成时筛选新经验，默认只提示，用户选择后再沉淀。技能订阅本身不保证宿主在收尾时主动调用；如需主动提示，可在宿主中配置以下全局指令：
+
+> 完成有实质性发现的任务后，用 experience-capture 判断是否有已验证、可复用且尚未沉淀的经验。有则在交付结果后简短提示，无则省略。遵守用户指定的输出格式。
+
 ## 外部精选技能
 
 以下为日常高频复用的外部技能精选，源码保留在上游仓库按需引入，不直接复制到本仓；仅在需要长期私有改造或纳入本仓评测时再转入 `skills/custom/`。
