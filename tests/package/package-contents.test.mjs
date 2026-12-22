@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runNode } from '../fixtures/subprocess.mjs';
@@ -17,6 +17,8 @@ test('MCP archive includes bundled server, bridge sources, and standalone script
   assert.ok(readFileSync(join(root, 'bin/server.mjs'), 'utf8').startsWith('#!/usr/bin/env node\n'));
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.peerDependencies, undefined);
+  assert.ok(Array.isArray(manifest.files) && manifest.files.length > 0, 'manifest.files whitelist must be defined');
+  assert.ok(!manifest.files.some(entry => /^skills(\/|$)/.test(entry)), 'manifest.files must exclude skills/');
   const output = mkdtempSync(join(tmpdir(), 'ue427-mcp-package-check-'));
   t.after(() => rmSync(output, { recursive: true, force: true }));
   const child = runNode([npmCli, 'pack', '--json', '--ignore-scripts', '--pack-destination', output, '--cache', join(output, 'cache')], { cwd: root, timeout: 60_000 });
@@ -38,5 +40,28 @@ test('MCP archive includes bundled server, bridge sources, and standalone script
   for (const file of files) {
     assert.ok(!['adapters/', 'skills/', 'tests/', '.audit/', 'audit/', '.agents/', '.cursor/', 'node_modules/', 'docs/archive/', 'native/DSHImpactFixture/', 'native/ImpactFixture/'].some(prefix => file.startsWith(prefix)), `unexpected ${file}`);
     assert.doesNotMatch(file, /(^|\/)(?:AGENTS|CLAUDE)\.md$/i);
+  }
+});
+
+test('MCP archive excludes sibling skills/ directory on the combined release branch layout', t => {
+  const npmCli = process.env.npm_execpath;
+  assert.ok(npmCli, 'Run this check with npm run test:pack');
+  const root = join(buildRoot, 'dist/mcp');
+  const output = mkdtempSync(join(tmpdir(), 'ue427-mcp-release-layout-check-'));
+  t.after(() => rmSync(output, { recursive: true, force: true }));
+  const staged = join(output, 'release-root');
+  cpSync(root, staged, { recursive: true });
+  mkdirSync(join(staged, 'skills', 'ue427'), { recursive: true });
+  writeFileSync(join(staged, 'skills', 'ue427', 'SKILL.md'), '---\nname: ue427\ndescription: demo\n---\nbody\n');
+  writeFileSync(join(staged, 'skills', 'manifest.json'), '{}\n');
+  const child = runNode([npmCli, 'pack', '--json', '--ignore-scripts', '--pack-destination', output, '--cache', join(output, 'cache')], { cwd: staged, timeout: 60_000 });
+  assert.equal(child.status, 0, child.stderr);
+  const [pack] = JSON.parse(child.stdout);
+  const files = new Set(pack.files.map(file => file.path));
+  for (const file of files) {
+    assert.ok(!file.startsWith('skills/'), `release layout leaked ${file} into MCP tarball`);
+  }
+  for (const required of ['bin/server.mjs', 'bin/service.mjs', 'docs/mcp.md', 'THIRD-PARTY-LICENSES.txt']) {
+    assert.ok(files.has(required), `missing ${required}`);
   }
 });

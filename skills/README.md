@@ -72,7 +72,7 @@ when: 修改 HUD
 
 ## 外部精选技能
 
-以下为日常高频复用的外部技能精选，源码保留在上游仓库按需引入，不直接复制到本仓；仅在需要长期私有改造或纳入本仓评测时再转入 `skills/`。
+以下为日常高频复用的外部技能精选。`main` 分支仅在 [upstream-skills.json](upstream-skills.json) 中锁定上游仓库、路径与 commit SHA（不直接复制源码）；每日定时工作流检测追踪路径变化后自动创建/更新滚动 PR，审查合入 `main` 后 CI 会将自研与精选外部技能平铺聚合发布到 `release` 分支的 `skills/` 目录，供下游单一分支订阅。若需长期私有改造或纳入本仓评测，再转入 `skills/` 并从锁定清单移除。
 
 ### [`backnotprop/pstack`](https://github.com/backnotprop/pstack)
 

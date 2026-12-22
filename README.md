@@ -19,7 +19,7 @@
 
 - **通用技能（[`skills/`](skills/README.md#通用技能)）**：覆盖文档维护与精简、技能评测、经验沉淀、工作区洁净、HarmonyOS 息屏适配与 Docker Compose 运维。技能评测方法与 `experience-capture` 的全局指令配置见[使用补充](skills/README.md#使用补充)。
 - **UE4.27 专项工作流（[`skills/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，通过单一入口按需加载剧本，支持[项目覆写](skills/README.md#项目覆写)。
-- **外部精选技能（[索引](skills/README.md#外部精选技能)）**：记录日常搭配的上游精选技能及适用场景，按需从上游引入。
+- **外部精选技能（[索引](skills/README.md#外部精选技能)）**：`main` 仅维护锁定清单 [skills/upstream-skills.json](skills/upstream-skills.json)，由[每日同步工作流](.github/workflows/sync-upstream-skills.yml)检测上游变化并自动提/更新滚动 PR；合入 `main` 后由 CI 将自研与精选外部技能平铺聚合发布到 `release` 分支的 `skills/` 目录。
 
 ## UE4.27 MCP 服务与工具（`tools/ue427/`）
 
@@ -30,7 +30,7 @@
 1. **注册服务**：按[注册指南](tools/ue427/docs/mcp.md#注册服务)在宿主 stdio MCP 配置中使用 `npx -y github:yuanv4/agent-playbook#release`（由 `main` 自动发布到 `release` 分支）。
 2. **离线验证**：先用[离线发现](tools/ue427/docs/mcp.md#离线使用)确认服务可用（不依赖 Editor）。
 3. **连接 Editor**：实时访问需显式开启 `UE427_IPC=1`；资产加载、编辑、保存、构建、桥维护及会话级动态[原生查询](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询) / [原生动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作)均需宿主[逐步确认](tools/ue427/docs/mcp.md#连接-editor-与确认操作)。
-4. **自动发布**：推送到 `main` 且检查通过后，[CI 与发布工作流](.github/workflows/check.yml)会自动在临时目录构建并将已打包全部 JS 依赖的独立 MCP 包发布到 `release` 分支（随包说明见 [tools/ue427/mcp/README.md](tools/ue427/mcp/README.md)）。
+4. **自动发布**：推送到 `main` 且检查通过后，[CI 与发布工作流](.github/workflows/check.yml)会自动在临时目录构建并将已打包全部 JS 依赖的独立 MCP 包（通过 `package.json` `files` 白名单与 `skills/` 隔离）及聚合后的 `skills/` 目录一并发布到 `release` 分支（随包说明见 [tools/ue427/mcp/README.md](tools/ue427/mcp/README.md)）。
 
 ### 相关文档
 
@@ -44,7 +44,7 @@
 
 ### 维护指引
 
-- **技能维护**：增删或改名技能时同步更新 [skills/catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)。
+- **技能维护**：增删或改名自研技能时同步更新 [skills/catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)；增删外部精选技能时同步更新 [skills/upstream-skills.json](skills/upstream-skills.json) 与 [skills/README.md](skills/README.md)。
 - **MCP 排查路径**：[服务入口](tools/ue427/mcp/server.mjs) → [工具执行器](tools/ue427/mcp/ue427/) → [核心模块](tools/ue427/src/) → [原生桥](tools/ue427/native/UE427EditorBridge/)。
 - **规则与边界**：仓库级约定与 fail-closed 约束见 [AGENTS.md](AGENTS.md)。
 

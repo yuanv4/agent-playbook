@@ -113,6 +113,13 @@ try {
   assemble('tools/ue427/mcp', mcpOutput, [...bridge, 'docs/mcp.md', ...ue427StandaloneFiles], {
     main: 'bin/server.mjs',
     bin: { 'playbook-ue427-mcp': 'bin/server.mjs' },
+    files: [
+      'bin/',
+      'docs/',
+      'native/',
+      'scripts/',
+      'THIRD-PARTY-LICENSES.txt',
+    ],
     dependencies: undefined,
   })
   bundleMcp(mcpOutput, staging)
