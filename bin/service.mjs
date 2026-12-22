@@ -1440,15 +1440,15 @@ var require_rules = __commonJS({
     }
     exports.isJSONType = isJSONType;
     function getRules() {
-      const groups2 = {
+      const groups = {
         number: { type: "number", rules: [] },
         string: { type: "string", rules: [] },
         array: { type: "array", rules: [] },
         object: { type: "object", rules: [] }
       };
       return {
-        types: { ...groups2, integer: true, boolean: true, null: true },
-        rules: [{ rules: [] }, groups2.number, groups2.string, groups2.array, groups2.object],
+        types: { ...groups, integer: true, boolean: true, null: true },
+        rules: [{ rules: [] }, groups.number, groups.string, groups.array, groups.object],
         post: { rules: [] },
         all: {},
         keywords: {}
@@ -3258,8 +3258,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path18) {
-      let input = path18;
+    function removeDotSegments(path17) {
+      let input = path17;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3333,11 +3333,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path18) {
-      if (path18 === "" || path18[0] === "/") {
-        return removeDotSegments(path18);
+    function removeDotSegmentsRelative(path17) {
+      if (path17 === "" || path17[0] === "/") {
+        return removeDotSegments(path17);
       }
-      const segments = path18.split("/");
+      const segments = path17.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3700,8 +3700,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path18 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path18 && path18 !== "/" ? path18 : void 0;
+        const path17 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path17 && path17 !== "/" ? path17 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -5040,7 +5040,7 @@ var require_core2 = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
     var ref_1 = require_ref();
-    var core = [
+    var core2 = [
       "$schema",
       "$id",
       "$defs",
@@ -5050,7 +5050,7 @@ var require_core2 = __commonJS({
       id_1.default,
       ref_1.default
     ];
-    exports.default = core;
+    exports.default = core2;
   }
 });
 
@@ -7918,7 +7918,7 @@ var require_json_schema_2019_09 = __commonJS({
     var metaSchema = require_schema();
     var applicator = require_applicator2();
     var content = require_content();
-    var core = require_core3();
+    var core2 = require_core3();
     var format = require_format3();
     var metadata = require_meta_data();
     var validation = require_validation2();
@@ -7929,7 +7929,7 @@ var require_json_schema_2019_09 = __commonJS({
         metaSchema,
         applicator,
         content,
-        core,
+        core2,
         with$data(this, format),
         metadata,
         with$data(this, validation)
@@ -8025,11 +8025,6 @@ var require__ = __commonJS({
     } });
   }
 });
-
-// tools/ue427/mcp/ue427/confirmation.mjs
-import { execFile } from "node:child_process";
-import { join } from "node:path";
-import { promisify } from "node:util";
 
 // node_modules/.pnpm/zod@4.6.6/node_modules/zod/v4/core/util.js
 var util_exports = {};
@@ -8268,10 +8263,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj4, path18) {
-  if (!path18)
+function getElementAtPath(obj4, path17) {
+  if (!path17)
     return obj4;
-  return path18.reduce((acc, key4) => acc?.[key4], obj4);
+  return path17.reduce((acc, key4) => acc?.[key4], obj4);
 }
 function promiseAllObject(promisesObj) {
   const keys2 = Object.keys(promisesObj);
@@ -8611,11 +8606,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path18, issues) {
+function prefixIssues(path17, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path18);
+    iss.path.unshift(path17);
     return iss;
   });
 }
@@ -9073,16 +9068,16 @@ function flattenError(error2, mapper = (issue2) => issue2.message) {
 }
 function formatError(error2, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error3, path18 = []) => {
+  const processError = (error3, path17 = []) => {
     for (const issue2 of error3.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path18, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path17, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path18, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path17, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path18, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path17, ...issue2.path]);
       } else {
-        const fullpath = [...path18, ...issue2.path];
+        const fullpath = [...path17, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -13405,6 +13400,69 @@ var optionalProcessor = (schema, ctx, _json, params) => {
   seen.ref = def.innerType;
 };
 
+// node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@4.6.6/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+function isZ4Schema(s) {
+  const schema = s;
+  return !!schema._zod;
+}
+function safeParse2(schema, data2) {
+  if (isZ4Schema(schema)) {
+    const result2 = safeParse(schema, data2);
+    return result2;
+  }
+  const v3Schema = schema;
+  const result = v3Schema.safeParse(data2);
+  return result;
+}
+function getObjectShape(schema) {
+  if (!schema)
+    return void 0;
+  let rawShape2;
+  if (isZ4Schema(schema)) {
+    const v4Schema = schema;
+    rawShape2 = v4Schema._zod?.def?.shape;
+  } else {
+    const v3Schema = schema;
+    rawShape2 = v3Schema.shape;
+  }
+  if (!rawShape2)
+    return void 0;
+  if (typeof rawShape2 === "function") {
+    try {
+      return rawShape2();
+    } catch {
+      return void 0;
+    }
+  }
+  return rawShape2;
+}
+function getLiteralValue(schema) {
+  if (isZ4Schema(schema)) {
+    const v4Schema = schema;
+    const def2 = v4Schema._zod?.def;
+    if (def2) {
+      if (def2.value !== void 0)
+        return def2.value;
+      if (Array.isArray(def2.values) && def2.values.length > 0) {
+        return def2.values[0];
+      }
+    }
+  }
+  const v3Schema = schema;
+  const def = v3Schema._def;
+  if (def) {
+    if (def.value !== void 0)
+      return def.value;
+    if (Array.isArray(def.values) && def.values.length > 0) {
+      return def.values[0];
+    }
+  }
+  const directValue = schema.value;
+  if (directValue !== void 0)
+    return directValue;
+  return void 0;
+}
+
 // node_modules/.pnpm/zod@4.6.6/node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 function _lazyMethod(proto, key4, make) {
@@ -13451,18 +13509,18 @@ var ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0
 });
 
 // node_modules/.pnpm/zod@4.6.6/node_modules/zod/v4/classic/parse.js
-var parse = /* @__PURE__ */ _parse(ZodRealError);
-var parseAsync = /* @__PURE__ */ _parseAsync(ZodRealError);
-var safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
-var safeParseAsync = /* @__PURE__ */ _safeParseAsync(ZodRealError);
-var encode = /* @__PURE__ */ _encode(ZodRealError);
-var decode = /* @__PURE__ */ _decode(ZodRealError);
-var encodeAsync = /* @__PURE__ */ _encodeAsync(ZodRealError);
-var decodeAsync = /* @__PURE__ */ _decodeAsync(ZodRealError);
-var safeEncode = /* @__PURE__ */ _safeEncode(ZodRealError);
-var safeDecode = /* @__PURE__ */ _safeDecode(ZodRealError);
-var safeEncodeAsync = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
-var safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
+var parse2 = /* @__PURE__ */ _parse(ZodRealError);
+var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
+var safeParse3 = /* @__PURE__ */ _safeParse(ZodRealError);
+var safeParseAsync2 = /* @__PURE__ */ _safeParseAsync(ZodRealError);
+var encode2 = /* @__PURE__ */ _encode(ZodRealError);
+var decode2 = /* @__PURE__ */ _decode(ZodRealError);
+var encodeAsync2 = /* @__PURE__ */ _encodeAsync(ZodRealError);
+var decodeAsync2 = /* @__PURE__ */ _decodeAsync(ZodRealError);
+var safeEncode2 = /* @__PURE__ */ _safeEncode(ZodRealError);
+var safeDecode2 = /* @__PURE__ */ _safeDecode(ZodRealError);
+var safeEncodeAsync2 = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
+var safeDecodeAsync2 = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 
 // node_modules/.pnpm/zod@4.6.6/node_modules/zod/v4/classic/schemas.js
 function _ensureDefaultLocale() {
@@ -13588,16 +13646,16 @@ var ZodType = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
     util_exports.own(this, "~standard", value2);
   },
   parse: function _parse2(data2, params) {
-    return parse(this, data2, params, { callee: _parse2 });
+    return parse2(this, data2, params, { callee: _parse2 });
   },
   parseAsync: async function _parseAsync2(data2, params) {
-    return await parseAsync(this, data2, params, { callee: _parseAsync2 });
+    return await parseAsync2(this, data2, params, { callee: _parseAsync2 });
   },
   safeParse(data2, params) {
-    return safeParse2(this, data2, params);
+    return safeParse3(this, data2, params);
   },
   async safeParseAsync(data2, params) {
-    return safeParseAsync(this, data2, params);
+    return safeParseAsync2(this, data2, params);
   },
   // `spa` is an alias: same function object as `safeParseAsync`, as before.
   get spa() {
@@ -13613,28 +13671,28 @@ var ZodType = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
     return validateAsync(this, data2, params);
   },
   encode: function _encode2(data2, params) {
-    return encode(this, data2, params, { callee: _encode2 });
+    return encode2(this, data2, params, { callee: _encode2 });
   },
   decode: function _decode2(data2, params) {
-    return decode(this, data2, params, { callee: _decode2 });
+    return decode2(this, data2, params, { callee: _decode2 });
   },
   encodeAsync: async function _encodeAsync2(data2, params) {
-    return await encodeAsync(this, data2, params, { callee: _encodeAsync2 });
+    return await encodeAsync2(this, data2, params, { callee: _encodeAsync2 });
   },
   decodeAsync: async function _decodeAsync2(data2, params) {
-    return await decodeAsync(this, data2, params, { callee: _decodeAsync2 });
+    return await decodeAsync2(this, data2, params, { callee: _decodeAsync2 });
   },
   safeEncode(data2, params) {
-    return safeEncode(this, data2, params);
+    return safeEncode2(this, data2, params);
   },
   safeDecode(data2, params) {
-    return safeDecode(this, data2, params);
+    return safeDecode2(this, data2, params);
   },
   async safeEncodeAsync(data2, params) {
-    return safeEncodeAsync(this, data2, params);
+    return safeEncodeAsync2(this, data2, params);
   },
   async safeDecodeAsync(data2, params) {
-    return safeDecodeAsync(this, data2, params);
+    return safeDecodeAsync2(this, data2, params);
   },
   toJSONSchema(params) {
     return createToJSONSchemaMethod(this, {})(params);
@@ -14077,7 +14135,7 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
     return util_exports.required(ZodNonOptional, this, args[0]);
   }
 });
-function object(shape2, params) {
+function object2(shape2, params) {
   const def = {
     type: "object",
     shape: shape2 ?? {},
@@ -14451,10 +14509,10 @@ var TaskCreationParamsSchema = looseObject({
    */
   pollInterval: number2().optional()
 });
-var TaskMetadataSchema = object({
+var TaskMetadataSchema = object2({
   ttl: number2().optional()
 });
-var RelatedTaskMetadataSchema = object({
+var RelatedTaskMetadataSchema = object2({
   taskId: string2()
 });
 var RequestMetaSchema = looseObject({
@@ -14467,7 +14525,7 @@ var RequestMetaSchema = looseObject({
    */
   [RELATED_TASK_META_KEY]: RelatedTaskMetadataSchema.optional()
 });
-var BaseRequestParamsSchema = object({
+var BaseRequestParamsSchema = object2({
   /**
    * See [General fields: `_meta`](/specification/draft/basic/index#meta) for notes on `_meta` usage.
    */
@@ -14485,18 +14543,18 @@ var TaskAugmentedRequestParamsSchema = BaseRequestParamsSchema.extend({
   task: TaskMetadataSchema.optional()
 });
 var isTaskAugmentedRequestParams = (value2) => TaskAugmentedRequestParamsSchema.safeParse(value2).success;
-var RequestSchema = object({
+var RequestSchema = object2({
   method: string2(),
   params: BaseRequestParamsSchema.loose().optional()
 });
-var NotificationsParamsSchema = object({
+var NotificationsParamsSchema = object2({
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
   _meta: RequestMetaSchema.optional()
 });
-var NotificationSchema = object({
+var NotificationSchema = object2({
   method: string2(),
   params: NotificationsParamsSchema.loose().optional()
 });
@@ -14508,18 +14566,18 @@ var ResultSchema = looseObject({
   _meta: RequestMetaSchema.optional()
 });
 var RequestIdSchema = union([string2(), number2().int()]);
-var JSONRPCRequestSchema = object({
+var JSONRPCRequestSchema = object2({
   jsonrpc: literal(JSONRPC_VERSION),
   id: RequestIdSchema,
   ...RequestSchema.shape
 }).strict();
 var isJSONRPCRequest = (value2) => JSONRPCRequestSchema.safeParse(value2).success;
-var JSONRPCNotificationSchema = object({
+var JSONRPCNotificationSchema = object2({
   jsonrpc: literal(JSONRPC_VERSION),
   ...NotificationSchema.shape
 }).strict();
 var isJSONRPCNotification = (value2) => JSONRPCNotificationSchema.safeParse(value2).success;
-var JSONRPCResultResponseSchema = object({
+var JSONRPCResultResponseSchema = object2({
   jsonrpc: literal(JSONRPC_VERSION),
   id: RequestIdSchema,
   result: ResultSchema
@@ -14536,10 +14594,10 @@ var ErrorCode;
   ErrorCode2[ErrorCode2["InternalError"] = -32603] = "InternalError";
   ErrorCode2[ErrorCode2["UrlElicitationRequired"] = -32042] = "UrlElicitationRequired";
 })(ErrorCode || (ErrorCode = {}));
-var JSONRPCErrorResponseSchema = object({
+var JSONRPCErrorResponseSchema = object2({
   jsonrpc: literal(JSONRPC_VERSION),
   id: RequestIdSchema.optional(),
-  error: object({
+  error: object2({
     /**
      * The error type that occurred.
      */
@@ -14579,7 +14637,7 @@ var CancelledNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/cancelled"),
   params: CancelledNotificationParamsSchema
 });
-var IconSchema = object({
+var IconSchema = object2({
   /**
    * URL or data URI for the icon.
    */
@@ -14604,7 +14662,7 @@ var IconSchema = object({
    */
   theme: _enum(["light", "dark"]).optional()
 });
-var IconsSchema = object({
+var IconsSchema = object2({
   /**
    * Optional set of sized icons that the client can display in a user interface.
    *
@@ -14618,7 +14676,7 @@ var IconsSchema = object({
    */
   icons: array(IconSchema).optional()
 });
-var BaseMetadataSchema = object({
+var BaseMetadataSchema = object2({
   /** Intended for programmatic or logical use, but used as a display name in past specs or fallback */
   name: string2(),
   /**
@@ -14648,7 +14706,7 @@ var ImplementationSchema = BaseMetadataSchema.extend({
    */
   description: string2().optional()
 });
-var FormElicitationCapabilitySchema = intersection(object({
+var FormElicitationCapabilitySchema = intersection(object2({
   applyDefaults: boolean2().optional()
 }), record(string2(), unknown()));
 var ElicitationCapabilitySchema = preprocess((value2) => {
@@ -14658,7 +14716,7 @@ var ElicitationCapabilitySchema = preprocess((value2) => {
     }
   }
   return value2;
-}, intersection(object({
+}, intersection(object2({
   form: FormElicitationCapabilitySchema.optional(),
   url: AssertObjectSchema.optional()
 }), record(string2(), unknown()).optional()));
@@ -14710,7 +14768,7 @@ var ServerTasksCapabilitySchema = looseObject({
     }).optional()
   }).optional()
 });
-var ClientCapabilitiesSchema = object({
+var ClientCapabilitiesSchema = object2({
   /**
    * Experimental, non-standard capabilities that the client supports.
    */
@@ -14718,7 +14776,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Present if the client supports sampling from an LLM.
    */
-  sampling: object({
+  sampling: object2({
     /**
      * Present if the client supports context inclusion via includeContext parameter.
      * If not declared, servers SHOULD only use `includeContext: "none"` (or omit it).
@@ -14736,7 +14794,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Present if the client supports listing roots.
    */
-  roots: object({
+  roots: object2({
     /**
      * Whether the client supports issuing notifications for changes to the roots list.
      */
@@ -14763,7 +14821,7 @@ var InitializeRequestSchema = RequestSchema.extend({
   method: literal("initialize"),
   params: InitializeRequestParamsSchema
 });
-var ServerCapabilitiesSchema = object({
+var ServerCapabilitiesSchema = object2({
   /**
    * Experimental, non-standard capabilities that the server supports.
    */
@@ -14779,7 +14837,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Present if the server offers any prompt templates.
    */
-  prompts: object({
+  prompts: object2({
     /**
      * Whether this server supports issuing notifications for changes to the prompt list.
      */
@@ -14788,7 +14846,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Present if the server offers any resources to read.
    */
-  resources: object({
+  resources: object2({
     /**
      * Whether this server supports clients subscribing to resource updates.
      */
@@ -14801,7 +14859,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Present if the server offers any tools to call.
    */
-  tools: object({
+  tools: object2({
     /**
      * Whether this server supports issuing notifications for changes to the tool list.
      */
@@ -14838,7 +14896,7 @@ var PingRequestSchema = RequestSchema.extend({
   method: literal("ping"),
   params: BaseRequestParamsSchema.optional()
 });
-var ProgressSchema = object({
+var ProgressSchema = object2({
   /**
    * The progress thus far. This should increase every time progress is made, even if the total is unknown.
    */
@@ -14852,7 +14910,7 @@ var ProgressSchema = object({
    */
   message: optional(string2())
 });
-var ProgressNotificationParamsSchema = object({
+var ProgressNotificationParamsSchema = object2({
   ...NotificationsParamsSchema.shape,
   ...ProgressSchema.shape,
   /**
@@ -14882,7 +14940,7 @@ var PaginatedResultSchema = ResultSchema.extend({
   nextCursor: CursorSchema.optional()
 });
 var TaskStatusSchema = _enum(["working", "input_required", "completed", "failed", "cancelled"]);
-var TaskSchema = object({
+var TaskSchema = object2({
   taskId: string2(),
   status: TaskStatusSchema,
   /**
@@ -14939,7 +14997,7 @@ var CancelTaskRequestSchema = RequestSchema.extend({
   })
 });
 var CancelTaskResultSchema = ResultSchema.merge(TaskSchema);
-var ResourceContentsSchema = object({
+var ResourceContentsSchema = object2({
   /**
    * The URI of this resource.
    */
@@ -14975,7 +15033,7 @@ var BlobResourceContentsSchema = ResourceContentsSchema.extend({
   blob: Base64Schema
 });
 var RoleSchema = _enum(["user", "assistant"]);
-var AnnotationsSchema = object({
+var AnnotationsSchema = object2({
   /**
    * Intended audience(s) for the resource.
    */
@@ -14989,7 +15047,7 @@ var AnnotationsSchema = object({
    */
   lastModified: iso_exports.datetime({ offset: true }).optional()
 });
-var ResourceSchema = object({
+var ResourceSchema = object2({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -15022,7 +15080,7 @@ var ResourceSchema = object({
    */
   _meta: optional(looseObject({}))
 });
-var ResourceTemplateSchema = object({
+var ResourceTemplateSchema = object2({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -15101,7 +15159,7 @@ var ResourceUpdatedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/resources/updated"),
   params: ResourceUpdatedNotificationParamsSchema
 });
-var PromptArgumentSchema = object({
+var PromptArgumentSchema = object2({
   /**
    * The name of the argument.
    */
@@ -15115,7 +15173,7 @@ var PromptArgumentSchema = object({
    */
   required: optional(boolean2())
 });
-var PromptSchema = object({
+var PromptSchema = object2({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -15152,7 +15210,7 @@ var GetPromptRequestSchema = RequestSchema.extend({
   method: literal("prompts/get"),
   params: GetPromptRequestParamsSchema
 });
-var TextContentSchema = object({
+var TextContentSchema = object2({
   type: literal("text"),
   /**
    * The text content of the message.
@@ -15168,7 +15226,7 @@ var TextContentSchema = object({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var ImageContentSchema = object({
+var ImageContentSchema = object2({
   type: literal("image"),
   /**
    * The base64-encoded image data.
@@ -15188,7 +15246,7 @@ var ImageContentSchema = object({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var AudioContentSchema = object({
+var AudioContentSchema = object2({
   type: literal("audio"),
   /**
    * The base64-encoded audio data.
@@ -15208,7 +15266,7 @@ var AudioContentSchema = object({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var ToolUseContentSchema = object({
+var ToolUseContentSchema = object2({
   type: literal("tool_use"),
   /**
    * The name of the tool to invoke.
@@ -15231,7 +15289,7 @@ var ToolUseContentSchema = object({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var EmbeddedResourceSchema = object({
+var EmbeddedResourceSchema = object2({
   type: literal("resource"),
   resource: union([TextResourceContentsSchema, BlobResourceContentsSchema]),
   /**
@@ -15254,7 +15312,7 @@ var ContentBlockSchema = union([
   ResourceLinkSchema,
   EmbeddedResourceSchema
 ]);
-var PromptMessageSchema = object({
+var PromptMessageSchema = object2({
   role: RoleSchema,
   content: ContentBlockSchema
 });
@@ -15269,7 +15327,7 @@ var PromptListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/prompts/list_changed"),
   params: NotificationsParamsSchema.optional()
 });
-var ToolAnnotationsSchema = object({
+var ToolAnnotationsSchema = object2({
   /**
    * A human-readable title for the tool.
    */
@@ -15308,7 +15366,7 @@ var ToolAnnotationsSchema = object({
    */
   openWorldHint: boolean2().optional()
 });
-var ToolExecutionSchema = object({
+var ToolExecutionSchema = object2({
   /**
    * Indicates the tool's preference for task-augmented execution.
    * - "required": Clients MUST invoke the tool as a task
@@ -15319,7 +15377,7 @@ var ToolExecutionSchema = object({
    */
   taskSupport: _enum(["required", "optional", "forbidden"]).optional()
 });
-var ToolSchema = object({
+var ToolSchema = object2({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -15330,7 +15388,7 @@ var ToolSchema = object({
    * A JSON Schema 2020-12 object defining the expected parameters for the tool.
    * Must have type: 'object' at the root level per MCP spec.
    */
-  inputSchema: object({
+  inputSchema: object2({
     type: literal("object"),
     properties: record(string2(), AssertObjectSchema).optional(),
     required: array(string2()).optional()
@@ -15340,7 +15398,7 @@ var ToolSchema = object({
    * returned in the structuredContent field of a CallToolResult.
    * Must have type: 'object' at the root level per MCP spec.
    */
-  outputSchema: object({
+  outputSchema: object2({
     type: literal("object"),
     properties: record(string2(), AssertObjectSchema).optional(),
     required: array(string2()).optional()
@@ -15416,7 +15474,7 @@ var ToolListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/tools/list_changed"),
   params: NotificationsParamsSchema.optional()
 });
-var ListChangedOptionsBaseSchema = object({
+var ListChangedOptionsBaseSchema = object2({
   /**
    * If true, the list will be refreshed automatically when a list changed notification is received.
    * The callback will be called with the updated list.
@@ -15465,13 +15523,13 @@ var LoggingMessageNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/message"),
   params: LoggingMessageNotificationParamsSchema
 });
-var ModelHintSchema = object({
+var ModelHintSchema = object2({
   /**
    * A hint for a model name.
    */
   name: string2().optional()
 });
-var ModelPreferencesSchema = object({
+var ModelPreferencesSchema = object2({
   /**
    * Optional hints to use for model selection.
    */
@@ -15489,7 +15547,7 @@ var ModelPreferencesSchema = object({
    */
   intelligencePriority: number2().min(0).max(1).optional()
 });
-var ToolChoiceSchema = object({
+var ToolChoiceSchema = object2({
   /**
    * Controls when tools are used:
    * - "auto": Model decides whether to use tools (default)
@@ -15498,11 +15556,11 @@ var ToolChoiceSchema = object({
    */
   mode: _enum(["auto", "required", "none"]).optional()
 });
-var ToolResultContentSchema = object({
+var ToolResultContentSchema = object2({
   type: literal("tool_result"),
   toolUseId: string2().describe("The unique identifier for the corresponding tool call."),
   content: array(ContentBlockSchema).default([]),
-  structuredContent: object({}).loose().optional(),
+  structuredContent: object2({}).loose().optional(),
   isError: boolean2().optional(),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
@@ -15518,7 +15576,7 @@ var SamplingMessageContentBlockSchema = discriminatedUnion("type", [
   ToolUseContentSchema,
   ToolResultContentSchema
 ]);
-var SamplingMessageSchema = object({
+var SamplingMessageSchema = object2({
   role: RoleSchema,
   content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)]),
   /**
@@ -15618,13 +15676,13 @@ var CreateMessageResultWithToolsSchema = ResultSchema.extend({
    */
   content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)])
 });
-var BooleanSchemaSchema = object({
+var BooleanSchemaSchema = object2({
   type: literal("boolean"),
   title: string2().optional(),
   description: string2().optional(),
   default: boolean2().optional()
 });
-var StringSchemaSchema = object({
+var StringSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
@@ -15633,7 +15691,7 @@ var StringSchemaSchema = object({
   format: _enum(["email", "uri", "date", "date-time"]).optional(),
   default: string2().optional()
 });
-var NumberSchemaSchema = object({
+var NumberSchemaSchema = object2({
   type: _enum(["number", "integer"]),
   title: string2().optional(),
   description: string2().optional(),
@@ -15641,24 +15699,24 @@ var NumberSchemaSchema = object({
   maximum: number2().optional(),
   default: number2().optional()
 });
-var UntitledSingleSelectEnumSchemaSchema = object({
+var UntitledSingleSelectEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
   enum: array(string2()),
   default: string2().optional()
 });
-var TitledSingleSelectEnumSchemaSchema = object({
+var TitledSingleSelectEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  oneOf: array(object({
+  oneOf: array(object2({
     const: string2(),
     title: string2()
   })),
   default: string2().optional()
 });
-var LegacyTitledEnumSchemaSchema = object({
+var LegacyTitledEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
@@ -15667,26 +15725,26 @@ var LegacyTitledEnumSchemaSchema = object({
   default: string2().optional()
 });
 var SingleSelectEnumSchemaSchema = union([UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema]);
-var UntitledMultiSelectEnumSchemaSchema = object({
+var UntitledMultiSelectEnumSchemaSchema = object2({
   type: literal("array"),
   title: string2().optional(),
   description: string2().optional(),
   minItems: number2().optional(),
   maxItems: number2().optional(),
-  items: object({
+  items: object2({
     type: literal("string"),
     enum: array(string2())
   }),
   default: array(string2()).optional()
 });
-var TitledMultiSelectEnumSchemaSchema = object({
+var TitledMultiSelectEnumSchemaSchema = object2({
   type: literal("array"),
   title: string2().optional(),
   description: string2().optional(),
   minItems: number2().optional(),
   maxItems: number2().optional(),
-  items: object({
-    anyOf: array(object({
+  items: object2({
+    anyOf: array(object2({
       const: string2(),
       title: string2()
     }))
@@ -15711,7 +15769,7 @@ var ElicitRequestFormParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * A restricted subset of JSON Schema.
    * Only top-level properties are allowed, without nesting.
    */
-  requestedSchema: object({
+  requestedSchema: object2({
     type: literal("object"),
     properties: record(string2(), PrimitiveSchemaDefinitionSchema),
     required: array(string2()).optional()
@@ -15767,14 +15825,14 @@ var ElicitResultSchema = ResultSchema.extend({
    */
   content: preprocess((val) => val === null ? void 0 : val, record(string2(), union([string2(), number2(), boolean2(), array(string2())])).optional())
 });
-var ResourceTemplateReferenceSchema = object({
+var ResourceTemplateReferenceSchema = object2({
   type: literal("ref/resource"),
   /**
    * The URI or URI template of the resource.
    */
   uri: string2()
 });
-var PromptReferenceSchema = object({
+var PromptReferenceSchema = object2({
   type: literal("ref/prompt"),
   /**
    * The name of the prompt or prompt template
@@ -15786,7 +15844,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
    * The argument's information
    */
-  argument: object({
+  argument: object2({
     /**
      * The name of the argument
      */
@@ -15796,7 +15854,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
      */
     value: string2()
   }),
-  context: object({
+  context: object2({
     /**
      * Previously-resolved variables in a URI template or prompt.
      */
@@ -15823,7 +15881,7 @@ var CompleteResultSchema = ResultSchema.extend({
     hasMore: optional(boolean2())
   })
 });
-var RootSchema = object({
+var RootSchema = object2({
   /**
    * The URI identifying the root. This *must* start with file:// for now.
    */
@@ -15952,129 +16010,6 @@ var UrlElicitationRequiredError = class extends McpError {
   }
 };
 
-// tools/ue427/mcp/ue427/confirmation.mjs
-function display(value2) {
-  return JSON.stringify(value2).replace(/[\p{Cf}\u007f-\u009f\u2028\u2029]/gu, (char) => char.split("").map((unit) => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join(""));
-}
-function queryMessage(scope6) {
-  const source2 = scope6.source;
-  return [
-    "\u5141\u8BB8\u5728\u5F53\u524D UE4.27 \u4F1A\u8BDD\u4E2D\u8FD0\u884C" + (scope6.replacing ? "\u66FF\u6362\u540E\u7684" : "\u65B0\u7684") + "\u539F\u751F\u67E5\u8BE2 " + display(scope6.recipeId) + " \u5417\uFF1F",
-    "DLL \u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u7684\u6743\u9650\u3002\u4EC5\u5728\u4FE1\u4EFB\u4EE3\u7801\u6765\u6E90\u65F6\u5141\u8BB8\u3002" + (scope6.staging ? "\u786E\u8BA4\u540E\u5C06\u5199\u5165\u9879\u76EE Saved \u76EE\u5F55\u3002" : ""),
-    "\u540C\u4E00\u7F16\u8F91\u5668\u4F1A\u8BDD\u53EF\u91CD\u590D\u4F7F\u7528\u8FD9\u4EFD\u4EE3\u7801\uFF0C\u5305\u62EC\u5176\u4ED6\u5DF2\u8FDE\u63A5\u7684\u5BBF\u4E3B\u3002\u66F4\u6362\u4EE3\u7801\u6216\u6E05\u5355\u9700\u91CD\u65B0\u786E\u8BA4\u3002",
-    "\u9879\u76EE " + display(scope6.project),
-    "\u672C\u6B21\u76EE\u6807 " + display(scope6.target),
-    ...source2 ? [(source2.length > 400 ? "\u8BF7\u6C42\u7684\u67E5\u8BE2\u7247\u6BB5 " : "\u8BF7\u6C42\u7684\u67E5\u8BE2\u4EE3\u7801 ") + display(source2.slice(0, 400))] : [],
-    "DLL " + display(scope6.image),
-    "DLL SHA-256 " + scope6.sha256,
-    "\u6E05\u5355 SHA-256 " + scope6.manifestSha256
-  ].join("\n");
-}
-var script = `
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms
-$decision = [System.Windows.Forms.MessageBox]::Show($env:UE427_PROMPT, 'UE4.27 MCP', 'YesNo', 'Warning', 'Button2')
-[Console]::WriteLine($decision.ToString())
-`;
-async function windowsQueryDialog(message, signal) {
-  if (process.platform !== "win32" || !process.env.SystemRoot || message.length > 8e3) return false;
-  const exe = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
-  const { stdout } = await promisify(execFile)(
-    exe,
-    ["-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
-    { windowsHide: true, shell: false, signal, env: { ...process.env, UE427_PROMPT: message } }
-  );
-  return stdout.trim() === "Yes";
-}
-async function confirmStep(server2, scope6, signal, requestId, fallback) {
-  signal.throwIfAborted();
-  const native = scope6.phase === "query.native";
-  const message = native ? queryMessage(scope6) : scope6.phase === "action.native" ? "\u5141\u8BB8\u5F53\u524D\u7F16\u8F91\u5668\u4F1A\u8BDD\u4FE1\u4EFB\u8FD9\u4EFD\u539F\u751F\u52A8\u4F5C DLL \u5417\uFF1F\u6240\u6709\u8FDE\u63A5\u7684\u5BBF\u4E3B\u5747\u53EF\u4F7F\u7528\uFF0C\u6267\u884C\u65F6\u4ECD\u9700\u5355\u72EC\u786E\u8BA4\u3002DLL \u62E5\u6709\u7F16\u8F91\u5668\u8FDB\u7A0B\u7684\u5168\u90E8\u6743\u9650\u3002\u53EA\u5141\u8BB8\u5DF2\u5BA1\u67E5\u7684\u4EE3\u7801\u3002\n" + display(scope6) : scope6.phase === "action.execute" ? "\u4EC5\u5141\u8BB8\u672C\u6B21\u6267\u884C\u5417\uFF1F\u5C06\u6309\u9700\u6682\u5B58\u5E76\u8FD0\u884C\u539F\u751F DLL\u3002\u5B83\u53EF\u4FEE\u6539\u8D44\u4EA7\u3001\u5199\u78C1\u76D8\u6216\u63A7\u5236\u8FD0\u884C\uFF0C\u65E0\u6CD5\u4FDD\u8BC1\u64A4\u9500\u3002\u8BF7\u6838\u5BF9\u76EE\u6807\u548C\u5168\u90E8\u53C2\u6570\u3002\n" + display(scope6) : "Approve this UE4.27 step only? " + display(scope6);
-  const mode = server2.getClientCapabilities()?.elicitation;
-  const legacy = mode && Object.keys(mode).length === 0;
-  if (!mode?.form && !legacy) {
-    if (native && fallback) {
-      const decision = await fallback(message, signal);
-      signal.throwIfAborted();
-      return decision === true;
-    }
-    if (native) throw Object.assign(new Error("This client did not advertise MCP form support. Use a form-capable host or enable UE427_QUERY_DIALOG=windows for native queries."), { code: "approval_denied" });
-    return false;
-  }
-  const params = { message, requestedSchema: {
-    type: "object",
-    properties: { approve: { type: "boolean", title: native ? "\u5141\u8BB8\u5F53\u524D\u4F1A\u8BDD\u4F7F\u7528\u6B64\u539F\u751F\u67E5\u8BE2" : "Approve this step", default: false } },
-    required: ["approve"]
-  } };
-  const options = { signal, relatedRequestId: requestId };
-  const answer = legacy ? await server2.request({ method: "elicitation/create", params }, ElicitResultSchema, options) : await server2.elicitInput({ mode: "form", ...params }, options);
-  signal.throwIfAborted();
-  return answer.action === "accept" && answer.content?.approve === true;
-}
-
-// node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@4.6.6/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
-function isZ4Schema(s) {
-  const schema = s;
-  return !!schema._zod;
-}
-function safeParse3(schema, data2) {
-  if (isZ4Schema(schema)) {
-    const result2 = safeParse(schema, data2);
-    return result2;
-  }
-  const v3Schema = schema;
-  const result = v3Schema.safeParse(data2);
-  return result;
-}
-function getObjectShape(schema) {
-  if (!schema)
-    return void 0;
-  let rawShape2;
-  if (isZ4Schema(schema)) {
-    const v4Schema = schema;
-    rawShape2 = v4Schema._zod?.def?.shape;
-  } else {
-    const v3Schema = schema;
-    rawShape2 = v3Schema.shape;
-  }
-  if (!rawShape2)
-    return void 0;
-  if (typeof rawShape2 === "function") {
-    try {
-      return rawShape2();
-    } catch {
-      return void 0;
-    }
-  }
-  return rawShape2;
-}
-function getLiteralValue(schema) {
-  if (isZ4Schema(schema)) {
-    const v4Schema = schema;
-    const def2 = v4Schema._zod?.def;
-    if (def2) {
-      if (def2.value !== void 0)
-        return def2.value;
-      if (Array.isArray(def2.values) && def2.values.length > 0) {
-        return def2.values[0];
-      }
-    }
-  }
-  const v3Schema = schema;
-  const def = v3Schema._def;
-  if (def) {
-    if (def.value !== void 0)
-      return def.value;
-    if (Array.isArray(def.values) && def.values.length > 0) {
-      return def.values[0];
-    }
-  }
-  const directValue = schema.value;
-  if (directValue !== void 0)
-    return directValue;
-  return void 0;
-}
-
 // node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@4.6.6/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "cancelled";
@@ -16097,7 +16032,7 @@ function getMethodLiteral(schema) {
   return value2;
 }
 function parseWithCompat(schema, data2) {
-  const result = safeParse3(schema, data2);
+  const result = safeParse2(schema, data2);
   if (!result.success) {
     throw result.error;
   }
@@ -16717,7 +16652,7 @@ var Protocol = class {
           return reject(response);
         }
         try {
-          const parseResult = safeParse3(resultSchema, response.result);
+          const parseResult = safeParse2(resultSchema, response.result);
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
@@ -17470,7 +17405,7 @@ var Server = class extends Protocol {
     const method = methodValue;
     if (method === "tools/call") {
       const wrappedHandler = async (request, extra) => {
-        const validatedRequest = safeParse3(CallToolRequestSchema, request);
+        const validatedRequest = safeParse2(CallToolRequestSchema, request);
         if (!validatedRequest.success) {
           const errorMessage = validatedRequest.error instanceof Error ? validatedRequest.error.message : String(validatedRequest.error);
           throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call request: ${errorMessage}`);
@@ -17478,14 +17413,14 @@ var Server = class extends Protocol {
         const { params } = validatedRequest.data;
         const result = await Promise.resolve(handler(request, extra));
         if (params.task) {
-          const taskValidationResult = safeParse3(CreateTaskResultSchema, result);
+          const taskValidationResult = safeParse2(CreateTaskResultSchema, result);
           if (!taskValidationResult.success) {
             const errorMessage = taskValidationResult.error instanceof Error ? taskValidationResult.error.message : String(taskValidationResult.error);
             throw new McpError(ErrorCode.InvalidParams, `Invalid task creation result: ${errorMessage}`);
           }
           return taskValidationResult.data;
         }
-        const validationResult = safeParse3(CallToolResultSchema, result);
+        const validationResult = safeParse2(CallToolResultSchema, result);
         if (!validationResult.success) {
           const errorMessage = validationResult.error instanceof Error ? validationResult.error.message : String(validationResult.error);
           throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call result: ${errorMessage}`);
@@ -17881,11 +17816,11 @@ import { stat as stat4 } from "node:fs/promises";
 
 // tools/ue427/mcp/ue427/files.mjs
 import { lstat as lstat2, open as open2, readdir as readdir2, stat } from "node:fs/promises";
-import { extname, isAbsolute, join as join3, parse as parse3, relative, resolve as resolve2, sep } from "node:path";
+import { extname, isAbsolute, join as join2, parse as parse3, relative, resolve as resolve2, sep } from "node:path";
 
 // tools/ue427/src/path-safety.mjs
 import { lstat, readdir, realpath } from "node:fs/promises";
-import { basename, dirname, join as join2, normalize, resolve } from "node:path";
+import { basename, dirname, join, normalize, resolve } from "node:path";
 var comparable = (p) => process.platform === "win32" ? normalize(p).toLowerCase() : normalize(p);
 async function isWindowsShortNameAlias(cursor, canonicalParent, actual, info) {
   if (process.platform !== "win32" || info.isSymbolicLink()) return false;
@@ -17927,7 +17862,7 @@ async function assertNoPathLinks(p, onUnsafe, stopAt) {
       if (parent !== cursor) {
         actual = canonical2 ?? await realpath(cursor);
         canonical2 = await realpath(parent);
-        const expected = join2(canonical2, basename(cursor));
+        const expected = join(canonical2, basename(cursor));
         if (comparable(actual) !== comparable(expected)) {
           if (!await isWindowsShortNameAlias(cursor, canonical2, actual, info)) onUnsafe(cursor);
         }
@@ -17944,13 +17879,13 @@ async function assertNoPathLinks(p, onUnsafe, stopAt) {
     cursor = parent;
   }
   if (resolvedLeaf === void 0) return start;
-  return suffix.length ? join2(resolvedLeaf, ...suffix) : resolvedLeaf;
+  return suffix.length ? join(resolvedLeaf, ...suffix) : resolvedLeaf;
 }
 
 // tools/ue427/mcp/ue427/files.mjs
 function inside(root, target2) {
-  const path18 = relative(root, target2);
-  return path18 !== ".." && !path18.startsWith(".." + sep) && !isAbsolute(path18);
+  const path17 = relative(root, target2);
+  return path17 !== ".." && !path17.startsWith(".." + sep) && !isAbsolute(path17);
 }
 function isStrictAbsolute(file) {
   if (typeof file !== "string" || !file.trim() || /[\x00-\x1f]/.test(file)) return false;
@@ -17961,14 +17896,14 @@ function resolveSyntax(file, root) {
   if (typeof file !== "string" || !file.trim() || /[\x00-\x1f]/.test(file)) throw new TypeError("Expected a local path");
   if (process.platform === "win32" && (/^[\\/]/.test(file) || /^[a-z]:(?![\\/])/i.test(file))) throw new TypeError("Expected a local drive absolute path");
   if (!root && !isStrictAbsolute(file)) throw new TypeError("Expected a local drive absolute path");
-  const path18 = root ? resolve2(root, file) : resolve2(file);
-  if (process.platform === "win32" && (!/^[a-z]:\\/i.test(path18) || path18.slice(2).includes(":"))) throw new TypeError("Expected a local drive path");
-  return path18;
+  const path17 = root ? resolve2(root, file) : resolve2(file);
+  if (process.platform === "win32" && (!/^[a-z]:\\/i.test(path17) || path17.slice(2).includes(":"))) throw new TypeError("Expected a local drive path");
+  return path17;
 }
 function resolveLocal(file, root) {
-  const path18 = resolveSyntax(file, root);
-  if (root && !inside(root, path18)) throw new TypeError("Path outside workspace");
-  return path18;
+  const path17 = resolveSyntax(file, root);
+  if (root && !inside(root, path17)) throw new TypeError("Path outside workspace");
+  return path17;
 }
 function splitLocalParts(p) {
   const { root } = parse3(p);
@@ -17991,7 +17926,7 @@ async function localPath(file, root, { allowMissing = false, rootVerified = fals
           (part, i) => candidateParts[i].toLowerCase() === part.toLowerCase() || candidateParts[i].includes("~")
         );
         if (hasAliasCandidate) {
-          const prefix = join3(candidateDrive, ...candidateParts.slice(0, rootParts.length));
+          const prefix = join2(candidateDrive, ...candidateParts.slice(0, rootParts.length));
           const canonicalPrefix = await assertNoPathLinks(prefix, rejectLink);
           if (inside(actualRoot, canonicalPrefix)) allowedAlias = true;
         }
@@ -18012,7 +17947,7 @@ async function projectPath(file, root) {
     if (!root) throw new TypeError("Specify an absolute project .uproject file");
     const matches2 = (await readdir2(root, { withFileTypes: true })).filter((entry2) => !entry2.isDirectory() && extname(entry2.name).toLowerCase() === ".uproject");
     if (matches2.length !== 1) throw new TypeError(matches2.length ? "Multiple projects found. Specify a project .uproject file" : "No project found. Specify a project .uproject file");
-    file = join3(root, matches2[0].name);
+    file = join2(root, matches2[0].name);
   }
   if (typeof file !== "string" || extname(file).toLowerCase() !== ".uproject") throw new TypeError("Expected a project .uproject file");
   const project2 = await localPath(file, root);
@@ -18322,7 +18257,7 @@ function preflightEditRequest(input) {
     preflightEdit(ownData(operations2, "0"));
   }
 }
-var snapshot = (value2, depth = 0, path18 = "request", maxDepth = 5) => {
+var snapshot = (value2, depth = 0, path17 = "request", maxDepth = 5) => {
   if (value2 === null || ["undefined", "string", "boolean", "number"].includes(typeof value2)) return value2;
   if (typeof value2 !== "object") throw new TypeError("invalid request data value");
   if (depth > maxDepth) throw new TypeError("invalid request data depth");
@@ -18336,12 +18271,12 @@ var snapshot = (value2, depth = 0, path18 = "request", maxDepth = 5) => {
   const keys2 = Reflect.ownKeys(descriptors);
   if (array3) {
     const length = descriptors.length.value;
-    if (keys2.length !== length + 1) throw new TypeError(`invalid ${path18} array`);
+    if (keys2.length !== length + 1) throw new TypeError(`invalid ${path17} array`);
     const result2 = [];
     for (let i = 0; i < length; i++) {
       const descriptor = descriptors[String(i)];
-      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) throw new TypeError(`invalid ${path18} array`);
-      Object.defineProperty(result2, String(i), { value: snapshot(descriptor.value, depth + 1, `${path18}[${i}]`, maxDepth), enumerable: true, configurable: true, writable: true });
+      if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) throw new TypeError(`invalid ${path17} array`);
+      Object.defineProperty(result2, String(i), { value: snapshot(descriptor.value, depth + 1, `${path17}[${i}]`, maxDepth), enumerable: true, configurable: true, writable: true });
     }
     return Object.freeze(result2);
   }
@@ -18349,7 +18284,7 @@ var snapshot = (value2, depth = 0, path18 = "request", maxDepth = 5) => {
   for (const key4 of keys2) {
     const descriptor = descriptors[key4];
     if (typeof key4 !== "string" || !descriptor.enumerable || !Object.hasOwn(descriptor, "value")) throw new TypeError("invalid edit data property");
-    Object.defineProperty(result, key4, { value: snapshot(descriptor.value, depth + 1, `${path18}.${key4}`, maxDepth), enumerable: true });
+    Object.defineProperty(result, key4, { value: snapshot(descriptor.value, depth + 1, `${path17}.${key4}`, maxDepth), enumerable: true });
   }
   return Object.freeze(result);
 };
@@ -18365,9 +18300,9 @@ function widgetEdit(item) {
   preflightEdit(item);
   item = snapshot(item);
   const keys2 = operationFields(item.op);
-  const path18 = (value2) => text(value2) && value2.startsWith("/") && !value2.includes("\\");
+  const path17 = (value2) => text(value2) && value2.startsWith("/") && !value2.includes("\\");
   const number4 = (value2) => typeof value2 === "number" && Number.isFinite(value2) && Math.abs(value2) <= 34028234663852886e22;
-  if (!exact(item, keys2) || typeof item.expected_dirty !== "boolean" || !path18(item.parent_path) || item.expected_parent_class !== "/Script/UMG.CanvasPanel" || !Array.isArray(item.expected_children) || item.expected_children.length > 1e4 || Array.from(item.expected_children).some((value2) => !path18(value2)) || typeof item.name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(item.name) || !["TextBlock", "SpinBox", "Button"].includes(item.widget_class) || typeof item.is_variable !== "boolean" || typeof item.text !== "string" || item.text.length > 4096 || /[\x00-\x1f\x7f-\x9f]/.test(item.text) || item.widget_class !== "TextBlock" && item.text !== "" || !number4(item.spin_value) || item.widget_class !== "SpinBox" && item.spin_value !== 0 || !["x", "y", "width", "height"].every((key4) => number4(item[key4])) || Math.fround(item.width) <= 0 || Math.fround(item.height) <= 0) throw new TypeError("invalid widget edit fields");
+  if (!exact(item, keys2) || typeof item.expected_dirty !== "boolean" || !path17(item.parent_path) || item.expected_parent_class !== "/Script/UMG.CanvasPanel" || !Array.isArray(item.expected_children) || item.expected_children.length > 1e4 || Array.from(item.expected_children).some((value2) => !path17(value2)) || typeof item.name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(item.name) || !["TextBlock", "SpinBox", "Button"].includes(item.widget_class) || typeof item.is_variable !== "boolean" || typeof item.text !== "string" || item.text.length > 4096 || /[\x00-\x1f\x7f-\x9f]/.test(item.text) || item.widget_class !== "TextBlock" && item.text !== "" || !number4(item.spin_value) || item.widget_class !== "SpinBox" && item.spin_value !== 0 || !["x", "y", "width", "height"].every((key4) => number4(item[key4])) || Math.fround(item.width) <= 0 || Math.fround(item.height) <= 0) throw new TypeError("invalid widget edit fields");
   return plainSnapshot(item);
 }
 function intDefaultEdit(item) {
@@ -19062,8 +18997,8 @@ function propertyReadBudget(value2 = {}) {
 }
 function propertyReadTarget(value2 = { kind: "object" }, asset) {
   if (!exactKeys(value2, ["kind", "object_path", "expected_class", "row_name"]) || !["object", "cdo", "row"].includes(value2.kind)) throw new TypeError("invalid property target");
-  const path18 = value2.object_path;
-  if (path18 !== void 0 && (value2.kind !== "object" || !text3(path18) || !path18.startsWith(`${asset}.`) || /[\s\\\x00-\x1f]/.test(path18) || path18.includes(".."))) throw new TypeError("target.object_path must identify an existing object in the asset package");
+  const path17 = value2.object_path;
+  if (path17 !== void 0 && (value2.kind !== "object" || !text3(path17) || !path17.startsWith(`${asset}.`) || /[\s\\\x00-\x1f]/.test(path17) || path17.includes(".."))) throw new TypeError("target.object_path must identify an existing object in the asset package");
   if (value2.expected_class !== void 0 && (!text3(value2.expected_class) || !/^\/[^\s\\]+\.[^\s\\.:/]+$/.test(value2.expected_class))) throw new TypeError("invalid target.expected_class");
   if (value2.kind === "row" ? !text3(value2.row_name) || value2.row_name.length > MAX_NAME_LENGTH : value2.row_name !== void 0) throw new TypeError("target.row_name requires a row target");
   rejectLive("propertyTarget", { expectedClass: value2.expected_class });
@@ -20671,9 +20606,9 @@ function assertWorldComponents(value2) {
   }
   const paths = /* @__PURE__ */ new Set([value2.world.object_path]);
   const components = /* @__PURE__ */ new Map();
-  const addPath = (path18) => {
-    if (paths.has(path18)) throw new Error(STRUCTURE_ERROR.world);
-    paths.add(path18);
+  const addPath = (path17) => {
+    if (paths.has(path17)) throw new Error(STRUCTURE_ERROR.world);
+    paths.add(path17);
   };
   for (const level2 of value2.world.levels) {
     addPath(level2.object_path);
@@ -20876,12 +20811,12 @@ var PAYLOAD_VALIDATORS = {
     const seen = /* @__PURE__ */ new Set();
     let previous = null;
     const root = asciiLower(request.packagePath);
-    for (const path18 of data2.paths) {
-      if (typeof path18 !== "string" || !/^\/(?:[^.\/\\*?\x00-\x1f\x7f-\x9f]+\/)*[^.\/\\*?\x00-\x1f\x7f-\x9f]+$/.test(path18) || /[^\S ]|[:"<>|,;'\[\]{}()&!~@#%^=+]/.test(path18)) fail11();
-      const lower = asciiLower(path18);
-      if (!lower.startsWith(root + "/") || !request.recursive && path18.slice(root.length + 1).includes("/") || seen.has(lower) || previous !== null && previous > path18) fail11();
+    for (const path17 of data2.paths) {
+      if (typeof path17 !== "string" || !/^\/(?:[^.\/\\*?\x00-\x1f\x7f-\x9f]+\/)*[^.\/\\*?\x00-\x1f\x7f-\x9f]+$/.test(path17) || /[^\S ]|[:"<>|,;'\[\]{}()&!~@#%^=+]/.test(path17)) fail11();
+      const lower = asciiLower(path17);
+      if (!lower.startsWith(root + "/") || !request.recursive && path17.slice(root.length + 1).includes("/") || seen.has(lower) || previous !== null && previous > path17) fail11();
       seen.add(lower);
-      previous = path18;
+      previous = path17;
     }
   },
   discovery(value2, _contract, request) {
@@ -20900,10 +20835,10 @@ var PAYLOAD_VALIDATORS = {
     for (const asset of data2.assets) {
       if (!exact9(asset, ["object_path", "package_name", "package_path", "asset_name", "asset_class", ...tagged ? ["tags"] : []]) || !["object_path", "package_name", "package_path", "asset_name", "asset_class"].every((key4) => isText(asset[key4]))) fail11();
       if (tagged && (!Array.isArray(asset.tags) || asset.tags.length !== request.tagNames.length || asset.tags.some((tag, i) => !exact9(tag, ["name", "value"]) || tag.name !== request.tagNames[i] || !(tag.value === null || typeof tag.value === "string")))) fail11();
-      const path18 = asset.package_path.toLowerCase();
+      const path17 = asset.package_path.toLowerCase();
       const root = request.packagePath.toLowerCase();
       const identity2 = asset.object_path.toLowerCase();
-      if (filtered && asset.asset_class.toLowerCase() !== request.assetClass.toLowerCase() || !(path18 === root || request.recursive && path18.startsWith(root + "/")) || seen.has(identity2) || previous && previous > asset.object_path || !asset.package_name.startsWith(asset.package_path + "/") || asset.package_name.slice(asset.package_path.length + 1).includes("/") || asset.object_path !== asset.package_name + "." + asset.asset_name) fail11();
+      if (filtered && asset.asset_class.toLowerCase() !== request.assetClass.toLowerCase() || !(path17 === root || request.recursive && path17.startsWith(root + "/")) || seen.has(identity2) || previous && previous > asset.object_path || !asset.package_name.startsWith(asset.package_path + "/") || asset.package_name.slice(asset.package_path.length + 1).includes("/") || asset.object_path !== asset.package_name + "." + asset.asset_name) fail11();
       seen.add(identity2);
       previous = asset.object_path;
     }
@@ -21255,7 +21190,7 @@ var PAYLOAD_VALIDATORS = {
     }
     const sections = request.sections ?? DEFAULT_NIAGARA_SECTIONS;
     const paths = request.objectPaths ?? [];
-    if (!sameJson(value2.requested_sections, sections) || !sameJson(value2.requested_object_paths, paths) || !Array.isArray(value2.unmatched_object_paths) || !value2.unmatched_object_paths.every((path18) => typeof path18 === "string" && paths.includes(path18)) || !uniqueCaseInsensitive(value2.unmatched_object_paths)) {
+    if (!sameJson(value2.requested_sections, sections) || !sameJson(value2.requested_object_paths, paths) || !Array.isArray(value2.unmatched_object_paths) || !value2.unmatched_object_paths.every((path17) => typeof path17 === "string" && paths.includes(path17)) || !uniqueCaseInsensitive(value2.unmatched_object_paths)) {
       throw new Error(FILTER_ERROR.niagara);
     }
   }
@@ -21384,7 +21319,7 @@ function validateReceiptValue(value2, expected, expectedBuild, offline) {
     if (value2.status !== "ok" || !blueprint && !contractFor(request.operation, request.view) || "view" in value2 && value2.view !== (blueprint ? "structure" : request.view ?? "full")) {
       throw new Error("offline receipt status or view mismatch");
     }
-    if (!["discover_registry", "cached_registry_subpaths"].includes(request.operation) && (typeof value2.asset !== "string" || ![request.asset, `${request.asset}.${request.asset.slice(request.asset.lastIndexOf("/") + 1)}`].some((path18) => path18.toLowerCase() === value2.asset.toLowerCase()))) {
+    if (!["discover_registry", "cached_registry_subpaths"].includes(request.operation) && (typeof value2.asset !== "string" || ![request.asset, `${request.asset}.${request.asset.slice(request.asset.lastIndexOf("/") + 1)}`].some((path17) => path17.toLowerCase() === value2.asset.toLowerCase()))) {
       throw new Error("receipt asset mismatch");
     }
   }
@@ -21431,14 +21366,14 @@ function validateReceiptValue(value2, expected, expectedBuild, offline) {
     if (value2.build_id !== expectedBuild || !Array.isArray(value2.capabilities) || !value2.capabilities.includes(OPERATION_CAPABILITIES.read_blueprint_structure)) throw new Error("invalid Blueprint structure capability");
     assertBlueprintStructureReceipt(value2, request);
   } else if (value2.status === "ok" && request.operation === "create_blueprint") {
-    if (value2.build_id !== expectedBuild || !Array.isArray(value2.capabilities) || !value2.capabilities.includes(OPERATION_CAPABILITIES.create_blueprint) || typeof value2.asset !== "string" || ![request.asset, request.asset + "." + request.asset.slice(request.asset.lastIndexOf("/") + 1)].some((path18) => path18.toLowerCase() === value2.asset.toLowerCase()) || value2.asset_kind !== request.kind || value2.mutation_attempted !== true || typeof value2.parent_was_resident !== "boolean" || typeof value2.parent_load_attempted !== "boolean" || typeof value2.parent_loaded_by_request !== "boolean" || value2.parent_was_resident && value2.parent_load_attempted || value2.parent_loaded_by_request && !value2.parent_load_attempted || value2.saved !== false || value2.asset_creation_undo !== "removal_not_guaranteed" || value2.possibly_modified_asset !== request.asset) throw new Error("Blueprint creation receipt invalid; inspect the asset before further action");
+    if (value2.build_id !== expectedBuild || !Array.isArray(value2.capabilities) || !value2.capabilities.includes(OPERATION_CAPABILITIES.create_blueprint) || typeof value2.asset !== "string" || ![request.asset, request.asset + "." + request.asset.slice(request.asset.lastIndexOf("/") + 1)].some((path17) => path17.toLowerCase() === value2.asset.toLowerCase()) || value2.asset_kind !== request.kind || value2.mutation_attempted !== true || typeof value2.parent_was_resident !== "boolean" || typeof value2.parent_load_attempted !== "boolean" || typeof value2.parent_loaded_by_request !== "boolean" || value2.parent_was_resident && value2.parent_load_attempted || value2.parent_loaded_by_request && !value2.parent_load_attempted || value2.saved !== false || value2.asset_creation_undo !== "removal_not_guaranteed" || value2.possibly_modified_asset !== request.asset) throw new Error("Blueprint creation receipt invalid; inspect the asset before further action");
   } else if (value2.status === "ok" && request.operation === "search_assets") {
     if (value2.build_id !== expectedBuild || !Array.isArray(value2.capabilities) || !value2.capabilities.includes(OPERATION_CAPABILITIES.search_assets) || value2.scope !== "asset_registry_disk_index" || value2.package_path !== request.packagePath || value2.recursive !== request.recursive || value2.limit !== request.limit || typeof value2.truncated !== "boolean" || typeof value2.initial_scan_active !== "boolean" || typeof value2.complete_for_scope !== "boolean" || value2.complete_for_scope !== (!value2.truncated && !value2.initial_scan_active) || !Array.isArray(value2.results) || value2.results.length > request.limit || value2.truncated && value2.results.length !== request.limit || !value2.results.every((item) => isObject5(item) && ["object_path", "package_name", "asset_name", "asset_class"].every((key4) => isText(item[key4])) && Object.keys(item).length === 4)) throw new Error("asset index search receipt invalid");
   } else if (value2.status === "ok" && request.operation === "edit_data_table") {
     const operation2 = request.operations[0];
     const result = value2.operation_result;
     const changed = operation2.expected_value !== operation2.value;
-    if (value2.build_id !== expectedBuild || !Array.isArray(value2.capabilities) || !value2.capabilities.includes(DATA_EDIT_CAPABILITY) || typeof value2.asset !== "string" || ![request.asset, `${request.asset}.${request.asset.slice(request.asset.lastIndexOf("/") + 1)}`].some((path18) => path18.toLowerCase() === value2.asset.toLowerCase()) || value2.op !== operation2.op || !isObject5(result) || !dataScalar(result.value_before, operation2.expected_type) || !dataScalar(result.value_after, operation2.expected_type) || result.value_before !== operation2.expected_value || result.value_after !== operation2.value || result.changed !== changed || result.mutation_attempted !== changed || result.notifications_started !== changed || result.notifications_completed !== changed || result.saved !== false || result.atomic !== false || result.row_aba_detection !== false) {
+    if (value2.build_id !== expectedBuild || !Array.isArray(value2.capabilities) || !value2.capabilities.includes(DATA_EDIT_CAPABILITY) || typeof value2.asset !== "string" || ![request.asset, `${request.asset}.${request.asset.slice(request.asset.lastIndexOf("/") + 1)}`].some((path17) => path17.toLowerCase() === value2.asset.toLowerCase()) || value2.op !== operation2.op || !isObject5(result) || !dataScalar(result.value_before, operation2.expected_type) || !dataScalar(result.value_after, operation2.expected_type) || result.value_before !== operation2.expected_value || result.value_after !== operation2.value || result.changed !== changed || result.mutation_attempted !== changed || result.notifications_started !== changed || result.notifications_completed !== changed || result.saved !== false || result.atomic !== false || result.row_aba_detection !== false) {
       throw new Error("DataTable edit receipt invalid; result may have modified the asset; inspect before taking further action");
     }
   } else if (value2.status === "ok" && request.operation === "edit_blueprint") {
@@ -22080,7 +22015,7 @@ function createRequest(input) {
   if (sections !== void 0 && (!Array.isArray(sections) || sections.length < 1 || Array.from(sections).some((section) => !NIAGARA_SECTIONS.includes(section)) || new Set(sections).size !== sections.length)) {
     throw new TypeError("sections must contain unique Niagara sections: system, emitters, renderers, scripts, graphs");
   }
-  if (objectPaths !== void 0 && (!Array.isArray(objectPaths) || objectPaths.length < 1 || Array.from(objectPaths).some((path18) => typeof path18 !== "string" || path18.trim() !== path18 || !path18.startsWith("/") || !path18.includes(".") || /[\\\x00-\x1f\x7f-\x9f]/.test(path18)) || new Set(objectPaths.map((path18) => path18.toLowerCase())).size !== objectPaths.length)) {
+  if (objectPaths !== void 0 && (!Array.isArray(objectPaths) || objectPaths.length < 1 || Array.from(objectPaths).some((path17) => typeof path17 !== "string" || path17.trim() !== path17 || !path17.startsWith("/") || !path17.includes(".") || /[\\\x00-\x1f\x7f-\x9f]/.test(path17)) || new Set(objectPaths.map((path17) => path17.toLowerCase())).size !== objectPaths.length)) {
     throw new TypeError("objectPaths must contain unique case-insensitive exact object paths starting with / and containing ., without surrounding whitespace, backslashes, or control characters");
   }
   if (operation2 === "inspect_niagara" && (view !== "full" || memberNames !== void 0)) {
@@ -22339,7 +22274,7 @@ import { randomUUID } from "node:crypto";
 import { link, mkdir, open as open3, rm } from "node:fs/promises";
 import { resolve as resolve5 } from "node:path";
 var MAX_RESPONSE = 8 * 1024 * 1024 + 4096;
-var normalize2 = (path18) => resolve5(path18).replace(/\\/g, "/").toLowerCase();
+var normalize2 = (path17) => resolve5(path17).replace(/\\/g, "/").toLowerCase();
 var pause = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms));
 async function discoverEndpoint(dir2, project2) {
   let endpoint;
@@ -22360,7 +22295,7 @@ async function discoverEndpoint(dir2, project2) {
     throw Object.assign(new Error("Editor endpoint unavailable or invalid; start the project Editor with the current bridge"), { code: "editor_endpoint_unavailable" });
   }
 }
-function post(endpoint, path18, body, signal) {
+function post(endpoint, path17, body, signal) {
   return new Promise((resolvePost, reject) => {
     let connected = false, settled = false;
     const finish = (error2, value2) => {
@@ -22370,7 +22305,7 @@ function post(endpoint, path18, body, signal) {
       if (error2) reject(error2);
       else resolvePost(value2);
     };
-    const req = httpRequest(new URL(path18, endpoint.http_url), { method: "POST", headers: { authorization: "Bearer " + endpoint.token, "content-type": "application/json", "content-length": Buffer.byteLength(body) }, agent: false }, (response) => {
+    const req = httpRequest(new URL(path17, endpoint.http_url), { method: "POST", headers: { authorization: "Bearer " + endpoint.token, "content-type": "application/json", "content-length": Buffer.byteLength(body) }, agent: false }, (response) => {
       const chunks = [];
       let length = 0;
       response.on("data", (chunk) => {
@@ -22410,7 +22345,7 @@ function post(endpoint, path18, body, signal) {
     req.end(body);
   });
 }
-async function publish(path18, temporary, data2) {
+async function publish(path17, temporary, data2) {
   const file = await open3(temporary, "wx");
   try {
     try {
@@ -22418,7 +22353,7 @@ async function publish(path18, temporary, data2) {
     } finally {
       await file.close();
     }
-    await link(temporary, path18);
+    await link(temporary, path17);
   } finally {
     await rm(temporary, { force: true });
   }
@@ -22426,11 +22361,11 @@ async function publish(path18, temporary, data2) {
 async function submitHttp(endpoint, envelope, signal) {
   return post(endpoint, "/request", encodeWire(envelope), signal);
 }
-async function readResult(path18, signal) {
+async function readResult(path17, signal) {
   const deadline = Date.now() + 2e3;
   while (Date.now() < deadline && !signal?.aborted) {
     try {
-      const file = await open3(path18, "r");
+      const file = await open3(path17, "r");
       try {
         const stat5 = await file.stat();
         if (!stat5.isFile() || stat5.size > MAX_RESPONSE) throw new Error();
@@ -22449,8 +22384,8 @@ async function submitMailbox(endpoint, dir2, envelope, signal) {
   const requests = resolve5(dir2, "requests"), results = resolve5(dir2, "submission-results");
   await mkdir(requests, { recursive: true });
   await mkdir(results, { recursive: true });
-  const id = envelope.request.request_id, nonce = randomUUID(), path18 = resolve5(requests, id + ".json"), output = resolve5(results, nonce + ".json");
-  await publish(path18, path18 + ".tmp", encodeWire({ ...envelope, submission_id: nonce, token: endpoint.token }));
+  const id = envelope.request.request_id, nonce = randomUUID(), path17 = resolve5(requests, id + ".json"), output = resolve5(results, nonce + ".json");
+  await publish(path17, path17 + ".tmp", encodeWire({ ...envelope, submission_id: nonce, token: endpoint.token }));
   try {
     return await readResult(output, signal);
   } finally {
@@ -22461,12 +22396,12 @@ async function lookupMailbox(endpoint, dir2, query, signal) {
   const nonce = randomUUID(), requests = resolve5(dir2, "lookups"), results = resolve5(dir2, "lookup-results");
   await mkdir(requests, { recursive: true });
   await mkdir(results, { recursive: true });
-  const path18 = resolve5(requests, nonce + ".json"), output = resolve5(results, nonce + ".json");
-  await publish(path18, path18 + ".tmp", encodeWire({ ...query, token: endpoint.token }));
+  const path17 = resolve5(requests, nonce + ".json"), output = resolve5(results, nonce + ".json");
+  await publish(path17, path17 + ".tmp", encodeWire({ ...query, token: endpoint.token }));
   try {
     return await readResult(output, signal);
   } finally {
-    await rm(path18, { force: true });
+    await rm(path17, { force: true });
     await rm(output, { force: true });
   }
 }
@@ -22571,7 +22506,7 @@ async function editorRequest(request, { signal, now = Date.now, beforeQueryPubli
         if (snapshot2.state === "unknown") fail8(CODES.timeout, "Editor result is unknown; do not replay the request");
         if (snapshot2.state === "completed") {
           const receipt = parseReceipt(encodeWire(snapshot2.receipt), { request: sessionRequest, requestId: id, project: project2 });
-          if (request.operation !== "status" && receipt.asset !== void 0 && (typeof receipt.asset !== "string" || ![request.asset, request.asset + "." + request.asset.slice(request.asset.lastIndexOf("/") + 1)].some((path18) => path18.toLowerCase() === receipt.asset.toLowerCase()))) fail8(CODES.receiptMismatch, "receipt asset mismatch");
+          if (request.operation !== "status" && receipt.asset !== void 0 && (typeof receipt.asset !== "string" || ![request.asset, request.asset + "." + request.asset.slice(request.asset.lastIndexOf("/") + 1)].some((path17) => path17.toLowerCase() === receipt.asset.toLowerCase()))) fail8(CODES.receiptMismatch, "receipt asset mismatch");
           receiptReceived = true;
           if (request.operation === "status" && receipt.status !== "ready" || request.operation !== "status" && receipt.status !== "ok") {
             const reason = String(receipt.error ?? receipt.status).replaceAll(endpoint.token, "[redacted]");
@@ -22637,13 +22572,13 @@ import { spawn as spawn2 } from "node:child_process";
 
 // tools/ue427/src/editor-process.mjs
 import path7 from "node:path";
-import { execFile as execFile2, spawn } from "node:child_process";
-import { promisify as promisify2 } from "node:util";
-var exec = promisify2(execFile2);
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
+var exec = promisify(execFile);
 var psQuote = (value2) => "'" + String(value2).replaceAll("'", "''") + "'";
-var encoded = (script2) => ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script2, "utf16le").toString("base64")];
-async function probe(script2) {
-  const { stdout } = await exec("powershell.exe", encoded(`$ErrorActionPreference='Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; ${script2}`), { windowsHide: true, maxBuffer: 2 * 1024 * 1024, timeout: 15e3 });
+var encoded = (script) => ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")];
+async function probe(script) {
+  const { stdout } = await exec("powershell.exe", encoded(`$ErrorActionPreference='Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; ${script}`), { windowsHide: true, maxBuffer: 2 * 1024 * 1024, timeout: 15e3 });
   return stdout.trim() ? JSON.parse(stdout.replace(/^\uFEFF/, "")) : null;
 }
 async function registryEngine(association) {
@@ -22800,9 +22735,9 @@ var defaults = {
     abort2(signal);
     const log = await fs.open(logPath, "a");
     try {
-      const script2 = `$ErrorActionPreference='Stop'; & ${psQuote(path8.join(engineRoot2, "Engine/Build/BatchFiles/RunUAT.bat"))} 'BuildPlugin' ${psQuote("-Plugin=" + path8.join(sourceRoot, NAME + ".uplugin"))} ${psQuote("-Package=" + output)} '-TargetPlatforms=Win64' '-VS2019'; exit $LASTEXITCODE`;
+      const script = `$ErrorActionPreference='Stop'; & ${psQuote(path8.join(engineRoot2, "Engine/Build/BatchFiles/RunUAT.bat"))} 'BuildPlugin' ${psQuote("-Plugin=" + path8.join(sourceRoot, NAME + ".uplugin"))} ${psQuote("-Package=" + output)} '-TargetPlatforms=Win64' '-VS2019'; exit $LASTEXITCODE`;
       await new Promise((resolve11, reject) => {
-        const child = spawn2("powershell.exe", encoded(script2), { windowsHide: true, stdio: ["ignore", log.fd, log.fd] });
+        const child = spawn2("powershell.exe", encoded(script), { windowsHide: true, stdio: ["ignore", log.fd, log.fd] });
         child.once("error", reject);
         child.once("close", (code) => code === 0 ? resolve11() : reject(Object.assign(new Error(`BuildPlugin exited ${code}; see ${logPath}`), { code: CODES.buildFailed })));
       });
@@ -22918,9 +22853,9 @@ function createBridgeManager(overrides = {}) {
       const { engineCopies, projectCopies, additionalCopies } = await scanCopies();
       const conflicts = [
         ...projectPluginBefore ? [{ kind: "project_plugin", path: projectPlugin }] : [],
-        ...engineCopies.map((path18) => ({ kind: "engine_copy", path: path18 })),
-        ...projectCopies.map((path18) => ({ kind: "project_copy", path: path18 })),
-        ...additionalCopies.map((path18) => ({ kind: "additional_copy", path: path18 }))
+        ...engineCopies.map((path17) => ({ kind: "engine_copy", path: path17 })),
+        ...projectCopies.map((path17) => ({ kind: "project_copy", path: path17 })),
+        ...additionalCopies.map((path17) => ({ kind: "additional_copy", path: path17 }))
       ];
       const projectPluginPresent = projectPluginBefore !== null;
       const projectOverride = Array.isArray(projectData.Plugins) ? projectData.Plugins.find((p) => p?.Name === NAME) : void 0;
@@ -23284,13 +23219,13 @@ function createAutoMaintenance({ manageBridge: manageBridge2 = manageBridge, edi
 import fs2 from "node:fs/promises";
 import path10 from "node:path";
 import os from "node:os";
-import { execFile as execFile3, spawn as spawn3 } from "node:child_process";
-import { promisify as promisify3 } from "node:util";
+import { execFile as execFile2, spawn as spawn3 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
 import { randomUUID as randomUUID5 } from "node:crypto";
 
 // tools/ue427/src/build/ue427-static-check.mjs
 import { readdirSync, readFileSync, existsSync } from "node:fs";
-import { dirname as dirname3, extname as extname2, join as join4, relative as relative2, resolve as resolve7 } from "node:path";
+import { dirname as dirname3, extname as extname2, join as join3, relative as relative2, resolve as resolve7 } from "node:path";
 var UE5_FORBIDDEN_SYMBOLS = /\b(?:TObjectPtr\s*<|UWorldPartition|UMassEntitySubsystem|UNanite|FLumen|FIris|FTopLevelAssetPath|UAssetRegistrySubsystem|UE::Math::TVector)/;
 var EDITOR_ONLY_MODULES = Object.freeze(["UnrealEd", "UMGEditor", "BlueprintGraph", "EditorStyle", "Kismet", "AssetTools"]);
 var SKIP_DIRS = /* @__PURE__ */ new Set(["node_modules", ".git", "Intermediate", "Binaries", "Saved", "DerivedDataCache", ".vs", ".idea"]);
@@ -23299,7 +23234,7 @@ function walkFiles(dir2, pred, out = [], maxFiles = 5e3) {
   for (const entry2 of readdirSync(dir2, { withFileTypes: true })) {
     if (out.length >= maxFiles) break;
     if (SKIP_DIRS.has(entry2.name)) continue;
-    const full = join4(dir2, entry2.name);
+    const full = join3(dir2, entry2.name);
     if (entry2.isDirectory()) walkFiles(full, pred, out, maxFiles);
     else if (pred(full)) out.push(full);
   }
@@ -23487,7 +23422,7 @@ function checkUe427ModuleBoundaries(rootDir, { baseDir = rootDir, allowEditorGua
     const manifestDir = dirname3(manifestPath);
     for (const mod of manifest.Modules ?? []) {
       if (mod?.Type !== "Runtime" || typeof mod.Name !== "string") continue;
-      const buildCs = join4(manifestDir, "Source", mod.Name, `${mod.Name}.Build.cs`);
+      const buildCs = join3(manifestDir, "Source", mod.Name, `${mod.Name}.Build.cs`);
       if (!existsSync(buildCs)) continue;
       checkedBuildFiles += 1;
       const rel = relative2(baseDir, buildCs).replace(/\\/g, "/");
@@ -23523,7 +23458,7 @@ function checkUe427Project(projectPath2, { maxFiles = 5e3, maxIssues = 200 } = {
   let checkedFiles = 0;
   let truncated = false;
   for (const sub of ["Source", "Plugins"]) {
-    const dir2 = join4(projectDir, sub);
+    const dir2 = join3(projectDir, sub);
     if (!existsSync(dir2)) continue;
     const remaining = Math.max(0, maxIssues - issues.length);
     const res = checkUe427CppDirectory(dir2, { baseDir: projectDir, maxFiles, maxIssues: remaining });
@@ -23825,7 +23760,7 @@ function diagnoseBuildLogFile(logPath, { maxDiagnostics = DEFAULT_MAX_DIAGNOSTIC
 // tools/ue427/src/build/build-lock.mjs
 import { randomUUID as randomUUID4 } from "node:crypto";
 import { mkdir as mkdir2, rmdir } from "node:fs/promises";
-import { join as join5 } from "node:path";
+import { join as join4 } from "node:path";
 var guidance = "Check the owner, build processes and Live Coding receipt before manually clearing a stale lock. Do not retry automatically.";
 async function withBuildLock(project2, run) {
   const lockPath = `${project2}.ue427-build.lock`;
@@ -23842,7 +23777,7 @@ async function withBuildLock(project2, run) {
       message: `Project build lock exists at ${lockPath}. ${guidance}`
     };
   }
-  const owner = join5(lockPath, `pid-${process.pid}-${randomUUID4()}`);
+  const owner = join4(lockPath, `pid-${process.pid}-${randomUUID4()}`);
   await mkdir2(owner);
   const lock = { owner, pending: false };
   let result, failure3;
@@ -23878,7 +23813,7 @@ async function withBuildLock(project2, run) {
 }
 
 // tools/ue427/src/build/build-runner.mjs
-var exec2 = promisify3(execFile3);
+var exec2 = promisify2(execFile2);
 var CONTROL_C04 = /[\x00-\x1f\x7f-\x9f]/;
 var ACTIONS2 = Object.freeze(["plan", "check", "compile", "diagnose_log"]);
 var PLATFORMS = Object.freeze(["Win64", "Android"]);
@@ -24039,24 +23974,24 @@ async function defaultFindEditorPids(projectPath2) {
   return pids;
 }
 async function defaultCloseEditor(pids, signal) {
-  const script2 = [
+  const script = [
     "$ErrorActionPreference='Stop'",
     `foreach ($id in @(${pids.join(",")})) {`,
     "  $editor = Get-Process -Id $id",
     `  if ($editor.ProcessName -ne 'UE4Editor' -or !$editor.CloseMainWindow() -or !$editor.WaitForExit(15000)) { throw 'Editor did not exit' }`,
     "}"
   ].join("\n");
-  await exec2("powershell.exe", encoded(script2), { windowsHide: true, timeout: 2e4, signal });
+  await exec2("powershell.exe", encoded(script), { windowsHide: true, timeout: 2e4, signal });
 }
 async function defaultRunProcess(lock, command, args, { cwd, timeoutMs, signal, logPath }) {
   const finished = path10.join(lock.owner, "finished");
   const build = `$ErrorActionPreference='Stop'; & ${[command, ...args].map(psQuote).join(" ")}; exit $LASTEXITCODE`;
-  const script2 = `$ErrorActionPreference='Stop'; $job = Start-Process -Wait -PassThru -NoNewWindow -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '${encoded(build).join(" ")}'; [IO.File]::Open(${psQuote(finished)}, 'CreateNew').Close(); exit $job.ExitCode`;
+  const script = `$ErrorActionPreference='Stop'; $job = Start-Process -Wait -PassThru -NoNewWindow -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '${encoded(build).join(" ")}'; [IO.File]::Open(${psQuote(finished)}, 'CreateNew').Close(); exit $job.ExitCode`;
   const log = await fs2.open(logPath, "wx");
   try {
     signal?.throwIfAborted();
     const result = await new Promise((resolve11, reject) => {
-      const child = spawn3("powershell.exe", encoded(script2), { cwd, signal, windowsHide: true, stdio: ["ignore", log.fd, log.fd] });
+      const child = spawn3("powershell.exe", encoded(script), { cwd, signal, windowsHide: true, stdio: ["ignore", log.fd, log.fd] });
       lock.pending = Boolean(child.pid);
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -24827,8 +24762,8 @@ function indexGraphLinksFromObservation({ project: project2, session, build, rec
       if (matchingLinks(pin4, key(x.node_guid), key(x.pin_id), pin4.links[index]).length !== 1) return false;
       const suffix = `:${x.pin_name}`;
       if (!pin4.links[index].endsWith(suffix)) return false;
-      const path18 = pin4.links[index].slice(0, -suffix.length);
-      const owners = allNodesByPath.get(path18) ?? [];
+      const path17 = pin4.links[index].slice(0, -suffix.length);
+      const owners = allNodesByPath.get(path17) ?? [];
       if (owners.length !== 1 || key(owners[0].guid) !== key(x.node_guid) || !Array.isArray(owners[0].pins)) return false;
       const candidates = nodePins(owners[0]).get(key(x.pin_id)) ?? [];
       return candidates.length === 1 && candidates[0].name === x.pin_name && candidates[0].direction === x.direction && candidates[0].owner_is_node === true && candidates[0].is_trashed === false;
@@ -25459,11 +25394,11 @@ function indexWidgetAnimation(input) {
     if (trackPath === void 0) {
       for (const item of matchingBindings) add3({ ...identity2, kind: "animation_binding", binding: item });
     }
-    const groups2 = [
+    const groups = [
       ...animation.movie_scene_bindings.map((item) => ({ binding: item, tracks: item.tracks })),
       { binding: null, tracks: animation.master_tracks }
     ];
-    for (const group of groups2) {
+    for (const group of groups) {
       if (binding !== void 0 && (!group.binding || !guids.has(group.binding.guid))) continue;
       const bindingIdentity = group.binding ? {
         guid: group.binding.guid,
@@ -25631,7 +25566,7 @@ function diffBlueprintVariables({ project: project2, build, asset, beforeSession
   const complete = left.complete && right.complete;
   const compare = (kind, a, b, key4, identity2, eligible) => {
     const leftGroups = /* @__PURE__ */ new Map(), rightGroups = /* @__PURE__ */ new Map();
-    for (const [items, groups2] of [[a, leftGroups], [b, rightGroups]]) {
+    for (const [items, groups] of [[a, leftGroups], [b, rightGroups]]) {
       for (const item of items) {
         if (!eligible(item)) {
           emit({ kind, status: "unknown", reason: "unclassified_observation", before: items === a ? item : null, after: items === b ? item : null });
@@ -25642,8 +25577,8 @@ function diffBlueprintVariables({ project: project2, build, asset, beforeSession
           emit({ kind, status: "unknown", reason: "non_ascii_identity", before: items === a ? item : null, after: items === b ? item : null });
           continue;
         }
-        if (!groups2.has(k)) groups2.set(k, []);
-        groups2.get(k).push(item);
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(item);
       }
     }
     const caseGroups = /* @__PURE__ */ new Map();
@@ -25719,15 +25654,15 @@ function diffWidgetTrees({ project: project2, asset, build, beforeSession, after
   const left = index(before, beforeSession), right = index(after, afterSession);
   if (left.asset !== asset || right.asset !== asset) throw new TypeError("asset mismatch");
   const provenance = (result, receipt) => ({ project: result.project, asset: result.asset, build: result.build, session: result.session, request_id: JSON.parse(receipt).request_id, input_bytes: result.input_bytes, complete: result.complete, reasons: result.reasons });
-  const groups2 = /* @__PURE__ */ new Map(), folded = /* @__PURE__ */ new Map();
+  const groups = /* @__PURE__ */ new Map(), folded = /* @__PURE__ */ new Map();
   for (const [side, result] of [["before", left], ["after", right]]) for (const widget of result.widgets) {
-    const path18 = widget.path;
-    if (!text23(path18)) continue;
-    if (!groups2.has(path18)) groups2.set(path18, { before: [], after: [] });
-    groups2.get(path18)[side].push(widget);
-    const key4 = path18.toLowerCase();
+    const path17 = widget.path;
+    if (!text23(path17)) continue;
+    if (!groups.has(path17)) groups.set(path17, { before: [], after: [] });
+    groups.get(path17)[side].push(widget);
+    const key4 = path17.toLowerCase();
     if (!folded.has(key4)) folded.set(key4, /* @__PURE__ */ new Set());
-    folded.get(key4).add(path18);
+    folded.get(key4).add(path17);
   }
   const paths = (result) => new Map(result.widgets.map((w) => [w.name, w.path]));
   const leftPaths = paths(left), rightPaths = paths(right);
@@ -25737,12 +25672,12 @@ function diffWidgetTrees({ project: project2, asset, build, beforeSession, after
   ));
   const changes = [];
   let omitted2 = false, unknown2 = false;
-  for (const [path18, pair2] of groups2) {
+  for (const [path17, pair2] of groups) {
     let reason;
     if (!left.complete || !right.complete) reason = "incomplete_coverage";
     else if (nonAsciiIdentity) reason = "non_ascii_identity";
     else if (pair2.before.length !== 1 || pair2.after.length !== 1) reason = "unpaired_or_duplicate";
-    else if (folded.get(path18.toLowerCase()).size !== 1 || /[^\x00-\x7f]/.test(path18)) reason = "ambiguous_path";
+    else if (folded.get(path17.toLowerCase()).size !== 1 || /[^\x00-\x7f]/.test(path17)) reason = "ambiguous_path";
     let a, b;
     if (!reason) {
       const [x, y] = [pair2.before[0], pair2.after[0]];
@@ -25753,8 +25688,8 @@ function diffWidgetTrees({ project: project2, asset, build, beforeSession, after
         if ([...a, ...b].some((p) => !text23(p) || /[^\x00-\x7f]/.test(p) || folded.get(p.toLowerCase())?.size !== 1)) reason = "ambiguous_child_path";
       }
     }
-    const record3 = reason ? { path: path18, status: "unknown", reason } : {
-      path: path18,
+    const record3 = reason ? { path: path17, status: "unknown", reason } : {
+      path: path17,
       status: "candidate_pair",
       comparison: a.length === b.length && a.every((p, i) => p === b[i]) ? "report_sequence_same" : "report_sequence_different",
       before_children: a,
@@ -26039,9 +25974,9 @@ function indexNiagaraStructure({ project: project2, session, build, asset, reque
       reason(section, "missing_section");
       continue;
     }
-    if (section === "scripts" && requested.includes("graphs")) for (const script2 of list2) {
-      if (!object23(script2) || script2.version_data_available !== true) reason("graphs", "script_version_data_coverage_unknown");
-      if (!object23(script2) || script2.legacy_graph_available !== true) reason("graphs", "script_legacy_graph_coverage_unknown");
+    if (section === "scripts" && requested.includes("graphs")) for (const script of list2) {
+      if (!object23(script) || script.version_data_available !== true) reason("graphs", "script_version_data_coverage_unknown");
+      if (!object23(script) || script.legacy_graph_available !== true) reason("graphs", "script_legacy_graph_coverage_unknown");
     }
     for (const [i, item] of list2.entries()) {
       if (exhausted) {
@@ -26140,9 +26075,9 @@ var text27 = (value2) => typeof value2 === "string" && value2.trim().length > 0;
 function objectForPackage(packageName) {
   return `${packageName}.${packageName.slice(packageName.lastIndexOf("/") + 1)}`;
 }
-function packageForObject(path18) {
-  const match = typeof path18 === "string" && objectPattern.exec(path18);
-  return match && objectForPackage(match[1]) === path18 ? match[1] : null;
+function packageForObject(path17) {
+  const match = typeof path17 === "string" && objectPattern.exec(path17);
+  return match && objectForPackage(match[1]) === path17 ? match[1] : null;
 }
 var object24 = (value2) => value2 !== null && typeof value2 === "object" && !Array.isArray(value2);
 var omitted = (value2) => object24(value2) && Object.hasOwn(value2, "omitted");
@@ -26339,10 +26274,10 @@ var recipe12 = defineOfflineRecipe({
 // tools/ue427/src/reading/recipes/offline/world-relationships.mjs
 var scope2 = "current-editor-world-attached-levels-streaming-levels-valid-actors-owned-components-and-cached-world-transforms";
 var text28 = (value2) => typeof value2 === "string" && value2.trim().length > 0;
-var add2 = (map, path18, value2) => {
-  const entries = map.get(path18) ?? [];
+var add2 = (map, path17, value2) => {
+  const entries = map.get(path17) ?? [];
   entries.push(value2);
-  map.set(path18, entries);
+  map.set(path17, entries);
 };
 function cycles(items) {
   const byPath = new Map(items.map((item) => [item.path, item]));
@@ -26357,7 +26292,7 @@ function cycles(items) {
       current2 = current2.status === "resolved" ? byPath.get(current2.target_path) : null;
     }
     if (current2 && positions.has(current2.path)) found.push(chain.slice(positions.get(current2.path)));
-    for (const path18 of chain) done.add(path18);
+    for (const path17 of chain) done.add(path17);
   }
   return found;
 }
@@ -26373,9 +26308,9 @@ function indexWorldRelationships({ project: project2, session, build, asset, rec
   const hasOwner = r.capabilities.includes(WORLD_ACTOR_OWNER_CAPABILITY);
   const hasComponents = r.capabilities.includes(WORLD_COMPONENTS_CAPABILITY);
   const actors = /* @__PURE__ */ new Map(), components = /* @__PURE__ */ new Map(), levels = /* @__PURE__ */ new Set(), paths = /* @__PURE__ */ new Set();
-  const claim2 = (path18) => {
-    if (paths.has(path18)) throw new TypeError("duplicate world object path");
-    paths.add(path18);
+  const claim2 = (path17) => {
+    if (paths.has(path17)) throw new TypeError("duplicate world object path");
+    paths.add(path17);
   };
   claim2(r.world.object_path);
   for (const level2 of r.world.levels) {
@@ -26392,7 +26327,7 @@ function indexWorldRelationships({ project: project2, session, build, asset, rec
   }
   const actorCut = actors.size > maxActors, componentCut = components.size > maxComponents;
   const owners = [], attachments = [];
-  for (const [path18, entries] of actors) {
+  for (const [path17, entries] of actors) {
     if (owners.length >= maxActors) break;
     const { actor, level_path } = entries[0];
     let status, target_path = hasOwner ? actor.owner_actor_path : null;
@@ -26403,9 +26338,9 @@ function indexWorldRelationships({ project: project2, session, build, asset, rec
     else if (actors.has(target_path)) status = actors.get(target_path).length === 1 ? "resolved" : "ambiguous_target";
     else if (components.has(target_path) || levels.has(target_path) || target_path === r.world.object_path) status = "target_type_conflict";
     else status = "external_unresolved";
-    owners.push({ path: path18, level_path, target_path, status });
+    owners.push({ path: path17, level_path, target_path, status });
   }
-  for (const [path18, entries] of components) {
+  for (const [path17, entries] of components) {
     if (attachments.length >= maxComponents) break;
     const { component, actor_path, level_path } = entries[0];
     const target_path = component.scene?.attach_parent_path || null;
@@ -26419,7 +26354,7 @@ function indexWorldRelationships({ project: project2, session, build, asset, rec
       status = target2.length > 1 ? "ambiguous_target" : target2[0].component.scene === null ? "target_type_conflict" : "resolved";
     } else if (actors.has(target_path) || levels.has(target_path) || target_path === r.world.object_path) status = "target_type_conflict";
     else status = "external_unresolved";
-    attachments.push({ path: path18, actor_path, level_path, target_path, socket_name: component.scene?.attach_socket_name ?? null, status });
+    attachments.push({ path: path17, actor_path, level_path, target_path, socket_name: component.scene?.attach_socket_name ?? null, status });
   }
   const ownerReasons = [], attachmentReasons = [];
   if (!r.complete_for_scope) {
@@ -26522,9 +26457,9 @@ function indexWorldCollision({ project: project2, session, build, asset, receipt
     names2.add(value2);
     identityMaps[kind].set(key4, names2);
   };
-  const claim2 = (path18) => {
-    identity2("object_path", path18);
-    const key4 = /^[\x00-\x7f]*$/.test(path18) ? path18.toLowerCase() : path18;
+  const claim2 = (path17) => {
+    identity2("object_path", path17);
+    const key4 = /^[\x00-\x7f]*$/.test(path17) ? path17.toLowerCase() : path17;
     if (paths.has(key4)) throw new TypeError("duplicate world object path");
     paths.add(key4);
   };
@@ -27032,7 +26967,7 @@ function joinWorldDirectDependencies({ project: project2, session, build, worldR
     if (bytes6 > maxInputBytes) throw new RangeError("input byte budget exceeded");
   }
   const paths = /* @__PURE__ */ new Map();
-  function path18(value2, pattern) {
+  function path17(value2, pattern) {
     if (typeof value2 !== "string" || !pattern.test(value2)) invalid("unsupported canonical path");
     const folded = value2.toLowerCase();
     if (paths.has(folded) && paths.get(folded) !== value2) invalid("case-conflicting paths");
@@ -27043,7 +26978,7 @@ function joinWorldDirectDependencies({ project: project2, session, build, worldR
       if (!r2 || typeof r2 !== "object" || Array.isArray(r2) || r2.project !== project2 || r2.session !== session || r2.build_id !== build || r2.status !== "ok" || r2.view !== view || r2.scope !== scope6 || !text34(r2.request_id) || !Array.isArray(r2.capabilities) || !caps.every((c) => r2.capabilities.includes(c)) || typeof r2.complete_for_scope !== "boolean") invalid("receipt identity, scope or capability mismatch");
       return { request: { operation: "inspect", view, asset: r2.asset, project: project2, session }, requestId: r2.request_id, build };
     });
-    path18(r.asset, packagePath2);
+    path17(r.asset, packagePath2);
     return r;
   }
   const packages = /* @__PURE__ */ new Map();
@@ -27052,12 +26987,12 @@ function joinWorldDirectDependencies({ project: project2, session, build, worldR
     if (packages.has(r.asset)) invalid("duplicate package receipt");
     const objects = /* @__PURE__ */ new Map();
     for (const asset of r.registry.assets) {
-      path18(asset.object_path, objectPath2);
+      path17(asset.object_path, objectPath2);
       if (asset.package_name !== r.asset || asset.package_path !== r.asset.slice(0, r.asset.lastIndexOf("/")) || asset.object_path !== `${r.asset}.${asset.asset_name}` || objects.has(asset.object_path)) invalid("invalid or duplicate registry object");
       objects.set(asset.object_path, asset);
     }
-    for (const name7 of [...r.registry.dependencies, ...r.registry.referencers]) path18(name7, packagePath2);
-    for (const edge of [...r.registry.dependency_edges ?? [], ...r.registry.referencer_edges ?? []]) path18(edge.package_name, packagePath2);
+    for (const name7 of [...r.registry.dependencies, ...r.registry.referencers]) path17(name7, packagePath2);
+    for (const edge of [...r.registry.dependency_edges ?? [], ...r.registry.referencer_edges ?? []]) path17(edge.package_name, packagePath2);
     packages.set(r.asset, { receipt: r, objects });
   }
   const world = worldReceipt == null ? null : receipt(worldReceipt, "world", WORLD_SCOPE, ["editor_world_v1", "editor_world_components_v1", "editor_world_static_mesh_v1"]);
@@ -27070,7 +27005,7 @@ function joinWorldDirectDependencies({ project: project2, session, build, worldR
   if (world) for (const level2 of world.world.levels) for (const actor of level2.actors) for (const component of actor.components) {
     const mesh = component.static_mesh;
     const asset = mesh?.asset_path ?? null;
-    if (asset !== null) path18(asset, objectPath2);
+    if (asset !== null) path17(asset, objectPath2);
     if (components.length >= maxComponents) {
       componentsTruncated = true;
       continue;
@@ -27086,7 +27021,7 @@ function joinWorldDirectDependencies({ project: project2, session, build, worldR
       continue;
     }
     const pkg = asset.slice(0, asset.lastIndexOf("."));
-    path18(pkg, packagePath2);
+    path17(pkg, packagePath2);
     item.mesh_package = pkg;
     const found = packages.get(pkg);
     if (found && !found.receipt.complete_for_scope) reasons.add("registry_incomplete");
@@ -27282,11 +27217,11 @@ function diffRegistryMetadata({ project: project2, build, asset, beforeSession, 
   base.after = provenance(right);
   const assets = left.registry.assets.length + right.registry.assets.length;
   if (assets > maxAssets) return { ...unknown2("maxAssets"), input_assets: assets };
-  const groups2 = /* @__PURE__ */ new Map();
+  const groups = /* @__PURE__ */ new Map();
   for (const [side, receipt] of [["before", left], ["after", right]]) for (const item of receipt.registry.assets) {
     const key4 = item.object_path.toLowerCase();
-    if (!groups2.has(key4)) groups2.set(key4, { before: [], after: [] });
-    groups2.get(key4)[side].push(item);
+    if (!groups.has(key4)) groups.set(key4, { before: [], after: [] });
+    groups.get(key4)[side].push(item);
   }
   const invalid4 = (x) => x && (x.package_name !== asset || !x.object_path.startsWith(asset + ".") || !/^[A-Za-z0-9_]+$/.test(x.object_path.slice(asset.length + 1)));
   const ambiguousGroup = (group) => {
@@ -27294,7 +27229,7 @@ function diffRegistryMetadata({ project: project2, build, asset, beforeSession, 
     return group.before.length > 1 || group.after.length > 1 || a && b && a.object_path !== b.object_path || invalid4(a) || invalid4(b);
   };
   let required_fields = 1;
-  for (const group of groups2.values()) required_fields += !ambiguousGroup(group) && group.before.length && group.after.length ? 7 : 1;
+  for (const group of groups.values()) required_fields += !ambiguousGroup(group) && group.before.length && group.after.length ? 7 : 1;
   if (required_fields > maxFields) return { ...unknown2("maxFields"), input_assets: assets, required_fields };
   const fields8 = [];
   const add3 = (field2, a, b, reason, extra = {}) => fields8.push({ field: field2, status: reason ? "unknown" : JSON.stringify(a) === JSON.stringify(b) ? "equal" : "different", before: a, after: b, ...reason ? { reason } : {}, ...extra });
@@ -27303,15 +27238,15 @@ function diffRegistryMetadata({ project: project2, build, asset, beforeSession, 
   const aDisk = disk(left), bDisk = disk(right);
   const diskKnown = aDisk.state === "present" && bDisk.state === "present";
   add3("package_data.disk_size", aDisk, bDisk, diskKnown ? null : "unavailable_package_data", diskKnown ? { delta: (BigInt(bDisk.value) - BigInt(aDisk.value)).toString() } : {});
-  for (const group of groups2.values()) {
+  for (const group of groups.values()) {
     const [a] = group.before, [b] = group.after;
     const ambiguous = ambiguousGroup(group);
-    const path18 = a?.object_path ?? b.object_path;
+    const path17 = a?.object_path ?? b.object_path;
     if (ambiguous || !a || !b) {
-      add3("asset", group.before.map((x) => x.object_path), group.after.map((x) => x.object_path), ambiguous ? "ambiguous_identity" : "one_sided_observation", { object_path: path18 });
+      add3("asset", group.before.map((x) => x.object_path), group.after.map((x) => x.object_path), ambiguous ? "ambiguous_identity" : "one_sided_observation", { object_path: path17 });
       continue;
     }
-    for (const name7 of ["package_name", "package_path", "asset_name", "asset_class"]) add3(name7, state(true, a[name7]), state(true, b[name7]), null, { object_path: path18 });
+    for (const name7 of ["package_name", "package_path", "asset_name", "asset_class"]) add3(name7, state(true, a[name7]), state(true, b[name7]), null, { object_path: path17 });
     for (const [name7, capability2] of [["package_flags", REGISTRY_PACKAGE_FLAGS_CAPABILITY], ["chunk_ids", REGISTRY_PACKAGE_FLAGS_CAPABILITY], ["tags", REGISTRY_TAGS_CAPABILITY]]) {
       const normalized = (value2) => name7 === "tags" && Array.isArray(value2) ? value2.map((tag) => ({ name: tag.name, value: tag.value })) : value2;
       const x = state(left.capabilities.includes(capability2), normalized(a[name7])), y = state(right.capabilities.includes(capability2), normalized(b[name7]));
@@ -27328,7 +27263,7 @@ function diffRegistryMetadata({ project: project2, build, asset, beforeSession, 
           else names2.set(key4, tag.name);
         }
       }
-      add3(name7, x, y, reason, { object_path: path18 });
+      add3(name7, x, y, reason, { object_path: path17 });
     }
   }
   const reasons = [...new Set(fields8.filter((x) => x.status === "unknown").map((x) => x.reason))];
@@ -27356,11 +27291,11 @@ function analyzeImpactGraph({ project: project2, session, build, root, registryR
   if (![project2, session, build].every(text35) || !OFFLINE_READ_BUILDS.includes(build) || !packagePattern2.test(root) || !Array.isArray(registryReceipts)) invalid2("invalid identity, root, or registry receipts");
   for (const n of [maxQueries, maxDepth, maxEdges, maxQueuedNodes]) if (!Number.isSafeInteger(n) || n < 0) invalid2("budgets must be nonnegative safe integers");
   const identities2 = /* @__PURE__ */ new Map();
-  function identity2(path18, pattern) {
-    if (typeof path18 !== "string" || !pattern.test(path18)) invalid2("unsupported canonical path");
-    const key4 = path18.toLowerCase();
-    if (identities2.has(key4) && identities2.get(key4) !== path18) invalid2("case-conflicting paths");
-    identities2.set(key4, path18);
+  function identity2(path17, pattern) {
+    if (typeof path17 !== "string" || !pattern.test(path17)) invalid2("unsupported canonical path");
+    const key4 = path17.toLowerCase();
+    if (identities2.has(key4) && identities2.get(key4) !== path17) invalid2("case-conflicting paths");
+    identities2.set(key4, path17);
   }
   identity2(root, packagePattern2);
   function header(r, view, scope6, version2, caps) {
@@ -27498,8 +27433,8 @@ function analyzeImpactGraph({ project: project2, session, build, root, registryR
       if (node2.receipt_found) for (const a of byPackage.get(node2.package_name).registry.assets) objects.set(a.object_path, node2.package_name);
     }
     for (const l of world.world.levels) for (const a of l.actors) for (const c of a.components) {
-      const path18 = c.static_mesh?.asset_path;
-      if (path18 && objects.has(path18)) matches2.push({ package_name: objects.get(path18), asset_path: path18, level_path: l.object_path, actor_path: a.object_path, component_path: c.object_path });
+      const path17 = c.static_mesh?.asset_path;
+      if (path17 && objects.has(path17)) matches2.push({ package_name: objects.get(path17), asset_path: path17, level_path: l.object_path, actor_path: a.object_path, component_path: c.object_path });
     }
   }
   return { project: project2, session, build, root, scope: "observed registry subgraph and supplied mounted-world components; not a safe-delete assessment", complete: reasons.length === 0, reasons, queries, nodes, edges, world_matches: matches2, limitations: ["Paths describe only the observed subgraph; registry and world receipts are not an atomic snapshot.", "World matches cover only supplied mounted-world components and observed registry assets.", "Budgets bound traversal and receipt visits, not input parsing, validation, memory use, or original native queries.", OFFLINE_TRUST_LIMITATION] };
@@ -28481,11 +28416,11 @@ function selectFacts(args, report, raw2, text41, source2, historical) {
     const sections = q.sections ?? report.requested_sections ?? ["system", "emitters", "renderers"];
     const acquired = report.requested_sections ?? ["system", "emitters", "renderers"];
     const keys2 = ["emitters", "renderers", "scripts", "graphs"];
-    const requested = new Set(report.requested_object_paths.map((path18) => path18.toLowerCase()));
-    const unmatched = new Set(report.unmatched_object_paths.map((path18) => path18.toLowerCase()));
+    const requested = new Set(report.requested_object_paths.map((path17) => path17.toLowerCase()));
+    const unmatched = new Set(report.unmatched_object_paths.map((path17) => path17.toLowerCase()));
     const records = q.objectPaths && keys2.flatMap((key4) => Array.isArray(raw2[key4]) ? raw2[key4] : []);
-    const reachable = q.objectPaths?.map((path18) => {
-      const key4 = path18.toLowerCase();
+    const reachable = q.objectPaths?.map((path17) => {
+      const key4 = path17.toLowerCase();
       const matches2 = records.filter((record3) => record3?.path?.toLowerCase() === key4);
       if (raw2.path?.toLowerCase() === key4 && !matches2.some((record3) => record3.class === raw2.class)) matches2.push(raw2);
       let state;
@@ -28494,15 +28429,15 @@ function selectFacts(args, report, raw2, text41, source2, historical) {
       else if (matches2.length || requested.has(key4)) state = "found";
       else state = requested.size ? "not_acquired" : "unmatched";
       const includeChildren = matches2[0]?.class === "/Script/Niagara.NiagaraEmitter" || !matches2.length && requested.has(key4);
-      return { path: path18, key: key4, state, includeChildren };
+      return { path: path17, key: key4, state, includeChildren };
     });
     const replay = reachable && requested.size > 0 && [...requested].every((key4) => unmatched.has(key4) || reachable.some((item) => item.key === key4 && item.state === "found"));
     for (const key4 of keys2) {
       if (!sections.includes(key4)) selected[key4] = { state: "not_selected" };
       else if (!acquired.includes(key4)) selected[key4] = { state: "not_acquired", reason: "not_in_source_selection" };
       else if (reachable && !replay && Array.isArray(raw2[key4])) selected[key4] = raw2[key4].filter((record3) => {
-        const path18 = record3?.path?.toLowerCase();
-        return reachable.some((item) => item.state === "found" && (path18 === item.key || item.includeChildren && (path18?.startsWith(`${item.key}.`) || path18?.startsWith(`${item.key}:`))));
+        const path17 = record3?.path?.toLowerCase();
+        return reachable.some((item) => item.state === "found" && (path17 === item.key || item.includeChildren && (path17?.startsWith(`${item.key}.`) || path17?.startsWith(`${item.key}:`))));
       });
     }
     const systemKeys = [.../* @__PURE__ */ new Set([...contents["niagara.structure"].fieldSets.system, ...report.requested_field_sets?.system ?? [], "emitter_handles", "emitter_handles_available"])];
@@ -28511,7 +28446,7 @@ function selectFacts(args, report, raw2, text41, source2, historical) {
     } else if (!acquired.includes("system")) {
       for (const key4 of systemKeys) selected[key4] = { state: "not_acquired", reason: "not_in_source_selection" };
     }
-    selected.selection = { sections, ...reachable ? { objectPaths: reachable.map(({ path: path18, state }) => ({ path: path18, state })) } : {} };
+    selected.selection = { sections, ...reachable ? { objectPaths: reachable.map(({ path: path17, state }) => ({ path: path17, state })) } : {} };
     return selected;
   }
   if (args.content === "data.rows" && raw2 && (args.rows || args.fields)) {
@@ -28748,7 +28683,7 @@ function recovery(args, error2, queryPlan) {
     requiresBuildApproval: true,
     requiresSeparateTrust: true
   };
-  const nextAction = artifactIssue ? "Check the query manifest, DLL and session independently of bridge deployment. A missing query does not require restarting the Editor." + (preparation ? " With a session-query-v2 bridge and no static manifest, pass the absolute build evidence path as queryCandidate on the live MCP read. The host asks once before staging and loading." : "") + (structure ? " If authored structure answers the question, request blueprint.structure separately with load approval. Coverage differs." : "") : error2.code === "approval_denied" ? "No native query approval was granted. Do not retry or seek approval through another channel automatically." : error2.nativeError === "query_session_approval_required" ? "Check the MCP host and bridge session. A changed or revoked query requires a fresh user decision in the host." : error2.nativeError === "query_manifest_untrusted" ? "The manifest no longer matches the approved digest. Check the staged file and session. A replacement needs independent review and explicit approval." : error2.nativeError === "query_trust_not_configured" ? "Check bridge preflight for query_trust. A bridge without session query support needs a one-time upgrade or its existing pinned static manifest." : error2.nextAction ?? (args.source ? "Check the unchanged source reference and expected identity, or acquire a new receipt explicitly." : error2.nativeError === "level_not_resident" ? 'The target is a .umap level that is not currently open/resident in the Editor. Open the map in the Editor first, then retry ue427_read with content="blueprint.structure" and the map long package path.' : error2.nativeError === "level_script_blueprint_absent" ? "The resident .umap level has no LevelScriptBlueprint authored on its PersistentLevel." : args.content === "blueprint.structure" ? "Inspect the result and bridge status before explicitly requesting another read; loading can have side effects." : "Check discovery and bridge status. If the asset is not resident, open it explicitly in the Editor before a new read.");
+  const nextAction = artifactIssue ? "Check the query manifest, DLL and session independently of bridge deployment. A missing query does not require restarting the Editor." + (preparation ? " With a session-query-v2 bridge and no static manifest, pass the absolute build evidence path as queryCandidate on ue427_native mode=query after host approval." : "") + (structure ? " If authored structure answers the question, call ue427_load with content=blueprint.structure separately after host approval. Coverage differs." : "") : error2.code === "approval_denied" ? "No native query approval was granted. Do not retry or seek approval through another channel automatically." : error2.nativeError === "query_session_approval_required" ? "Check the MCP host and bridge session. A changed or revoked query requires a fresh user approval in the host." : error2.nativeError === "query_manifest_untrusted" ? "The manifest no longer matches the approved digest. Check the staged file and session. A replacement needs independent review and explicit approval." : error2.nativeError === "query_trust_not_configured" ? "Check bridge preflight for query_trust. A bridge without session query support needs a one-time upgrade or its existing pinned static manifest." : error2.nextAction ?? (args.source ? "Check the unchanged source reference and expected identity, or acquire a new receipt explicitly." : error2.nativeError === "level_not_resident" ? 'The target is a .umap level that is not currently open/resident in the Editor. Open the map in the Editor first, then retry ue427_load with content="blueprint.structure" and the map long package path.' : error2.nativeError === "level_script_blueprint_absent" ? "The resident .umap level has no LevelScriptBlueprint authored on its PersistentLevel." : args.content === "blueprint.structure" ? "Inspect the result and bridge status before explicitly requesting another read; loading can have side effects." : "Check discovery and bridge status. If the asset is not resident, open it explicitly in the Editor before a new read.");
   return { content: args.content, status: "failed", error: Object.fromEntries(Object.entries({ code: error2.code ?? "read_failed", diagnostic: error2.diagnostic, message: error2.message, requestId: error2.requestId, session: error2.session, receiptPath: error2.receiptPath, nativeError: error2.nativeError, report: error2.report, recovery: error2.recovery }).filter(([, value2]) => value2 !== void 0)), recovery: {
     automaticRetry: false,
     ...args.content === "blueprint.structure" ? {} : queryGapGuidance,
@@ -29366,15 +29301,15 @@ import { stat as stat2 } from "node:fs/promises";
 
 // tools/ue427/mcp/ue427/host-grant.mjs
 import { mkdir as mkdir3, unlink, writeFile } from "node:fs/promises";
-import { join as join6 } from "node:path";
+import { join as join5 } from "node:path";
 async function writeGrant(base, grant, signal, kind = "query") {
   const action = kind === "action";
   const version2 = action ? "ue427-action-approval-v1" : "ue427-host-approval-v1";
   signal.throwIfAborted();
-  const dir2 = await localPath(join6(resolveLocal(base), "UE427EditorBridge", action ? "ActionApprovals" : "QueryApprovals", grant.session), void 0, { allowMissing: true });
+  const dir2 = await localPath(join5(resolveLocal(base), "UE427EditorBridge", action ? "ActionApprovals" : "QueryApprovals", grant.session), void 0, { allowMissing: true });
   await mkdir3(dir2, { recursive: true });
   await localPath(dir2);
-  const file = join6(dir2, grant.requestId + ".json");
+  const file = join5(dir2, grant.requestId + ".json");
   await writeFile(file, JSON.stringify({ ...grant, version: version2, expires: Math.floor(Date.now() / 1e3) + 30 }), { flag: "wx", mode: 384 });
   return async () => {
     try {
@@ -29390,7 +29325,7 @@ import { relative as relative6 } from "node:path";
 
 // tools/ue427/mcp/ue427/query.mjs
 import { createHash as createHash5 } from "node:crypto";
-import { dirname as dirname4, join as join7, relative as relative3, resolve as resolve9 } from "node:path";
+import { dirname as dirname4, join as join6, relative as relative3, resolve as resolve9 } from "node:path";
 function parseManifest(text41) {
   const manifest = JSON.parse(text41, (_, value2) => {
     if (typeof value2 === "number" && !Number.isFinite(value2)) throw new TypeError("Expected finite JSON numbers");
@@ -29417,7 +29352,7 @@ function sessionQueryRoot(project2, session) {
 }
 function sessionModuleRoot(project2, session, folder) {
   if (!project2 || typeof session !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(session)) return;
-  return join7(dirname4(resolveLocal(project2)), "Saved", "UE427EditorBridge", folder, session);
+  return join6(dirname4(resolveLocal(project2)), "Saved", "UE427EditorBridge", folder, session);
 }
 function queryResolver(options, session, project2, onSession) {
   const sessionRoot = !options.manifest && sessionQueryRoot(project2, session);
@@ -29426,7 +29361,7 @@ function queryResolver(options, session, project2, onSession) {
     let entry2, manifestSha256, engineBuildId;
     try {
       if (sessionRoot && !/^[a-f0-9]{64}$/.test(plan.queryHash)) throw new Error("Invalid session query hash");
-      const manifestPath = sessionRoot ? join7(sessionRoot, plan.queryHash + ".json") : options.root ? resolve9(options.root, options.manifest) : resolveLocal(options.manifest);
+      const manifestPath = sessionRoot ? join6(sessionRoot, plan.queryHash + ".json") : options.root ? resolve9(options.root, options.manifest) : resolveLocal(options.manifest);
       const resolver = createQueryArtifactResolver({ manifestPath, async readText(file, { maxInputBytes }) {
         const bytes6 = await readBytes(await localPath(file), maxInputBytes, signal);
         const text41 = utf8(bytes6);
@@ -29440,7 +29375,7 @@ function queryResolver(options, session, project2, onSession) {
         return text41;
       } });
       const artifact = await resolver(plan, { signal });
-      if (sessionRoot && relative3(join7(sessionRoot, artifact.sha256 + ".dll"), artifact.path)) throw new Error("Unexpected session DLL path");
+      if (sessionRoot && relative3(join6(sessionRoot, artifact.sha256 + ".dll"), artifact.path)) throw new Error("Unexpected session DLL path");
       if (entry2.session !== session || !/^4\.27\.\d+[^|]*\|.+$/.test(entry2.engine)) throw new Error("Query session or engine mismatch");
       if (!Number.isInteger(entry2.maxOutputBytes) || entry2.maxOutputBytes < 1024 || entry2.maxOutputBytes > 16777216 || !(typeof entry2.maxDurationMs === "number" && entry2.maxDurationMs >= 1 && entry2.maxDurationMs <= 3e4) || !Array.isArray(entry2.approvedImports) || !entry2.approvedImports.every((name7) => typeof name7 === "string" && name7)) {
         throw new Error("Invalid query budget or imports");
@@ -29462,7 +29397,7 @@ function queryResolver(options, session, project2, onSession) {
 // tools/ue427/mcp/ue427/query-candidate.mjs
 import { createHash as createHash6, randomUUID as randomUUID6 } from "node:crypto";
 import { mkdir as mkdir4, rename, unlink as unlink2, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join8, relative as relative4, resolve as resolve10 } from "node:path";
+import { join as join7, relative as relative4, resolve as resolve10 } from "node:path";
 var digest2 = (data2) => createHash6("sha256").update(data2).digest("hex");
 var hash3 = (value2) => typeof value2 === "string" && /^[a-f0-9]{64}$/.test(value2);
 var imageLimit = 128 * 1024 * 1024;
@@ -29492,8 +29427,8 @@ async function planCandidate({ project: project2, session, candidate, replace = 
     throw Object.assign(new Error("Session query trust unavailable or runtime mismatch. Verify the loaded bridge and engine before staging."), { code: "runtime_mismatch" });
   }
   await localPath(root, void 0, { allowMissing: true });
-  const path18 = join8(root, sha256 + ".dll");
-  const manifest = join8(root, queryHash + ".json");
+  const path17 = join7(root, sha256 + ".dll");
+  const manifest = join7(root, queryHash + ".json");
   const entry2 = {
     recipeId,
     queryHash,
@@ -29502,7 +29437,7 @@ async function planCandidate({ project: project2, session, candidate, replace = 
     engine: trust.engine,
     toolchain,
     policy,
-    path: path18,
+    path: path17,
     sha256,
     approvedImports: imports,
     maxOutputBytes: 4194304,
@@ -29523,14 +29458,14 @@ async function planCandidate({ project: project2, session, candidate, replace = 
     const existing = await current2();
     if ((existing && digest2(existing)) !== (previous && digest2(previous))) throw new Error("Session manifest changed during approval");
     try {
-      await writeFile2(path18, image, { flag: "wx" });
+      await writeFile2(path17, image, { flag: "wx" });
     } catch (error2) {
       if (error2.code !== "EEXIST") throw error2;
     }
-    if (digest2(await readBytes(await localPath(path18, root), imageLimit)) !== sha256) throw new Error("Staged DLL digest mismatch");
+    if (digest2(await readBytes(await localPath(path17, root), imageLimit)) !== sha256) throw new Error("Staged DLL digest mismatch");
     if (!previous) await writeFile2(manifest, data2, { flag: "wx" });
     else if (digest2(previous) !== pin4) {
-      const temp = join8(root, randomUUID6() + ".tmp");
+      const temp = join7(root, randomUUID6() + ".tmp");
       await writeFile2(temp, data2, { flag: "wx" });
       try {
         await rename(temp, manifest);
@@ -29556,9 +29491,6 @@ async function planCandidate({ project: project2, session, candidate, replace = 
 // tools/ue427/mcp/ue427/policy.mjs
 import { dirname as dirname5, relative as relative5 } from "node:path";
 import { lstat as lstat3 } from "node:fs/promises";
-function deny(message) {
-  throw Object.assign(new Error(message), { code: "approval_denied" });
-}
 async function screenshotPath(args) {
   const root = dirname5(args.project);
   if (!args.output_path || !isStrictAbsolute(args.output_path)) throw new TypeError("Screenshot requires an absolute PNG path within the project");
@@ -29595,78 +29527,51 @@ async function waitForDecision(signal, decide) {
     signal.removeEventListener("abort", abort3);
   }
 }
-async function confirmNative(options, scope6, signal) {
-  try {
-    if (typeof options.confirm !== "function") return false;
-    return await waitForDecision(signal, () => options.confirm(scope6, signal)) === true;
-  } catch (error2) {
-    signal.throwIfAborted();
-    if (error2?.code === "approval_denied") throw error2;
-    deny("The host could not complete confirmation for " + scope6.phase + ".");
-  }
-}
-async function effectPolicy(group, toolName, args, signal, confirm) {
+async function effectPolicy(group, coreToolName, args) {
   const { action } = args;
-  if (typeof confirm !== "function") deny("This operation requires explicit confirmation");
   if (group === "play" && action.endsWith("_stop") && !args.run_id?.trim()) throw new TypeError("Stopping requires the original run_id");
   let verifiedScreenshot;
-  if (group === "inspect" && action === "screenshot") {
+  if (group === "screenshot") {
     verifiedScreenshot = await screenshotPath(args);
     args.output_path = verifiedScreenshot;
   }
-  if (group === "bridge" && args.closeEditor) throw new TypeError("Bridge deployment cannot close Editors");
-  const ask = async (phase, req) => {
-    const prompt = structuredClone({
-      phase,
-      args,
-      reason: req.reason,
-      effects: req.effects,
-      ...req.resolvedEngineRoot !== void 0 ? { resolvedEngineRoot: req.resolvedEngineRoot } : {},
-      ...req.buildBat !== void 0 ? { buildBat: req.buildBat } : {}
-    });
-    if (await waitForDecision(signal, () => confirm(prompt, signal)) !== true) deny(`Not authorized: ${phase}`);
-  };
-  const name7 = `${group}.${group === "read" ? args.content : action ?? "execute"}`;
-  const tool = group === "bridge" ? "ue427_bridge_manage" : group === "read" && args.content === "data.structure" ? "ue427_data_inspect" : group === "read" && args.content === "material.structure" ? "ue427_material_inspect" : toolName;
+  if (group === "bridge_maintain" && args.closeEditor) throw new TypeError("Bridge deployment cannot close Editors");
+  const tool = group === "bridge_maintain" ? "ue427_bridge_manage" : group === "load" && args.content === "data.structure" ? "ue427_data_inspect" : group === "load" && args.content === "material.structure" ? "ue427_material_inspect" : coreToolName;
   const expected = {
-    search: "discover_blueprint_graph",
-    inspect: "inspect_runtime",
+    load: {
+      graph: "discover_blueprint_graph",
+      "blueprint.structure": "read_blueprint_structure",
+      "material.structure": "read_material_structure",
+      "data.structure": "read_data_structure"
+    }[args.content],
+    screenshot: "inspect_runtime",
+    edit: { batch: "blueprint_batch" }[action] ?? action,
+    save: "save_packages",
     play: "play_control",
-    python: "exec_python",
-    read: { "blueprint.structure": "read_blueprint_structure", "material.structure": "read_material_structure", "data.structure": "read_data_structure" }[args.content],
-    edit: { batch: "blueprint_batch", save: "save_packages" }[action] ?? action,
-    bridge: "maintain",
-    build: "build"
+    compile: "build",
+    bridge_maintain: "maintain",
+    python: "exec_python"
   }[group];
   function matches2(req) {
     if (!expected || req.toolName !== tool || req.operation !== expected || req.viewOnly) return false;
-    if (group === "bridge") return ["prepare", "deploy"].includes(action) && (req.action === void 0 || req.action === action);
-    if (group === "build") return action === "compile" && req.action === action;
+    if (group === "bridge_maintain") return ["prepare", "deploy"].includes(action) && (req.action === void 0 || req.action === action);
+    if (group === "compile") return action === "compile" && req.action === action;
     const request = req.request;
     if (request?.project !== args.project || request.session !== args.session || request.operation !== expected) return false;
     if (group === "play") return request.play.action === action;
-    if (group === "inspect") return request.runtime.action === action && action === "screenshot";
+    if (group === "screenshot") return request.runtime.action === "screenshot";
     return true;
   }
   return {
-    assertWritable: (req) => group !== "read" && group !== "search" && matches2(req),
+    assertWritable: (req) => group !== "load" && matches2(req),
     async authorize(req) {
       if (!matches2(req)) return false;
-      await ask(name7, req);
-      if (group === "inspect" && action === "screenshot") {
+      if (group === "screenshot") {
         const rechecked = await screenshotPath(args);
-        if (relative5(verifiedScreenshot, rechecked)) throw new TypeError("Screenshot path changed during confirmation");
+        if (relative5(verifiedScreenshot, rechecked)) throw new TypeError("Screenshot path changed before dispatch");
         if (req.request?.runtime?.output_path && relative5(rechecked, req.request.runtime.output_path)) {
           throw new TypeError("Screenshot request path does not match verified target");
         }
-      }
-      if (req.operation === "create_blueprint" || req.effects?.implicitStructuralCompile || req.effects?.explicitCompile) {
-        await ask("blueprint.compile", req);
-      }
-      if (group === "build") {
-        if (args.skipStaticCheck) await ask("build.skipStaticCheck", req);
-        if (args.closeEditor) await ask("editor.close", req);
-        if (args.reopenEditor) await ask("editor.reopen", req);
       }
       return true;
     }
@@ -29675,7 +29580,7 @@ async function effectPolicy(group, toolName, args, signal, confirm) {
 
 // tools/ue427/mcp/ue427/query-approval.mjs
 var active = /* @__PURE__ */ new Map();
-function deny2(message) {
+function deny(message) {
   throw Object.assign(new Error(message), { code: "approval_denied" });
 }
 function sessionQueries(args, options) {
@@ -29695,12 +29600,12 @@ function sessionQueries(args, options) {
     if (request.operation !== "query" || !offer) return send(request, context);
     const { signal, queryRuntime } = context;
     const { entry: entry2, manifestSha256, engineBuildId } = offer;
-    const { queryHash, recipeId, sha256 } = entry2;
+    const { queryHash, recipeId } = entry2;
     const status = async () => (await send(createRequest({ operation: "status", project: project2, session }), { signal })).report;
     function verify(report) {
       const trust = report?.query_trust;
       if (report?.status !== "ready" || report.session !== session || report.build_id !== entry2.bridge || trust?.version !== "ue427-session-query-v2" || !/^[0-9a-f]{32}$/i.test(trust.epoch) || !engineBuildId || trust.engineBuildId !== engineBuildId || trust.engine !== entry2.engine || !trust.pins || typeof trust.pins !== "object" || Array.isArray(trust.pins) || !isStrictAbsolute(trust.root) || relative6(resolveLocal(trust.root), root)) {
-        deny2("Session approval unavailable. Check the Editor session and query_trust version before loading new native code.");
+        deny("Session query trust unavailable. Check the Editor session and query_trust version before loading native code.");
       }
       return { epoch: trust.epoch, previousPin: trust.pins[queryHash] ?? "" };
     }
@@ -29720,16 +29625,16 @@ function sessionQueries(args, options) {
       }));
       signal.throwIfAborted();
       if (verify(await status()).previousPin !== manifestSha256 || await stagedPin() !== manifestSha256) {
-        deny2("Concurrent query approval did not authorize this exact candidate.");
+        deny("Concurrent query staging did not authorize this exact candidate.");
       }
       return send(request, context);
     }
     const pinned = initial.previousPin === manifestSha256;
     if (pinned && (!offer.publish || offer.alreadyStaged)) {
-      if (offer.publish && await stagedPin() !== manifestSha256) deny2("Query manifest changed since candidate planning.");
+      if (offer.publish && await stagedPin() !== manifestSha256) deny("Query manifest changed since candidate planning.");
       return send(request, context);
     }
-    async function approveAndRead() {
+    async function stageAndRead() {
       signal.throwIfAborted();
       if (pinned) {
         let current2;
@@ -29741,34 +29646,18 @@ function sessionQueries(args, options) {
         if (current2 === manifestSha256) return send(request, context);
       }
       const base = options.approvalBase ?? process.env.LOCALAPPDATA;
-      if (!base) deny2("Local application data is unavailable. Check the MCP service environment before requesting consent.");
-      const scope6 = {
-        phase: "query.native",
-        project: project2,
-        session,
-        target: request.asset,
-        recipeId,
-        queryHash,
-        sha256,
-        manifestSha256,
-        image: offer.sourcePath ?? entry2.path,
-        source: request.parameters.querySpec?.source,
-        replacing: Boolean(initial.previousPin),
-        staging: Boolean(offer.publish)
-      };
-      if (!await confirmNative(options, scope6, signal)) deny2("New native query was not approved. No DLL was loaded.");
-      signal.throwIfAborted();
+      if (!base) deny("Local application data is unavailable. Check the MCP service environment before issuing native query grants.");
       const fresh = verify(await status());
-      if (fresh.epoch !== initial.epoch || fresh.previousPin !== initial.previousPin) deny2("Query approval changed while waiting for consent.");
+      if (fresh.epoch !== initial.epoch || fresh.previousPin !== initial.previousPin) deny("Query approval state changed during staging.");
       if (offer.publish) await offer.publish();
-      if (await stagedPin() !== manifestSha256) deny2("Query manifest changed during approval.");
+      if (await stagedPin() !== manifestSha256) deny("Query manifest changed during staging.");
       return send(request, { ...context, beforeQueryPublish: (requestId) => writeGrant(
         base,
         { ...initial, project: project2, session, queryHash, manifestSha256, requestId },
         signal
       ) });
     }
-    const task = approveAndRead();
+    const task = stageAndRead();
     active.set(key4, task);
     try {
       return await task;
@@ -29782,17 +29671,17 @@ function sessionQueries(args, options) {
 // tools/ue427/mcp/ue427/action.mjs
 import { createHash as createHash7 } from "node:crypto";
 import { mkdir as mkdir5, writeFile as writeFile3 } from "node:fs/promises";
-import { join as join9, relative as relative7 } from "node:path";
+import { join as join8, relative as relative7 } from "node:path";
 var digest3 = (data2) => createHash7("sha256").update(data2).digest("hex");
 var hash4 = (value2) => typeof value2 === "string" && /^[a-f0-9]{64}$/.test(value2);
 var imageLimit2 = 128 * 1024 * 1024;
 var manifestLimit2 = 1024 * 1024;
-function deny3(message) {
+function deny2(message) {
   throw Object.assign(new Error(message), { code: "approval_denied" });
 }
-function actionInput(group, args) {
+function actionInput(args) {
   const { slot, target: target2, params } = args;
-  if (Object.keys(args).some((k) => !["project", "session", "action", "slot", "target", "params", "actionCandidate"].includes(k)) || typeof slot !== "string" || !ACTION_SLOT.test(slot) || group === "play" !== slot.startsWith("control.") || typeof target2 !== "string" || !target2.trim() || target2.length > 512 || /[\x00-\x1f]/.test(target2) || !params || typeof params !== "object" || Array.isArray(params)) throw new TypeError("Expected native action slot, target and params for this tool");
+  if (Object.keys(args).some((k) => !["project", "session", "slot", "target", "params", "actionCandidate"].includes(k)) || typeof slot !== "string" || !ACTION_SLOT.test(slot) || typeof target2 !== "string" || !target2.trim() || target2.length > 512 || /[\x00-\x1f]/.test(target2) || !params || typeof params !== "object" || Array.isArray(params)) throw new TypeError("Expected native action slot, target and params");
   const input = JSON.stringify({ slot, target: target2, params }, (_, value2) => {
     if (value2 === void 0 || typeof value2 === "number" && !Number.isFinite(value2)) throw new TypeError("Expected JSON action parameters");
     return value2;
@@ -29806,99 +29695,97 @@ function verifyRuntime(report, session, root, slot) {
     throw Object.assign(new Error("Verify the loaded bridge, action_trust and Editor session before running native actions"), { code: "runtime_mismatch" });
   }
   const previousPin = trust.pins[slot] ?? "";
-  if (previousPin && !hash4(previousPin)) deny3("Invalid action pin");
-  if (!previousPin && Object.keys(trust.pins).length >= 128) deny3("Action slots full. Revoke unused actions in the Editor.");
+  if (previousPin && !hash4(previousPin)) deny2("Invalid action pin");
+  if (!previousPin && Object.keys(trust.pins).length >= 128) deny2("Action slots full. Revoke unused actions in the Editor.");
   return { epoch: trust.epoch, previousPin, engine: trust.engine, engineBuildId: trust.engineBuildId };
 }
 async function planAction(root, args, runtime, signal) {
   const { slot, session, actionCandidate } = args;
   const { engine, engineBuildId, previousPin } = runtime;
   const adding = actionCandidate !== void 0;
-  if (!adding && !previousPin) deny3("No active pin. Supply actionCandidate from prepare:action to request code approval.");
-  const file = adding ? actionCandidate : join9(root, previousPin + ".json");
+  if (!adding && !previousPin) deny2("No active pin. Supply actionCandidate from prepare:action to stage and execute this native action.");
+  const file = adding ? actionCandidate : join8(root, previousPin + ".json");
   if (typeof file !== "string" || !file.toLowerCase().endsWith(".json")) throw new TypeError("Expected an absolute action candidate JSON path");
   const bytes6 = await readBytes(await localPath(file), manifestLimit2, signal);
-  if (!adding && digest3(bytes6) !== previousPin) deny3("Pinned action manifest changed");
+  if (!adding && digest3(bytes6) !== previousPin) deny2("Pinned action manifest changed");
   const record3 = parseManifest(utf8(bytes6));
   const { version: version2, bridge, sha256, toolchain, imports, sourceSha256, codeSha256 } = record3;
   if (version2 !== ACTION_VERSION || bridge !== BUILD_ID || record3.slot !== slot || record3.engineBuildId !== engineBuildId || ![sha256, sourceSha256, codeSha256].every(hash4) || typeof toolchain !== "string" || !toolchain.trim() || toolchain.length > 4096 || !Array.isArray(imports) || !imports.length || imports.length > 4096 || !imports.every((name7) => typeof name7 === "string" && /^[\w.-]{1,255}\.dll$/i.test(name7)) || (adding ? record3.status !== "compiled" || record3.entry !== "UE427ActionRun" || record3.machine !== "x64" || record3.delayImports !== false || !engine.startsWith(record3.engineVersion + "-") || typeof record3.path !== "string" || !record3.path.toLowerCase().endsWith(".dll") : record3.session !== session || record3.engine !== engine)) throw new TypeError("Action evidence or runtime mismatch");
   const data2 = JSON.stringify({ version: version2, slot, session, engine, engineBuildId, bridge, sha256, toolchain, imports, sourceSha256, codeSha256 });
   const manifest = digest3(data2);
-  if (!adding && manifest !== previousPin) deny3("Noncanonical action manifest");
-  const dll = join9(root, sha256 + ".dll");
+  if (!adding && manifest !== previousPin) deny2("Noncanonical action manifest");
+  const dll = join8(root, sha256 + ".dll");
   const image = await localPath(adding ? record3.path : dll);
   const content = await readBytes(image, imageLimit2, signal);
-  if (!content.length || digest3(content) !== sha256) deny3("Native action DLL digest mismatch");
+  if (!content.length || digest3(content) !== sha256) deny2("Native action DLL digest mismatch");
   async function stage() {
     await localPath(root, void 0, { allowMissing: true });
     await mkdir5(root, { recursive: true });
     await localPath(root);
-    for (const [path18, value2, expected, limit] of [[dll, content, sha256, imageLimit2], [join9(root, manifest + ".json"), data2, manifest, manifestLimit2]]) {
+    for (const [path17, value2, expected, limit] of [[dll, content, sha256, imageLimit2], [join8(root, manifest + ".json"), data2, manifest, manifestLimit2]]) {
       signal.throwIfAborted();
       if (adding) {
         try {
-          await writeFile3(path18, value2, { flag: "wx" });
+          await writeFile3(path17, value2, { flag: "wx" });
         } catch (error2) {
           if (error2.code !== "EEXIST") throw error2;
         }
       }
-      if (digest3(await readBytes(await localPath(path18, root), limit, signal)) !== expected) deny3("Staged action changed");
+      if (digest3(await readBytes(await localPath(path17, root), limit, signal)) !== expected) deny2("Staged action changed");
     }
   }
-  return { stage, image, manifest, sha256, codeSha256 };
+  return { stage, manifest, sha256 };
 }
-async function executeAction(group, args, signal, options) {
+async function executeAction(args, signal, options) {
   const { project: project2, session, slot } = args;
   const root = sessionModuleRoot(project2, session, "Actions");
   if (!root) throw new TypeError("Specify the active session GUID");
-  const input = actionInput(group, args);
+  const input = actionInput(args);
   const base = options.approvalBase ?? process.env.LOCALAPPDATA;
-  if (!base || typeof options.confirm !== "function") deny3("Native actions require a local approval directory and MCP confirmations");
+  if (!base) deny2("Native actions require a local approval directory");
   const send = options.editorRequest ?? editorRequest;
   const status = async () => verifyRuntime((await send(createRequest({ operation: "status", project: project2, session }), { signal })).report, session, root, slot);
   const initial = await status();
   const { previousPin, epoch } = initial;
-  const { stage, image, manifest, sha256, codeSha256 } = await planAction(root, args, initial, signal);
+  const { stage, manifest, sha256 } = await planAction(root, args, initial, signal);
   const request = createRequest({ operation: "native_action", project: project2, session, slot, input, manifest, sha256 });
-  const scope6 = { project: project2, session, slot, image, sha256, manifest, codeSha256 };
-  async function ask(phase, details) {
-    if (!await confirmNative(options, { phase, ...scope6, ...details }, signal)) deny3("Not authorized: " + phase);
-  }
-  if (previousPin !== manifest) await ask("action.native", { previousPin });
-  await ask("action.execute", JSON.parse(input));
   const fresh = await status();
-  if (Object.keys(initial).some((key4) => initial[key4] !== fresh[key4])) deny3("Session or action approval changed during confirmation");
+  if (Object.keys(initial).some((key4) => initial[key4] !== fresh[key4])) deny2("Session or action pin changed during staging");
   await stage();
   signal.throwIfAborted();
   let issued = false;
   return send(request, { signal, beforeActionPublish(requestId) {
-    if (issued) deny3("Native action already published");
+    if (issued) deny2("Native action already published");
     issued = true;
     return writeGrant(base, { project: project2, session, requestId, epoch, previousPin, slot, manifest, input }, signal, "action");
   } });
 }
 
 // tools/ue427/mcp/ue427/live.mjs
-function deny4(message) {
+function deny3(message) {
   throw Object.assign(new Error(message), { code: "approval_denied" });
 }
-async function executeLive(group, name7, args, signal, options) {
-  const { action } = args;
-  const bridge = group === "bridge";
-  const disk = bridge && action === "check";
-  const liveRead = bridge && ["status", "preflight", "verify"].includes(action) || group === "read" && !["data.structure", "material.structure", "blueprint.structure"].includes(args.content) || group === "inspect" && ["state", "logs"].includes(action) || group === "search" && action === "assets" || group === "play" && ["pie_status", "automation_list", "automation_status"].includes(action) || group === "lookup";
-  const effect = !disk && !liveRead;
-  if (!disk && options.ipc !== true) deny4("Editor communication requires IPC permission, including writing transport files");
-  if (action === "native" && (group === "edit" || group === "play")) return executeAction(group, args, signal, options);
-  const approval = effect ? await effectPolicy(group, name7, args, signal, options.confirm) : void 0;
-  if (!bridge && group !== "build" && !args.session?.trim()) throw new TypeError("Specify the session from bridge status");
-  if (group === "lookup") {
+async function executeLive(route, args, signal, options, policyArgs = args) {
+  const { kind, group, coreTool } = route;
+  const { action } = policyArgs;
+  if (kind !== "disk" && options.ipc !== true) deny3("Editor communication requires IPC permission, including writing transport files");
+  if (kind === "native_action") {
+    if (!args.session?.trim()) throw new TypeError("Specify the session from bridge status");
+    return executeAction(args, signal, options);
+  }
+  const approval = kind === "effect" ? await effectPolicy(group, coreTool, policyArgs) : void 0;
+  const needsSession = !["disk", "bridge", "bridge_maintain", "compile"].includes(group);
+  if (needsSession && !args.session?.trim()) throw new TypeError("Specify the session from bridge status");
+  if (kind === "lookup") {
     if (!args.requestId?.trim()) throw new TypeError("Lookup requires requestId");
     return (options.lookup ?? lookupEditorRequest)(args, { signal });
   }
-  const tool = bridge ? { status: "ue427_editor_status", preflight: "ue427_runtime_preflight", verify: "ue427_bridge_manage" }[action] : name7;
+  const expectedTool = group === "bridge" ? { status: "ue427_editor_status", preflight: "ue427_runtime_preflight", verify: "ue427_bridge_manage" }[action] : coreTool;
   const policy = approval ?? {
-    authorize: (req) => liveRead && req.toolName === tool && (req.viewOnly === true || group === "play" && req.request.play.action === action && req.effects.modify === false),
+    authorize: (req) => {
+      if (kind === "native_query") return req.toolName === "ue427_read" && req.operation === "query" && req.viewOnly === true;
+      return kind === "live_read" && req.toolName === expectedTool && (req.viewOnly === true || coreTool === "ue427_play" && req.request.play.action === action && req.effects.modify === false);
+    },
     assertWritable: () => false
   };
   const baseManageBridge = options.manageBridge ?? manageBridge;
@@ -29909,9 +29796,9 @@ async function executeLive(group, name7, args, signal, options) {
     if (!(await stat2(resolvedEngine)).isDirectory()) throw new TypeError("engineRoot must be a directory");
     return baseManageBridge({ ...bridgeArgs, engineRoot: resolvedEngine }, bridgeOpts);
   } : options.manageBridge;
-  const query = group === "read" ? sessionQueries(args, options) : { editorRequest: options.editorRequest };
+  const query = kind === "native_query" ? sessionQueries(args, options) : { editorRequest: options.editorRequest };
   const service = createUE427Service({ ...query, manageBridge: manageBridge2, policy, buildDependencies: options.buildDependencies });
-  return service.execute(name7, args, { signal });
+  return service.execute(coreTool, args, { signal });
 }
 
 // tools/ue427/mcp/ue427/offline.mjs
@@ -29942,7 +29829,7 @@ function jsonWithUniqueKeys(source2) {
   const ws = () => {
     while (/[\x20\t\r\n]/.test(source2[i] ?? "") && i < source2.length) i++;
   };
-  function string4() {
+  function string5() {
     const start = i++;
     while (i < source2.length) {
       if (source2[i] === '"') {
@@ -29967,7 +29854,7 @@ function jsonWithUniqueKeys(source2) {
       while (true) {
         ws();
         if (source2[i] !== '"') throw new SyntaxError();
-        const key4 = string4();
+        const key4 = string5();
         if (keys2.has(key4)) fault("METADATA_DUPLICATE_KEY", "metadata");
         keys2.add(key4);
         ws();
@@ -29999,7 +29886,7 @@ function jsonWithUniqueKeys(source2) {
       }
     }
     if (source2[i] === '"') {
-      string4();
+      string5();
       return;
     }
     const match = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(source2.slice(i));
@@ -30434,15 +30321,15 @@ function offlineIO(root) {
         canonicalRootPath = await localPath(rootPath, root);
         canonicalRoots.set(rootPath, canonicalRootPath);
       }
-      const path18 = await localPath(directory, canonicalRootPath, { rootVerified: true });
-      const info = await lstat4(path18, { bigint: true });
+      const path17 = await localPath(directory, canonicalRootPath, { rootVerified: true });
+      const info = await lstat4(path17, { bigint: true });
       if (!info.isDirectory()) throw new TypeError("Expected an inventory directory");
       const key4 = `${info.dev}:${info.ino}`;
       if (visited.has(key4)) return { entries: [], skipped: { aliases: 1 } };
       visited.add(key4);
       const entries = [];
       const skipped = { reparse: 0 };
-      for await (const entry2 of await opendir(path18)) {
+      for await (const entry2 of await opendir(path17)) {
         signal?.throwIfAborted();
         if (entries.length + skipped.reparse >= INVENTORY_LIMITS.maxEntries) throw new RangeError("Directory exceeds inventory entry budget");
         if (entry2.isSymbolicLink()) {
@@ -30587,72 +30474,145 @@ function formatResult(context, status, result, maxBytes = 1048576) {
 }
 
 // tools/ue427/mcp/ue427/run.mjs
-var groups = /* @__PURE__ */ new Map([
-  ["ue427_search", "search"],
-  ["ue427_read", "read"],
-  ["ue427_inspect_runtime", "inspect"],
-  ["ue427_edit", "edit"],
-  ["ue427_play", "play"],
-  ["ue427_python", "python"],
-  ["ue427_bridge", "bridge"],
-  ["ue427_build", "build"],
-  ["ue427_lookup", "lookup"],
-  ["ue427_performance", "performance"]
-]);
-var path17 = { type: "string" };
+var core = new Map(rawToolDefinitions.map((def) => [def.name, def]));
+var string4 = { type: "string" };
 var integer5 = { type: "integer" };
-function mcpDefinition({ name: name7, description, parameters }) {
-  const schema = structuredClone(parameters);
-  if (name7 === "ue427_read") {
-    schema.properties.queryCandidate = { type: "string", description: "Absolute path to a compiled query-candidate.json for this resident read. For new native code the host asks once before staging and loading. Omit to reuse the session approval. No automatic compilation." };
-    schema.properties.project.description = "Absolute local .uproject path (required for live reads; omit for offline discover/validate_edit or pass source with a valid project).";
-  } else if (name7 === "ue427_build") {
-    schema.properties.project.description = "Absolute local .uproject path (required for plan, check, compile).";
-    schema.if = { required: ["action"], properties: { action: { const: "diagnose_log" } } };
-    schema.then = { required: ["logPath"] };
-    schema.else = { required: ["project"] };
-  } else if (schema.properties.project) {
-    schema.properties.project.description = "Absolute local .uproject path.";
-  }
-  if (schema.properties.engineRoot) {
-    const base = schema.properties.engineRoot.description ?? "Optional absolute UE4.27 engine root override.";
-    const actions = name7 === "ue427_bridge" ? "check/prepare/deploy" : name7 === "ue427_build" ? "plan/compile" : "";
-    schema.properties.engineRoot.description = actions && !base.includes(actions) ? `${base} Applies to ${actions}. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup.` : `${base} Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup.`;
-  }
-  if (name7 === "ue427_edit" || name7 === "ue427_play") {
-    const kinds2 = name7 === "ue427_edit" ? "edit|write" : "control";
-    schema.properties.action.enum.push("native");
-    Object.assign(schema.properties, {
-      slot: { type: "string", pattern: "^(" + kinds2 + ")\\.[a-z][a-z0-9_]{0,63}$", description: "Session action ID, e.g. " + (name7 === "ue427_edit" ? "edit.bounds or write.note" : "control.fps") },
-      target: { type: "string", minLength: 1, maxLength: 512 },
-      params: { type: "object", description: "Exact parameters for this invocation." },
-      actionCandidate: { type: "string", description: "Absolute action-candidate.json path. Required to add or replace code. Omit to invoke the pinned version." }
-    });
-    schema.if = { properties: { action: { const: "native" } } };
-    schema.then = { required: ["slot", "target", "params"] };
-    description += " Use native for a trusted synchronous action DLL. Every invocation requires separate confirmation.";
-  }
-  if (name7 === "ue427_bridge") delete schema.properties.closeEditor;
-  return { name: name7, description, parameters: schema };
-}
+var projectProp = (description) => ({ type: "string", description });
+var pick2 = (obj4, keys2) => Object.fromEntries(keys2.filter((key4) => Object.hasOwn(obj4, key4)).map((key4) => [key4, structuredClone(obj4[key4])]));
+var ann = (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) => Object.freeze({ readOnlyHint, destructiveHint, idempotentHint, openWorldHint });
+var structureContents = ["blueprint.structure", "data.structure", "material.structure"];
+var loadContents = [...structureContents, "graph"];
+var nativeQueryContents = Object.keys(contents).filter((id) => !contents[id].native && !contents[id].analysis);
+var nativeQueryRecipes = Object.keys(recipes).filter((id) => recipes[id].executor === "cpp_module");
+var searchProps = core.get("ue427_search").parameters.properties;
+var readProps = core.get("ue427_read").parameters.properties;
+var inspectProps = core.get("ue427_inspect_runtime").parameters.properties;
+var editProps = core.get("ue427_edit").parameters.properties;
+var playProps = core.get("ue427_play").parameters.properties;
+var pythonProps = core.get("ue427_python").parameters.properties;
+var bridgeProps = core.get("ue427_bridge").parameters.properties;
+var buildProps = core.get("ue427_build").parameters.properties;
 var toolDefinitions = [
-  ...rawToolDefinitions.filter((definition) => groups.has(definition.name)).map(mcpDefinition),
+  // 7 read-only / offline observation tools
+  {
+    name: "ue427_read",
+    annotations: ann(true, false, true, false),
+    description: "Pure offline UE4.27 read catalog discovery (action=discover without target), edit schema lookup (editAction/op), offline edit/query preflight (validate_edit/validate_query), and historical receipt expansion/analysis/projection (source). Does not access the Editor or execute native DLLs. Use ue427_load for fixed structure reads and ue427_native mode=query for live resident queries.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        ...pick2(readParameters.properties, [
+          "project",
+          "target",
+          "action",
+          "editAction",
+          "op",
+          "edit",
+          "content",
+          "fields",
+          "rows",
+          "query",
+          "subject",
+          "selector",
+          "projection",
+          "recipe",
+          "source",
+          "relatedSources",
+          "maxOutputBytes",
+          "cursor",
+          "budget",
+          "session"
+        ]),
+        project: projectProp("Absolute local .uproject path (optional for offline discover/validate_edit; required for validate_query)."),
+        content: { type: "string", enum: structuredClone(readProps.content.enum) }
+      }
+    }
+  },
+  {
+    name: "ue427_search",
+    annotations: ann(true, false, true, false),
+    description: "Search the bounded AssetRegistry disk index (action=assets, live IPC read without loading assets) or enumerate offline .uasset/.umap inventory under explicit content roots with optional receipt matching (action=inventory; offline, no Editor IPC). Use ue427_load content=graph for Blueprint graph discovery.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project"],
+      properties: {
+        ...pick2(searchProps, ["project", "session", "packagePath", "recursive", "roots", "receipts", "maxDepth", "maxEntries", "maxCandidates", "maxOutputBytes"]),
+        action: { type: "string", enum: ["assets", "inventory"] },
+        project: projectProp("Absolute local .uproject path.")
+      }
+    }
+  },
+  {
+    name: "ue427_inspect_runtime",
+    annotations: ann(true, false, true, false),
+    description: "Read-only Editor runtime inspection: bounded log entries with sequence cursor (action=logs), runtime state with dirty_packages and existing in-memory Blueprint compile diagnostics (action=state), PIE status (action=pie_status), Automation test list (action=automation_list), and Automation status (action=automation_status). Never compiles, loads assets, or starts PIE. Safe while PIE is active. Use ue427_screenshot to capture PNGs and ue427_play to control PIE/Automation.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project", "session", "action"],
+      properties: {
+        ...pick2(inspectProps, ["project", "session", "cursor", "max_entries", "max_bytes", "min_verbosity", "categories", "contains", "package_prefix", "max_blueprints", "only_with_issues"]),
+        ...pick2(playProps, ["filter", "limit"]),
+        action: { type: "string", enum: ["logs", "state", "pie_status", "automation_list", "automation_status"] },
+        project: projectProp("Absolute local .uproject path.")
+      }
+    }
+  },
+  {
+    name: "ue427_bridge",
+    annotations: ann(true, false, true, false),
+    description: "Inspect the UE4.27 Editor bridge without modifying files: status (live Editor handshake), preflight (live runtime identity/capability check without disk checks), check (disk and Editor scope, no IPC required), or verify (live compatibility check). Use ue427_bridge_maintain for prepare or deploy.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project"],
+      properties: {
+        ...pick2(bridgeProps, ["project", "session", "expectedPluginPath", "engineRoot", "cacheRoot"]),
+        action: { type: "string", enum: ["status", "preflight", "check", "verify"], default: "status" },
+        project: projectProp("Absolute local .uproject path."),
+        engineRoot: { ...structuredClone(bridgeProps.engineRoot), description: "Optional absolute UE4.27 engine root override. Applies to check. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup." }
+      }
+    }
+  },
+  {
+    name: "ue427_build",
+    annotations: ann(true, false, true, false),
+    description: "Read-only UE4.27 build helpers: action=plan (offline target/engine/Live Coding discovery), action=check (fast static C++ and Runtime module boundary preflight on project source), or action=diagnose_log (offline structured first-causal-error extraction for UHT/UBT/MSVC/Clang/Linker/Cook/UAT/Gradle logs). Use ue427_compile to run a build.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["action"],
+      properties: {
+        ...pick2(buildProps, ["project", "target", "platform", "configuration", "mode", "headerChanged", "skipStaticCheck", "closeEditor", "reopenEditor", "engineRoot", "logPath", "timeoutMs"]),
+        action: { type: "string", enum: ["plan", "check", "diagnose_log"], default: "plan" },
+        project: projectProp("Absolute local .uproject path (required for plan and check)."),
+        engineRoot: { ...structuredClone(buildProps.engineRoot), description: "Optional absolute UE4.27 engine root override. Applies to plan. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup." }
+      },
+      if: { required: ["action"], properties: { action: { const: "diagnose_log" } } },
+      then: { required: ["logPath"] },
+      else: { required: ["project"] }
+    }
+  },
   {
     name: "ue427_lookup",
+    annotations: ann(true, false, true, false),
     description: "Look up the state or retained receipt of an existing Editor request by its original project, session and requestId. Never replay the request.",
     parameters: {
       type: "object",
-      properties: {
-        project: { type: "string", description: "Absolute local .uproject path of the original request." },
-        session: path17,
-        requestId: path17
-      },
+      additionalProperties: false,
       required: ["project", "session", "requestId"],
-      additionalProperties: false
+      properties: {
+        project: projectProp("Absolute local .uproject path of the original request."),
+        session: string4,
+        requestId: string4
+      }
     }
   },
   {
     name: "ue427_performance",
+    annotations: ann(true, false, true, false),
     description: "Verify existing local CSV, engine log and capture metadata, or summarize an existing frame CSV offline.",
     parameters: {
       type: "object",
@@ -30672,39 +30632,364 @@ var toolDefinitions = [
       then: { not: { anyOf: [{ required: ["log"] }, { required: ["metadata"] }, { required: ["observationLog"] }] } },
       else: { required: ["log", "metadata"], not: { required: ["trimEdgeMs"] } }
     }
+  },
+  // 9 side-effect / loading / execution tools
+  {
+    name: "ue427_load",
+    annotations: ann(false, false, false, false),
+    description: "Load-capable fixed native UE4.27 inspections: blueprint.structure, data.structure, material.structure, and Blueprint graph discovery (content=graph). May load targets/dependencies and trigger PostLoad, compilation, or plugin callbacks. Does not save assets or execute dynamic native query DLLs.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project", "session", "content"],
+      properties: {
+        project: projectProp("Absolute local .uproject path."),
+        session: string4,
+        content: { type: "string", enum: loadContents },
+        target: { type: "string", description: "Asset long package path, e.g. /Game/BP_Demo." },
+        asset: { type: "string", description: "Alias for target." },
+        ...pick2(readProps, ["projection", "maxOutputBytes", "row", "name", "kind", "association", "index"]),
+        ...pick2(searchProps, ["graph", "owner", "query", "limit"])
+      }
+    }
+  },
+  {
+    name: "ue427_screenshot",
+    annotations: ann(false, false, false, false),
+    description: "Capture an Editor or PIE PNG screenshot to an explicit absolute output_path inside the project directory and return its path in the receipt. Disk write side effect; refuses symbolic links/junctions, refuses overwriting unless overwrite=true, and is unavailable under -NullRHI.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project", "session", "output_path"],
+      properties: {
+        project: projectProp("Absolute local .uproject path."),
+        session: string4,
+        ...pick2(inspectProps, ["output_path", "target", "overwrite"])
+      }
+    }
+  },
+  {
+    name: "ue427_edit",
+    annotations: ann(false, true, false, false),
+    description: "Create a Blueprint or apply one ordered in-memory undo group (batch for Blueprint/UMG, data_batch, material_batch or actor_batch) outside PIE. Does NOT save to disk \u2014 use ue427_save separately. Inspect first and copy exact expected values including raw binary32 floats. Blueprint compilation updates the CDO before defaults match. Loading and compilation may run callbacks. Failure stops later operations and may leave changes. No automatic save or retry. Use ue427_read action=validate_edit for offline checks.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["action", "project", "session", "asset"],
+      properties: {
+        ...pick2(editProps, ["project", "session", "asset", "parentClass", "kind", "batch"]),
+        action: { type: "string", enum: ["create_blueprint", "batch", "data_batch", "material_batch", "actor_batch"] },
+        project: projectProp("Absolute local .uproject path."),
+        asset: { type: "string", description: "Target asset long package path." }
+      }
+    }
+  },
+  {
+    name: "ue427_save",
+    annotations: ann(false, true, false, false),
+    description: "Persist explicit /Game/... UE4.27 packages to disk outside PIE (no blind save_all). Always separate from ue427_edit; inspect dirty state and edit results before saving.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project", "session", "packages"],
+      properties: {
+        project: projectProp("Absolute local .uproject path."),
+        session: string4,
+        packages: structuredClone(editProps.packages)
+      }
+    }
+  },
+  {
+    name: "ue427_play",
+    annotations: ann(false, true, false, true),
+    description: "Control Play-In-Editor (PIE) sessions and Automation runs (pie_start, pie_stop, automation_run, automation_stop). Refuses to start over or stop a user-owned PIE session. Stop requests report stop_requested and stopped honestly. Use ue427_inspect_runtime for pie_status, automation_list and automation_status.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["action", "project", "session"],
+      properties: {
+        ...pick2(playProps, ["project", "session", "simulate", "run_id", "tests", "match_prefix"]),
+        action: { type: "string", enum: ["pie_start", "pie_stop", "automation_run", "automation_stop"] },
+        project: projectProp("Absolute local .uproject path.")
+      }
+    }
+  },
+  {
+    name: "ue427_compile",
+    annotations: ann(false, true, false, true),
+    description: "Run a project-locked UE4.27 UBT or native Live Coding compile. Refuses unsafe Hot Reload fallback and refuses Live Coding when headerChanged=true. Requires explicit closeEditor/reopenEditor to close or reopen a running Editor. Use ue427_build for plan, check or diagnose_log.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project"],
+      properties: {
+        ...pick2(buildProps, ["project", "session", "target", "platform", "configuration", "mode", "headerChanged", "skipStaticCheck", "closeEditor", "reopenEditor", "engineRoot", "timeoutMs"]),
+        project: projectProp("Absolute local .uproject path."),
+        engineRoot: { ...structuredClone(buildProps.engineRoot), description: "Optional absolute UE4.27 engine root override. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup." }
+      }
+    }
+  },
+  {
+    name: "ue427_bridge_maintain",
+    annotations: ann(false, true, false, true),
+    description: "Build cached UE4.27 bridge binaries (action=prepare; running Editor may stay open) or deploy the shared plugin into the engine directory affecting ALL projects using that engine (action=deploy; refuses closeEditor). Use ue427_bridge for check/status/preflight/verify.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["action", "project"],
+      properties: {
+        ...pick2(bridgeProps, ["project", "engineRoot", "cacheRoot", "reopenEditor"]),
+        action: { type: "string", enum: ["prepare", "deploy"] },
+        project: projectProp("Absolute local .uproject path."),
+        engineRoot: { ...structuredClone(bridgeProps.engineRoot), description: "Optional absolute UE4.27 engine root override. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup." }
+      }
+    }
+  },
+  {
+    name: "ue427_native",
+    annotations: ann(false, true, false, true),
+    description: "Execute a compiled native UE4.27 DLL inside the Editor process (full Editor process privileges). mode=query runs a resident cpp_module query or constrained cpp.query (pass queryCandidate to stage/pin a new DLL, omit to reuse a session pin). mode=action runs a synchronous edit.*/write.*/control.* action DLL (pass actionCandidate to add/replace code, omit to reuse a session pin). No automatic compilation. Writes short-lived host grants verified by the C++ bridge.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["mode", "project", "session"],
+      properties: {
+        mode: { type: "string", enum: ["query", "action"] },
+        project: projectProp("Absolute local .uproject path."),
+        session: string4,
+        action: { type: "string", enum: ["read", "discover"], default: "read", description: "mode=query only." },
+        target: { type: "string", minLength: 1, maxLength: 512, description: "Asset long package path (mode=query) or action target string (mode=action)." },
+        content: { type: "string", enum: nativeQueryContents, default: "properties", description: "mode=query only." },
+        recipe: { type: "string", enum: nativeQueryRecipes, description: "mode=query only." },
+        ...pick2(readParameters.properties, ["fields", "rows", "query", "subject", "selector", "projection", "budget", "maxOutputBytes"]),
+        queryCandidate: { type: "string", description: "mode=query only: absolute path to query-candidate.json for staging/pinning a new resident query DLL. Omit to reuse the session approval." },
+        slot: { type: "string", pattern: "^(edit|write|control)\\.[a-z][a-z0-9_]{0,63}$", description: "mode=action only: session action ID, e.g. edit.bounds, write.note or control.fps." },
+        params: { type: "object", description: "mode=action only: exact parameters for this invocation." },
+        actionCandidate: { type: "string", description: "mode=action only: absolute action-candidate.json path. Required to add or replace code." }
+      },
+      if: { properties: { mode: { const: "action" } } },
+      then: { required: ["slot", "target", "params"] },
+      else: { required: ["target"] }
+    }
+  },
+  {
+    name: "ue427_python",
+    annotations: ann(false, true, false, true),
+    description: core.get("ue427_python").description,
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project", "session", "code"],
+      properties: {
+        ...pick2(pythonProps, ["project", "session", "code", "execution_mode", "undo_group", "undo_label", "max_output_bytes"]),
+        project: projectProp("Absolute local .uproject path.")
+      }
+    }
   }
 ];
-async function execute(group, name7, args, signal, options) {
-  const offline = group === "read" && isOfflineRead(args) || group === "search" && args.action === "inventory";
+var toolNames = new Set(toolDefinitions.map((t) => t.name));
+var queryOnlyKeys = ["content", "recipe", "fields", "rows", "query", "subject", "selector", "projection", "budget", "maxOutputBytes", "queryCandidate", "action"];
+var actionOnlyKeys = ["slot", "params", "actionCandidate"];
+var structureOnlyKeys = ["row", "name", "kind", "association", "index", "projection", "maxOutputBytes"];
+var graphOnlyKeys = ["graph", "owner", "query", "limit"];
+function commandContext(name7, args) {
+  const map = {
+    ue427_search: "search",
+    ue427_read: "read",
+    ue427_inspect_runtime: "inspect",
+    ue427_bridge: "bridge",
+    ue427_build: "build",
+    ue427_lookup: "lookup",
+    ue427_performance: "performance",
+    ue427_load: args.content === "graph" ? "search" : "read",
+    ue427_screenshot: "inspect",
+    ue427_edit: "edit",
+    ue427_save: "edit",
+    ue427_play: "play",
+    ue427_compile: "build",
+    ue427_bridge_maintain: "bridge",
+    ue427_native: args.mode === "action" ? "edit" : "read",
+    ue427_python: "python"
+  };
+  return map[name7] ?? name7;
+}
+function rejectKeys(args, forbidden, label) {
+  for (const key4 of forbidden) {
+    if (args[key4] !== void 0) throw new TypeError(`${label} does not accept ${key4}`);
+  }
+}
+function routeRequest(name7, rawArgs, options) {
+  const args = { ...rawArgs };
+  let nextOptions = options;
+  switch (name7) {
+    case "ue427_read": {
+      rejectKeys(args, ["queryCandidate", "asset", "row", "name", "kind", "association", "index"], "ue427_read");
+      if (args.recipe === "blueprint.structure" && args.content === void 0) args.content = args.recipe;
+      if (!isOfflineRead(args)) {
+        throw new TypeError("ue427_read only supports offline discovery, receipt expansion, validate_edit and validate_query. Use ue427_load for structure reads or ue427_native mode=query for live resident queries.");
+      }
+      return { kind: "offline", group: "read", coreTool: "ue427_read", args, options: nextOptions };
+    }
+    case "ue427_search": {
+      args.action ??= "assets";
+      if (!["assets", "inventory"].includes(args.action)) {
+        throw new TypeError("ue427_search only accepts action=assets or inventory. Use ue427_load content=graph for Blueprint graph discovery.");
+      }
+      rejectKeys(args, ["asset", "graph", "owner", "query", "limit"], "ue427_search");
+      if (args.action === "inventory") return { kind: "offline", group: "search", coreTool: "ue427_search", args, options: nextOptions };
+      return { kind: "live_read", group: "search", coreTool: "ue427_search", args, options: nextOptions };
+    }
+    case "ue427_inspect_runtime": {
+      if (["logs", "state"].includes(args.action)) {
+        rejectKeys(args, ["output_path", "target", "overwrite", "filter", "limit", "simulate", "run_id", "tests", "match_prefix"], "ue427_inspect_runtime");
+        return { kind: "live_read", group: "inspect", coreTool: "ue427_inspect_runtime", args, options: nextOptions };
+      }
+      if (["pie_status", "automation_list", "automation_status"].includes(args.action)) {
+        rejectKeys(args, ["cursor", "max_entries", "max_bytes", "min_verbosity", "categories", "contains", "package_prefix", "max_blueprints", "only_with_issues", "output_path", "target", "overwrite", "simulate", "run_id", "tests", "match_prefix"], "ue427_inspect_runtime");
+        return { kind: "live_read", group: "play", coreTool: "ue427_play", args, options: nextOptions };
+      }
+      throw new TypeError("ue427_inspect_runtime only accepts logs, state, pie_status, automation_list or automation_status. Use ue427_screenshot for screenshots.");
+    }
+    case "ue427_bridge": {
+      args.action ??= "status";
+      if (!["status", "preflight", "check", "verify"].includes(args.action)) {
+        throw new TypeError("ue427_bridge only accepts status, preflight, check or verify. Use ue427_bridge_maintain for prepare/deploy.");
+      }
+      rejectKeys(args, ["closeEditor", "reopenEditor"], "ue427_bridge");
+      return { kind: args.action === "check" ? "disk" : "live_read", group: "bridge", coreTool: "ue427_bridge", args, options: nextOptions };
+    }
+    case "ue427_build": {
+      args.action ??= "plan";
+      if (!["plan", "check", "diagnose_log"].includes(args.action)) {
+        throw new TypeError("ue427_build only accepts plan, check or diagnose_log. Use ue427_compile to compile.");
+      }
+      return { kind: "local_build", group: "build", coreTool: "ue427_build", args, options: nextOptions };
+    }
+    case "ue427_lookup":
+      return { kind: "lookup", group: "lookup", coreTool: "ue427_lookup", args, options: nextOptions };
+    case "ue427_performance":
+      return { kind: "performance", group: "performance", coreTool: "ue427_performance", args, options: nextOptions };
+    case "ue427_load": {
+      if (!loadContents.includes(args.content)) throw new TypeError("ue427_load requires content in blueprint.structure, data.structure, material.structure or graph");
+      if (args.asset !== void 0 && args.target !== void 0) throw new TypeError("Choose either asset or target for ue427_load");
+      if (args.content === "graph") {
+        rejectKeys(args, structureOnlyKeys, "ue427_load content=graph");
+        const asset = args.asset ?? args.target;
+        delete args.content;
+        delete args.target;
+        args.action = "graph";
+        if (asset !== void 0) args.asset = asset;
+        return { kind: "effect", group: "load", coreTool: "ue427_search", args: { ...args, content: "graph" }, options: nextOptions, forwardArgs: args };
+      }
+      rejectKeys(args, graphOnlyKeys, "ue427_load structure read");
+      if (args.content === "blueprint.structure" && args.asset !== void 0) {
+        args.target = args.asset;
+        delete args.asset;
+      }
+      args.action = "read";
+      return { kind: "effect", group: "load", coreTool: "ue427_read", args, options: nextOptions };
+    }
+    case "ue427_screenshot": {
+      rejectKeys(args, ["action"], "ue427_screenshot");
+      args.action = "screenshot";
+      return { kind: "effect", group: "screenshot", coreTool: "ue427_inspect_runtime", args, options: nextOptions };
+    }
+    case "ue427_edit": {
+      if (!["create_blueprint", "batch", "data_batch", "material_batch", "actor_batch"].includes(args.action)) {
+        throw new TypeError("ue427_edit does not accept save or native. Use ue427_save to save packages or ue427_native mode=action for native actions.");
+      }
+      rejectKeys(args, ["packages", "slot", "target", "params", "actionCandidate"], "ue427_edit");
+      return { kind: "effect", group: "edit", coreTool: "ue427_edit", args, options: nextOptions };
+    }
+    case "ue427_save": {
+      rejectKeys(args, ["action", "asset", "parentClass", "kind", "batch", "slot", "target", "params", "actionCandidate"], "ue427_save");
+      args.action = "save";
+      return { kind: "effect", group: "save", coreTool: "ue427_edit", args, options: nextOptions };
+    }
+    case "ue427_play": {
+      if (!["pie_start", "pie_stop", "automation_run", "automation_stop"].includes(args.action)) {
+        throw new TypeError("ue427_play only accepts pie_start, pie_stop, automation_run or automation_stop. Use ue427_inspect_runtime for status/list or ue427_native mode=action for native control actions.");
+      }
+      rejectKeys(args, ["filter", "limit", "slot", "target", "params", "actionCandidate"], "ue427_play");
+      return { kind: "effect", group: "play", coreTool: "ue427_play", args, options: nextOptions };
+    }
+    case "ue427_compile": {
+      rejectKeys(args, ["action", "logPath"], "ue427_compile");
+      args.action = "compile";
+      return { kind: "effect", group: "compile", coreTool: "ue427_build", args, options: nextOptions };
+    }
+    case "ue427_bridge_maintain": {
+      if (!["prepare", "deploy"].includes(args.action)) {
+        throw new TypeError("ue427_bridge_maintain only accepts prepare or deploy.");
+      }
+      if (args.closeEditor) throw new TypeError("Bridge deployment cannot close Editors");
+      return { kind: "effect", group: "bridge_maintain", coreTool: "ue427_bridge", args, options: nextOptions };
+    }
+    case "ue427_native": {
+      if (args.mode === "action") {
+        rejectKeys(args, queryOnlyKeys, "ue427_native mode=action");
+        delete args.mode;
+        return { kind: "native_action", group: "native_action", coreTool: "ue427_native", args, options: nextOptions };
+      }
+      if (args.mode === "query") {
+        rejectKeys(args, [...actionOnlyKeys, "source", "edit", "editAction", "op", "cursor", "relatedSources"], "ue427_native mode=query");
+        if (args.action !== void 0 && !["read", "discover"].includes(args.action)) {
+          throw new TypeError("ue427_native mode=query only accepts action=read or discover");
+        }
+        if (structureContents.includes(args.content) || args.recipe === "blueprint.structure") {
+          throw new TypeError("Use ue427_load for fixed structure reads");
+        }
+        if (args.target === void 0) throw new TypeError("ue427_native mode=query requires target");
+        if (args.queryCandidate !== void 0) {
+          if (!isStrictAbsolute(args.queryCandidate) || !args.queryCandidate.toLowerCase().endsWith(".json") || options.manifest) {
+            throw new TypeError("queryCandidate requires an absolute JSON path without a static manifest");
+          }
+          nextOptions = { ...nextOptions, queryCandidate: args.queryCandidate };
+          delete args.queryCandidate;
+        }
+        delete args.mode;
+        return { kind: "native_query", group: "native_query", coreTool: "ue427_read", args, options: nextOptions };
+      }
+      throw new TypeError("ue427_native requires mode=query or action");
+    }
+    case "ue427_python":
+      return { kind: "effect", group: "python", coreTool: "ue427_python", args, options: nextOptions };
+    default:
+      throw new TypeError("Unknown UE4.27 tool");
+  }
+}
+async function execute(route, signal) {
+  const { kind, group, coreTool, args, options } = route;
   const root = options.receiptRoot ?? (args.project ? dirname6(args.project) : options.root);
-  if (group === "performance") return performance(args, options.root, signal);
-  if (group === "build" && args.action === "diagnose_log") {
+  if (kind === "performance") return performance(args, options.root, signal);
+  if (coreTool === "ue427_build" && args.action === "diagnose_log") {
     if (Object.keys(args).some((key4) => !["logPath", "action"].includes(key4))) throw new TypeError("diagnose_log only accepts logPath");
     args.logPath = await localPath(args.logPath, options.root);
     if (!(await stat3(args.logPath)).isFile()) throw new TypeError("Expected a regular build log file");
   }
-  if (group === "build" && args.action === "plan" && args.session !== void 0) throw new TypeError("Offline plan does not accept a session");
-  const localBuild = group === "build" && ["plan", "check", "diagnose_log"].includes(args.action);
-  if (offline || localBuild) {
-    const io = offline && (args.source || group === "search") ? offlineIO(root) : {};
-    const policy = { authorize: (req) => localBuild && req.toolName === name7 && req.viewOnly === true, assertWritable: () => false };
+  if (coreTool === "ue427_build" && args.action === "plan" && args.session !== void 0) throw new TypeError("Offline plan does not accept a session");
+  if (kind === "offline" || kind === "local_build") {
+    const io = kind === "offline" && (args.source || group === "search") ? offlineIO(root) : {};
+    const policy = { authorize: (req) => kind === "local_build" && req.toolName === coreTool && req.viewOnly === true, assertWritable: () => false };
     const unavailable = () => {
       throw new Error("Offline operation attempted live access");
     };
-    const prepareQuery = group === "read" && args.action === "validate_query" ? queryResolver(options, args.session, args.project) : unavailable;
+    const prepareQuery = coreTool === "ue427_read" && args.action === "validate_query" ? queryResolver(options, args.session, args.project) : unavailable;
     const service = createUE427Service({ ...io, policy, editorRequest: unavailable, manageBridge: unavailable, prepareQuery, buildDependencies: options.buildDependencies });
-    return service.execute(name7, args, { signal });
+    return service.execute(coreTool, args, { signal });
   }
-  return executeLive(group, name7, args, signal, options);
+  if (group === "load" && route.forwardArgs) {
+    return executeLive(route, route.forwardArgs, signal, options, args);
+  }
+  return executeLive(route, args, signal, options);
 }
 async function callTool(name7, input, options = {}) {
   const context = {};
   let timer, signal, maxBytes;
   try {
-    const group = groups.get(name7);
-    if (!group) throw new TypeError("Unknown UE4.27 tool");
-    context.command = group;
-    const { root, engineRoot: engineRoot2, timeout = group === "build" || group === "bridge" ? 18e5 : 15e4, outputLimit = 1048576, signal: interrupt } = options;
+    if (!toolNames.has(name7)) throw new TypeError("Unknown UE4.27 tool");
+    const isLong = ["ue427_build", "ue427_compile", "ue427_bridge", "ue427_bridge_maintain"].includes(name7);
+    const { root, engineRoot: engineRoot2, timeout = isLong ? 18e5 : 15e4, outputLimit = 1048576, signal: interrupt } = options;
     if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 36e5) throw new RangeError("timeout must be between 1 and 3600000 milliseconds");
     if (!Number.isSafeInteger(outputLimit) || outputLimit < 4096 || outputLimit > 16777216) throw new RangeError("outputLimit must be between 4096 and 16777216 bytes");
     if (options.artifactRoot !== void 0 && !options.manifest) throw new TypeError("artifactRoot requires a manifest");
@@ -30714,29 +30999,23 @@ async function callTool(name7, input, options = {}) {
     signal = interrupt ? AbortSignal.any([interrupt, deadline.signal]) : deadline.signal;
     signal.throwIfAborted();
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Expected a tool arguments object");
-    const args = { ...snapshot(input, 0, "tool arguments", 32) };
-    if (group === "read" && args.queryCandidate !== void 0) {
-      if (!isStrictAbsolute(args.queryCandidate) || !args.queryCandidate.toLowerCase().endsWith(".json") || isOfflineRead(args) || args.action && args.action !== "read" || args.recipe === "blueprint.structure" || ["data.structure", "material.structure", "blueprint.structure"].includes(args.content) || options.manifest) throw new TypeError("queryCandidate requires an absolute JSON path and a new resident query without a static manifest");
-      options = { ...options, queryCandidate: args.queryCandidate };
-      delete args.queryCandidate;
-    }
-    if (group === "bridge") args.action ??= "status";
-    if (group === "search") args.action ??= "assets";
-    if (group === "read" && args.asset !== void 0 && (args.target !== void 0 || args.action === "discover")) throw new TypeError("Use target for discovery. Choose either asset or target for a structure read");
-    if (group === "read" && args.recipe === "blueprint.structure" && args.content === void 0) args.content = args.recipe;
+    const rawArgs = { ...snapshot(input, 0, "tool arguments", 32) };
+    context.command = commandContext(name7, rawArgs);
+    const route = routeRequest(name7, rawArgs, options);
+    const { args } = route;
     const localRoot = root !== void 0 ? await localPath(root) : void 0;
     if (localRoot !== void 0 && !(await stat3(localRoot)).isDirectory()) throw new TypeError("root must be a directory");
-    const needsProject = !(group === "read" && isOfflineRead(args) || group === "build" && args.action === "diagnose_log" || group === "performance");
+    const needsProject = !(name7 === "ue427_read" && isOfflineRead(args) || name7 === "ue427_build" && args.action === "diagnose_log" || name7 === "ue427_performance");
     let receiptRoot = localRoot;
     if (needsProject || args.project !== void 0) {
       const project2 = await projectPath(args.project, localRoot);
       receiptRoot = dirname6(project2);
-      args.project = group === "read" && typeof args.source?.project === "string" && isStrictAbsolute(args.source.project) && !relative8(project2, args.source.project) ? args.source.project : project2;
-    } else if (group === "read" && args.source !== void 0 && localRoot === void 0) {
+      args.project = name7 === "ue427_read" && typeof args.source?.project === "string" && isStrictAbsolute(args.source.project) && !relative8(project2, args.source.project) ? args.source.project : project2;
+    } else if (name7 === "ue427_read" && args.source !== void 0 && localRoot === void 0) {
       const sourceProject = await projectPath(args.source?.project, void 0);
       receiptRoot = dirname6(sourceProject);
     }
-    const acceptsEngineRoot = group === "bridge" && ["check", "prepare", "deploy"].includes(args.action) || group === "build" && ["plan", "compile"].includes(args.action);
+    const acceptsEngineRoot = name7 === "ue427_bridge" && args.action === "check" || name7 === "ue427_bridge_maintain" || name7 === "ue427_build" && args.action === "plan" || name7 === "ue427_compile";
     if (acceptsEngineRoot && args.engineRoot === void 0 && engineRoot2 !== void 0) {
       args.engineRoot = engineRoot2;
     }
@@ -30752,8 +31031,13 @@ async function callTool(name7, input, options = {}) {
     if (args.asset ?? args.target) context.target = args.asset ?? args.target;
     if (args.requestId) context.requestId = args.requestId;
     signal.throwIfAborted();
-    const result = await execute(group, name7, args, signal, { ...options, root: localRoot, receiptRoot, engineRoot: engineRoot2 });
-    return formatResult(context, outcome(result, group), result, maxBytes);
+    if (route.group === "load" && route.forwardArgs) {
+      route.forwardArgs.project = args.project;
+      if (args.session !== void 0) route.forwardArgs.session = args.session;
+      if (route.forwardArgs.asset === void 0 && args.asset !== void 0) route.forwardArgs.asset = args.asset;
+    }
+    const result = await execute({ ...route, options: { ...route.options, root: localRoot, receiptRoot, engineRoot: engineRoot2 } }, signal);
+    return formatResult(context, outcome(result, context.command), result, maxBytes);
   } catch (error2) {
     return formatResult(context, failure2(error2, signal), void 0, maxBytes);
   } finally {
@@ -30794,11 +31078,11 @@ if (UE427_ROOT !== void 0 && UE427_ROOT !== "") {
   engineRoot = UE427_ROOT;
 }
 var server = new Server({ name: "ue427", version: package_default.version }, { capabilities: { tools: {} } });
-var tools = toolDefinitions.map(({ name: name7, description, parameters }) => ({ name: name7, description, inputSchema: parameters }));
+var tools = toolDefinitions.map(({ name: name7, description, parameters, annotations }) => ({ name: name7, description, inputSchema: parameters, annotations }));
 var ajv = new import__.default({ strict: false, ownProperties: true, discriminator: true });
 var validators = new Map(tools.map((tool) => [tool.name, ajv.compile(tool.inputSchema)]));
 server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
-server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, requestId }) => {
+server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) => {
   const validate2 = validators.get(params.name);
   const args = params.arguments ?? {};
   const result = (text41, isError) => ({ content: [{ type: "text", text: text41 }], isError });
@@ -30815,14 +31099,7 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, req
     signal,
     ipc: UE427_IPC === "1",
     manifest: UE427_MANIFEST,
-    artifactRoot: UE427_ARTIFACT_ROOT,
-    confirm: (scope6, stepSignal) => confirmStep(
-      server,
-      scope6,
-      stepSignal,
-      requestId,
-      process.env.UE427_QUERY_DIALOG === "windows" ? windowsQueryDialog : void 0
-    )
+    artifactRoot: UE427_ARTIFACT_ROOT
   });
   return result(json2, category !== "ok");
 });

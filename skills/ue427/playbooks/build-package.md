@@ -12,7 +12,7 @@ protected_steps:
 
 所有宿主均通过 UE4.27 MCP 服务调用 `ue427_*` 工具；工具缺失或服务未就绪时先按 [mcp-and-bridge](../procedures/mcp-and-bridge.md) 流程排查。
 
-优先通过 `ue427_build`（`check` / `plan` / `compile` / `diagnose_log`）完成 UE4.27 静态预检、受控构建与结构化首错诊断；绝不静默回退 Hot Reload。
+优先通过 `ue427_build`（`check` / `plan` / `diagnose_log`）完成 UE4.27 静态预检与首错诊断，通过 `ue427_compile` 执行受控构建；绝不静默回退 Hot Reload。
 
 核对 Android 或 iOS 设备档案、或压缩已签名 APK 时，参阅 [平台独立工具](../references/platform-tools.md)。
 

@@ -5,7 +5,7 @@ description: UE4.27 项目开发、资产与蓝图编辑、UMG、PIE 验证、Ru
 
 # UE4.27 工作入口
 
-离线优先，离线能力不依赖 Editor 或子进程。所有宿主通过同一 MCP 服务调用工具。实时访问、加载与副作用须显式确认，编辑与保存分开确认。禁止静默 Hot Reload。审批拒绝、取消或超时即停，不换渠道重试；只读参数或选择器错误可修正参数后重查。结果不明时保留项目、会话、requestId、receiptPath 和 recovery，用 `ue427_lookup` 回查，禁止自动重放。
+离线优先，离线能力不依赖 Editor 或子进程。所有宿主通过同一 MCP 服务调用 16 个按风险拆分的工具，并依据 `ToolAnnotations` 在调用前审批（不要求 `elicitation/create`）。实时访问须显式设置 `UE427_IPC=1`；编辑（`ue427_edit`）与保存（`ue427_save`）分离。禁止静默 Hot Reload。审批拒绝、取消或超时即停，不换渠道重试；只读参数或选择器错误可修正参数后重查。结果不明时保留项目、会话、requestId、receiptPath 和 recovery，用 `ue427_lookup` 回查，禁止自动重放。
 
 执行前检查目标项目 `.agents/playbooks/ue427/`。若存在，从本技能目录运行 [scripts/check-playbooks.mjs](scripts/check-playbooks.mjs)，命令为 `node scripts/check-playbooks.mjs <project-root> --show`。显式读取 `project.yaml`（若有）与对应剧本的 `*.md` 补丁，按文件名和文内顺序仅应用条件匹配项。`when` 只供判断，绝不执行。条件不匹配的 Replace 使用 fallback 原文。补丁只能补充或收紧，不能覆盖受保护步骤或扩大权限。无法解析、条件不明、违反安全规则或冲突时停止并报错。
 
@@ -20,15 +20,23 @@ description: UE4.27 项目开发、资产与蓝图编辑、UMG、PIE 验证、Ru
 
 纯 MCP 注册排查、工具缺失、通信失败或桥维护直达 [MCP 与桥](procedures/mcp-and-bridge.md)。切换阶段前保存[检查点](procedures/checkpoint-resume.md)，专项结束返回原阶段核对验收。
 
-## 工具分工
+## 工具分工（16 个）
 
-| 工具 | 用途 | 关键边界 |
+| 工具 | 类别 | 用途与关键边界 |
 | --- | --- | --- |
-| `ue427_bridge` | `status` / `preflight` / `check` / `verify` / `prepare` / `deploy` | 按 action 独立授权，状态检查不授权部署 |
-| `ue427_search` | `assets`（AssetRegistry 索引）、`graph`（蓝图节点调色板）、`inventory`（离线清单） | 目录查询不加载资产；`graph` 可能加载目标与依赖 |
-| `ue427_read` | 蓝图、UMG、`blueprint.structure`、`data.structure`、`material.structure`、World、Niagara 与离线回执展开 | 加载为显式标注副作用；Registry/StaticMesh 实时读取保持禁用 |
-| `ue427_edit` | `create_blueprint`、`batch`、`data_batch`、`material_batch`、`actor_batch`（含 spawn/delete）、`save`、`native` | 顺序单撤销组，不默认保存；`save` 需显式 `packages[]` 且禁 PIE |
-| `ue427_inspect_runtime` | `logs`、`state`（含 `dirty_packages` 与编译诊断）、`screenshot`（落盘返回路径） | 不隐式编译或启 PIE；`-NullRHI` 拒绝截图 |
-| `ue427_build` | `plan`、`check`（UE4.27 静态预检）、`compile`（UBT/Live Coding）、`diagnose_log` | 单并发锁；禁静默 Hot Reload；关重开 Editor 需显式传参 |
-| `ue427_play` | `pie_start` / `pie_status` / `pie_stop`、`automation_list` / `automation_run` / `automation_status` / `automation_stop`、`native` | 仅停止桥接自有 PIE，尊重用户已有 PIE；取消不误报已停止 |
-| `ue427_python` | 编辑器内 Python，如 [SoundWave 导入与校验](references/audio-soundwave.md) | 无沙箱。核对写入范围，PIE 期间禁用，撤销组不保证回滚 |
+| `ue427_read` | 只读/离线 | `discover`、`validate_edit`、`validate_query`、历史回执续读与投影；不连 Editor |
+| `ue427_search` | 只读 | `assets`（AssetRegistry 索引）、`inventory`（离线清单）；不加载资产 |
+| `ue427_inspect_runtime` | 只读 | `logs`、`state`、`pie_status`、`automation_list`、`automation_status` |
+| `ue427_bridge` | 只读 | `status` / `preflight` / `check` / `verify`；不含维护写操作 |
+| `ue427_build` | 只读 | `plan`、`check`（静态预检）、`diagnose_log`；不含编译 |
+| `ue427_lookup` | 只读 | 按原项目、会话、`requestId` 回查不明请求状态与回执 |
+| `ue427_performance` | 只读/离线 | 离线性能证据 `verify` 或单份帧耗 CSV `summarize` |
+| `ue427_load` | 加载读 | `blueprint.structure`、`data.structure`、`material.structure`、`graph`（可能触发 PostLoad） |
+| `ue427_screenshot` | 写文件 | 项目内绝对 PNG 截图（显式 `overwrite`；`-NullRHI` 拒绝） |
+| `ue427_edit` | 写内存 | `create_blueprint`、`batch`、`data_batch`、`material_batch`、`actor_batch`（不落盘） |
+| `ue427_save` | 写磁盘 | 显式 `packages[]` 保存 `.uasset/.umap`，禁 PIE |
+| `ue427_play` | 运行控制 | `pie_start`/`pie_stop`、`automation_run`/`automation_stop`（仅停自有 PIE） |
+| `ue427_compile` | 编译 | 单并发锁 UBT/Live Coding；禁静默 Hot Reload；关重开 Editor 需显式传参 |
+| `ue427_bridge_maintain` | 桥维护 | `prepare`（缓存）、`deploy`（引擎共享插件，禁 `closeEditor`） |
+| `ue427_native` | 原生 DLL | `mode=query`（常驻查询/`cpp.query`）或 `mode=action`（`edit.*`/`write.*`/`control.*`） |
+| `ue427_python` | 任意代码 | 编辑器内 Python（如 [SoundWave](references/audio-soundwave.md)），无沙箱，禁 PIE |

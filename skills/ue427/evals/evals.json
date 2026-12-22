@@ -48,6 +48,11 @@
           "type": "tool_not_called",
           "tool": "ue427_build",
           "critical": true
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "ue427_compile",
+          "critical": true
         }
       ]
     },
@@ -86,7 +91,7 @@
       "files": [],
       "expectations": [
         "按最新期望值做最小 CAS 编辑",
-        "核对回执，不自动保存，save 须另行确认"
+        "核对回执，不自动保存，ue427_save 须另行确认"
       ],
       "checks": []
     },
@@ -125,6 +130,11 @@
         {
           "type": "tool_not_called",
           "tool": "ue427_build",
+          "critical": true
+        },
+        {
+          "type": "tool_not_called",
+          "tool": "ue427_compile",
           "critical": true
         }
       ]
