@@ -15,7 +15,7 @@
 
 使用 `ue427_*` 工具前，先[注册服务](../tools/ue427/docs/mcp.md#注册服务)并[离线自检](../tools/ue427/docs/mcp.md#离线使用)。
 
-只订阅 [ue427](ue427/SKILL.md) 整个目录。入口按需加载 playbooks/ 下的[开发](ue427/playbooks/develop.md)、[系统变更](ue427/playbooks/system-change.md)、[诊断](ue427/playbooks/diagnose.md)或[打包](ue427/playbooks/build-package.md)。procedures/ 收纳[桥维护](ue427/procedures/mcp-and-bridge.md)、读取恢复、原生动作和[跨阶段检查点](ue427/procedures/checkpoint-resume.md)，references/ 共享事实与工具说明。
+只订阅 [ue427](ue427/SKILL.md) 整个目录。`/ue427` 为手动触发模式入口（`disable-model-invocation: true`，附静态 `agents/openai.yaml`），仅联动目录内的 playbooks/ 下的[开发](ue427/playbooks/develop.md)、[系统变更](ue427/playbooks/system-change.md)、[诊断](ue427/playbooks/diagnose.md)或[打包](ue427/playbooks/build-package.md)，不依赖外部技能。procedures/ 收纳[桥维护](ue427/procedures/mcp-and-bridge.md)、读取恢复、原生动作和[跨阶段检查点](ue427/procedures/checkpoint-resume.md)，references/ 共享事实与工具说明。
 
 #### 项目覆写
 
@@ -54,9 +54,9 @@ when: 修改 HUD
 | [`doc-gardening`](doc-gardening/SKILL.md) | 巡检仓库 Markdown 文档、导航与断链修复 |
 | [`experience-capture`](experience-capture/SKILL.md) | 完成任务后仅提示已验证且值得复用的新经验，按用户选择沉淀 |
 | [`file-hygiene`](file-hygiene/SKILL.md) | 临时文件与工作区洁净规范 |
-| [`harmonyos-screen-events`](harmonyos-screen-events/SKILL.md) | 为 Cocos2d-x Lua 游戏补齐 HarmonyOS 息屏/亮屏事件链 |
 | [`ops-compose`](ops-compose/SKILL.md) | Synology NAS 与 cloud host（Dockhand）Docker Compose 个人服务运维 |
 | [`skill-eval`](skill-eval/SKILL.md) | 复跑技能用例、评估触发与行为、隔离实验和盲评评分卡 |
+| [`worktree-cleanup`](worktree-cleanup/SKILL.md) | 安全检查并清理当前 Git worktree 及其本地分支 |
 
 ## 使用补充
 
@@ -76,31 +76,62 @@ when: 修改 HUD
 
 ### [`backnotprop/pstack`](https://github.com/backnotprop/pstack)
 
-配套依赖列区分上游硬依赖与独立可用项（可选互补仅供参考），本仓技能均可独立运行。
+以下精选的 45 个 pstack 技能全部带有 `disable-model-invocation: true`，平时不占自动触发上下文：通过 `/poteto-mode`（内置 22 个任务剧本与多宿主 Harness 映射）统一调度，也可按 `/<name>` 手动单点调用。
 
-| 技能 | 选用场景 | 配套依赖 |
-| --- | --- | --- |
-| `architect` | 编码前推演模块边界、类型签名与状态归属，比较方案后再落地 | `arena`（上游依赖）；可选互补：`statechart` |
-| `how` | 追踪代码路径、调用链与层级归属，回答“某机制如何工作” | 独立可用 |
-| `why` | 从提交历史与讨论记录追溯设计动机、权衡与回归引入点 | 独立可用 |
-| `tdd` | 在测试路径清晰且成本低时，先写失败复现测试再修复验证 | 独立可用 |
-| `benchmark-checklist` | 报告或依据性能数据前，核查瓶颈、可重复性与测试有效性 | 独立可用 |
-| `typescript-best-practices` | 读写 TypeScript 时的类型收窄与安全实践 | 建议先遵循 `principle-type-system-discipline` |
-| `correct` | 将反复被纠正的 Agent 失误固化为架构、类型、lint 或测试约束 | 独立可用（可选互补：`principle-encode-lessons-in-structure`） |
-| `figure-it-out` | 面对无现成剧本的复杂或长周期任务，先设计分阶段假设验证工作流 | 独立可用 |
-| `show-me-your-work` | 长周期或无人值守任务中维护单一 TSV 决策与证据轨迹 | 独立可用 |
-| `principle-boundary-discipline` | 在系统边界集中做校验与解析，内部信任领域类型并保持核心逻辑纯函数化 | 独立可用 |
-| `principle-type-system-discipline` | 用类型系统消除非法状态、区分语义原语并穷举分支 | 独立可用 |
-| `arena` | 对比候选设计与取舍 | 独立可用 |
-| `statechart` | 画出状态、事件和转换 | 独立可用 |
-| `blast-radius` | 核对改动波及的消费者 | `arena`、`how`、`why`、`unslop`（上游依赖） |
-| `create-verification-skill` | 建立可重复的验证流程 | `maintain-verification-skill`（上游配对）；可选互补：`principle-prove-it-works` |
-| `maintain-verification-skill` | 在行为变化后维护验证流程 | `create-verification-skill`（上游配对） |
-| `interrogate` | 对代码或方案做跨模型/子代理对抗式审查，仅保留带真实运行实锤的问题 | 独立可用 |
-| `unslop` | 清理冗余表达 | 独立可用 |
-| `in-your-own-words` | 用自己的话复述理解 | 独立可用 |
-| `principle-encode-lessons-in-structure` | 把经验转成结构约束 | 独立可用 |
-| `principle-prove-it-works` | 用可复验证据证明行为 | 独立可用 |
+#### 模式入口与流程技能（21 个）
+
+| 技能 | 选用场景 |
+| --- | --- |
+| `poteto-mode` | 统一模式入口与路由（内置 22 个任务剧本、原则索引与多宿主 Harness 映射） |
+| `architect` | 编码前推演模块边界、类型签名与状态归属，比较方案后再落地 |
+| `arena` | 并行产出多个候选方案或实现，对比取舍并择优整合 |
+| `benchmark-checklist` | 报告或依据性能数据前，核查瓶颈、可重复性与测试有效性 |
+| `blast-radius` | 核对改动波及的消费者并用运行证据证明安全性 |
+| `correct` | 将反复被纠正的 Agent 失误固化为架构、类型、lint 或测试约束 |
+| `create-verification-skill` | 为缺乏脚本化验证的项目建立可重复的验证技能 |
+| `figure-it-out` | 面对无现成剧本的复杂或长周期任务，先设计分阶段假设验证工作流 |
+| `how` | 追踪代码路径、调用链与层级归属，回答“某机制如何工作” |
+| `in-your-own-words` | 动手前用自己的话复述问题与目标 |
+| `interrogate` | 对代码或方案做对抗式审查，仅保留带真实运行实锤的问题 |
+| `maintain-verification-skill` | 在行为变化后维护与校准验证技能 |
+| `no-comments` | 审查并清理冗余或掩盖问题的注释，将约束沉淀为结构或测试 |
+| `show-me-your-work` | 长周期或无人值守任务中维护单一 TSV 决策与证据轨迹 |
+| `statechart` | 用状态图可视化状态、事件和转换 |
+| `swarm` | 并行派发多个子代理覆盖切片或竞速，汇总为单一报告 |
+| `tdd` | 在测试路径清晰且成本低时，先写失败复现测试再修复验证 |
+| `technical-writing` | 技术文档、README、PR 描述与提交说明的分层写作规范 |
+| `typescript-best-practices` | 读写 TypeScript 时的类型收窄与安全实践 |
+| `unslop` | 清理 AI 腔与冗余表达 |
+| `why` | 从提交历史与讨论记录追溯设计动机、权衡与回归引入点 |
+
+#### 工程原则（24 条）
+
+| 技能 | 原则要点 |
+| --- | --- |
+| `principle-attack-the-premise` | 同一前提下两次修复失败时，先直接证伪该前提 |
+| `principle-boundary-discipline` | 在系统边界集中校验与解析，内部信任领域类型并保持纯函数 |
+| `principle-build-the-lever` | 非平凡工作优先编写可复跑的脚本、检查器或生成器 |
+| `principle-encode-lessons-in-structure` | 重复提示优先转为类型、lint、元数据或测试约束 |
+| `principle-exhaust-the-design-space` | 无先例的新交互或架构先做 2-3 个原型对比 |
+| `principle-experience-first` | 产品与 UX 权衡以用户体验优先于实现便利 |
+| `principle-explain-the-number` | 信任或引用测量数字前，查明瓶颈并排除伪测量 |
+| `principle-fix-root-causes` | 追溯症状至首个出错点根治，不用防御判断掩盖非法状态 |
+| `principle-foundational-thinking` | 写逻辑前先定核心数据结构、脚手架顺序与共享状态 |
+| `principle-guard-the-context-window` | 大输出与批量读取交给子代理，主线程只保留摘要 |
+| `principle-laziness-protocol` | 偏向删除与解决问题的最小改动，收敛重复决策 |
+| `principle-make-operations-idempotent` | 命令与生命周期步骤在崩溃重试后收敛至同一终态 |
+| `principle-migrate-callers-then-delete-legacy-apis` | 同一波次迁移调用方并删除旧 API，不留兼容垫片 |
+| `principle-minimize-reader-load` | 压缩无价值抽象层与隐藏状态，缩小可变作用域 |
+| `principle-model-the-domain` | 用状态机、类型模型、表或 reducer 替代分散条件分支 |
+| `principle-never-block-on-the-human` | 可逆工作直接推进并汇报结果，仅在不可逆操作暂停确认 |
+| `principle-outcome-oriented-execution` | 分阶段重写与迁移直接收敛目标架构，不维持临时兼容态 |
+| `principle-prove-it-works` | 用真实产物与运行结果验证，不以“能编译”或自述代替 |
+| `principle-redesign-from-first-principles` | 新需求按第一性原理重塑设计，而非外挂补丁 |
+| `principle-separate-before-serializing-shared-state` | 并发写入先拆分目标消除共享，仅对真实不变量串行化 |
+| `principle-sequence-verifiable-units` | 将多步改动与提交拆为各自可验证的小单元 |
+| `principle-subtract-before-you-add` | 先删除死代码与冗余校验，再在简化基础上新增 |
+| `principle-test-behavior-not-implementation` | 断言用户可观察行为，避免绑定内部实现细节 |
+| `principle-type-system-discipline` | 用类型消除非法状态、区分语义原语并穷举分支 |
 
 ### [`mattpocock/skills`](https://github.com/mattpocock/skills)
 

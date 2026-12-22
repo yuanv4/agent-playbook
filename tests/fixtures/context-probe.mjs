@@ -85,9 +85,10 @@ if (process.argv[2] === 'offline') {
   await probe('policy', () => {
     const text = doc('value');
     assert.equal(parseWorkflow(text, 'demo-manual', manualGroup).frontmatter.modelInvocable, false);
-    assert.equal(parseWorkflow(text, 'demo-manual', groups.ue427), undefined);
+    assert.equal(parseWorkflow(text, 'demo-manual', groups.ue427).frontmatter.modelInvocable, false);
+    assert.equal(parseWorkflow(text.replace('true', 'false'), 'demo-manual', groups.ue427), undefined);
     assert.equal(parseWorkflow(text, 'demo-manual', groups.general), undefined);
-    assert.equal(parseWorkflow(text.replace('true', 'false'), 'demo-manual', groups.ue427).frontmatter.modelInvocable, true);
+    assert.equal(parseWorkflow(text.replace('true', 'false'), 'demo-manual', groups.general).frontmatter.modelInvocable, true);
     assert.equal(parse(text.replace('name: demo-manual\n', ''), 'demo-manual').frontmatter.name, 'demo-manual');
     assert.equal(parse(text.replace('name: demo-manual', 'name: demo-manual\nname: demo-manual')), undefined);
     assert.equal(parse(text.replace('description: value', '')), undefined);

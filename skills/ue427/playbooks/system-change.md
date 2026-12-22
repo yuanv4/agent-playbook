@@ -32,5 +32,3 @@ protected_steps:
 ## 相邻反例
 
 “Android Shipping 报 UnrealEd 依赖错误”先由 [build-package](build-package.md) 确认首错和目标；已经定位为依赖泄漏后才接力到这里。局部资产/蓝图调整交 [develop](develop.md)。
-
-若环境已加载 architect、blast-radius、ponytail-review 可配合使用，未加载时按本剧本独立完成。

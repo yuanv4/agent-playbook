@@ -1,11 +1,11 @@
 export const workflowGroups = {
   ue427: {
-    modelInvocable: true,
+    modelInvocable: false,
     names: ['ue427'],
   },
   general: {
     modelInvocable: true,
-    names: ['doc-ablation', 'doc-gardening', 'experience-capture', 'file-hygiene', 'harmonyos-screen-events', 'ops-compose', 'skill-eval'],
+    names: ['doc-ablation', 'doc-gardening', 'experience-capture', 'file-hygiene', 'ops-compose', 'skill-eval', 'worktree-cleanup'],
   },
 };
 

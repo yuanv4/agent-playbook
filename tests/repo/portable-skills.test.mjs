@@ -67,7 +67,7 @@ function validateInventory(folder, directory, files, reachableHrefs) {
   for (const file of files) {
     if (file.startsWith('evals/')) continue;
     assert.ok(file === 'SKILL.md' || !file.endsWith('/SKILL.md'), `${folder}: nested SKILL.md ${file}`);
-    if (file === 'SKILL.md' || (folder !== 'ue427' && file.startsWith('agents/'))) continue;
+    if (file === 'SKILL.md' || file.startsWith('agents/')) continue;
     const resource = new URL(file, directory);
     assert.ok(reachableHrefs.has(resource.href), `${folder}: resource ${file} needs a relative link reachable from SKILL.md`);
   }
