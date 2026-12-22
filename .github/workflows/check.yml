@@ -64,9 +64,69 @@ jobs:
           SMOKE_MAIN=$(mktemp -d)
           SMOKE_SRC=$(mktemp -d)
           SMOKE_CACHE=$(mktemp -d)
-          trap 'rm -rf "$BUILD_ROOT" "$SMOKE_BARE" "$SMOKE_MAIN" "$SMOKE_SRC" "$SMOKE_CACHE"' EXIT
+          SMOKE_UPSTREAM_1=$(mktemp -d)
+          SMOKE_UPSTREAM_2=$(mktemp -d)
+          SMOKE_UP1_WORK=$(mktemp -d)
+          SMOKE_UP2_WORK=$(mktemp -d)
+          SMOKE_LOCK="$BUILD_ROOT/smoke-upstream-skills.json"
+          trap 'rm -rf "$BUILD_ROOT" "$SMOKE_BARE" "$SMOKE_MAIN" "$SMOKE_SRC" "$SMOKE_CACHE" "$SMOKE_UPSTREAM_1" "$SMOKE_UPSTREAM_2" "$SMOKE_UP1_WORK" "$SMOKE_UP2_WORK"' EXIT
 
           PLAYBOOK_BUILD_ROOT="$BUILD_ROOT" node scripts/build.mjs
+
+          # Create two tiny local upstream bare repos to smoke-test release skills assembly offline.
+          git init --bare "$SMOKE_UPSTREAM_1"
+          git -C "$SMOKE_UPSTREAM_1" symbolic-ref HEAD refs/heads/main
+          git init -b main "$SMOKE_UP1_WORK"
+          printf 'MIT License\n' > "$SMOKE_UP1_WORK/LICENSE"
+          mkdir -p "$SMOKE_UP1_WORK/skills/architect/scripts"
+          printf -- '---\nname: architect\ndescription: Smoke architect skill\n---\n\n# Architect\n' > "$SMOKE_UP1_WORK/skills/architect/SKILL.md"
+          printf '#!/bin/sh\necho ok\n' > "$SMOKE_UP1_WORK/skills/architect/scripts/helper.sh"
+          chmod 755 "$SMOKE_UP1_WORK/skills/architect/scripts/helper.sh"
+          git -C "$SMOKE_UP1_WORK" add -A
+          git -C "$SMOKE_UP1_WORK" -c user.name="ci" -c user.email="ci@example.com" commit -m "upstream 1"
+          UP1_SHA=$(git -C "$SMOKE_UP1_WORK" rev-parse HEAD)
+          git -C "$SMOKE_UP1_WORK" push "$SMOKE_UPSTREAM_1" refs/heads/main:refs/heads/main
+
+          git init --bare "$SMOKE_UPSTREAM_2"
+          git -C "$SMOKE_UPSTREAM_2" symbolic-ref HEAD refs/heads/main
+          git init -b main "$SMOKE_UP2_WORK"
+          printf 'MIT License\n' > "$SMOKE_UP2_WORK/LICENSE"
+          mkdir -p "$SMOKE_UP2_WORK/skills/productivity/grill-me"
+          printf -- '---\nname: grill-me\ndescription: Smoke grill-me skill\n---\n\n# Grill Me\n' > "$SMOKE_UP2_WORK/skills/productivity/grill-me/SKILL.md"
+          git -C "$SMOKE_UP2_WORK" add -A
+          git -C "$SMOKE_UP2_WORK" -c user.name="ci" -c user.email="ci@example.com" commit -m "upstream 2"
+          UP2_SHA=$(git -C "$SMOKE_UP2_WORK" rev-parse HEAD)
+          git -C "$SMOKE_UP2_WORK" push "$SMOKE_UPSTREAM_2" refs/heads/main:refs/heads/main
+
+          cat > "$SMOKE_LOCK" <<EOF
+          {
+            "version": 1,
+            "sources": [
+              {
+                "id": "pstack",
+                "repo": "backnotprop/pstack",
+                "branch": "main",
+                "commit": "$UP1_SHA",
+                "license": "LICENSE",
+                "skills": [{ "name": "architect", "path": "skills/architect" }]
+              },
+              {
+                "id": "mattpocock-skills",
+                "repo": "mattpocock/skills",
+                "branch": "main",
+                "commit": "$UP2_SHA",
+                "license": "LICENSE",
+                "skills": [{ "name": "grill-me", "path": "skills/productivity/grill-me" }]
+              }
+            ]
+          }
+          EOF
+
+          node scripts/assemble-release-skills.mjs \
+            --output "$BUILD_ROOT/dist/release-skills" \
+            --lock "$SMOKE_LOCK" \
+            --source-url "pstack=file://$SMOKE_UPSTREAM_1" \
+            --source-url "mattpocock-skills=file://$SMOKE_UPSTREAM_2"
 
           git init --bare "$SMOKE_BARE"
           git -C "$SMOKE_BARE" symbolic-ref HEAD refs/heads/main
@@ -80,12 +140,24 @@ jobs:
 
           git init -b release "$SMOKE_SRC"
           cp -R "$BUILD_ROOT/dist/mcp/." "$SMOKE_SRC/"
+          cp -R "$BUILD_ROOT/dist/release-skills/." "$SMOKE_SRC/"
           cp .gitattributes "$SMOKE_SRC/.gitattributes"
           git -C "$SMOKE_SRC" add -A
           git -C "$SMOKE_SRC" ls-files -s bin/server.mjs | grep -q '^100755 '
+          git -C "$SMOKE_SRC" ls-files -s skills/architect/scripts/helper.sh | grep -q '^100755 '
+          test -f "$SMOKE_SRC/skills/ue427/SKILL.md"
+          test -f "$SMOKE_SRC/skills/architect/SKILL.md"
+          test -f "$SMOKE_SRC/skills/grill-me/SKILL.md"
+          test -f "$SMOKE_SRC/skills/manifest.json"
+          test -f "$SMOKE_SRC/skills/THIRD-PARTY-LICENSES.txt"
           git -C "$SMOKE_SRC" -c user.name="ci" -c user.email="ci@example.com" commit -m "smoke rev 1"
           git -C "$SMOKE_SRC" push "$SMOKE_BARE" refs/heads/release:refs/heads/release
           node scripts/ue427/verify-mcp-release.mjs "git+file://$SMOKE_BARE#release" --cache "$SMOKE_CACHE"
+          find "$SMOKE_CACHE/_npx" -path '*/node_modules/playbook-ue427-mcp/package.json' -print -quit | grep -q .
+          if find "$SMOKE_CACHE/_npx" -path '*/node_modules/playbook-ue427-mcp/skills' -print -quit | grep -q .; then
+            echo "MCP package installed from #release unexpectedly includes skills/." >&2
+            exit 1
+          fi
 
           # Publish a second commit on #release and confirm the warm npx cache picks it up.
           printf '\n<!-- smoke rev 2 -->\n' >> "$SMOKE_SRC/README.md"
@@ -153,6 +225,7 @@ jobs:
           trap 'rm -rf "$BUILD_ROOT" "$WORKTREE"' EXIT
 
           PLAYBOOK_BUILD_ROOT="$BUILD_ROOT" node scripts/build.mjs
+          node scripts/assemble-release-skills.mjs --output "$BUILD_ROOT/dist/release-skills"
 
           set +e
           git_origin ls-remote --exit-code --heads origin refs/heads/release >/dev/null
@@ -171,19 +244,22 @@ jobs:
           fi
 
           cp -R "$BUILD_ROOT/dist/mcp/." "$WORKTREE/"
+          cp -R "$BUILD_ROOT/dist/release-skills/." "$WORKTREE/"
           cp .gitattributes "$WORKTREE/.gitattributes"
           git -C "$WORKTREE" add -A
           git -C "$WORKTREE" ls-files -s bin/server.mjs | grep -q '^100755 '
+          test -f "$WORKTREE/skills/ue427/SKILL.md"
+          test -f "$WORKTREE/skills/manifest.json"
 
           if git -C "$WORKTREE" diff --cached --quiet; then
-            echo "dist/mcp unchanged; skipping release push."
+            echo "release contents unchanged; skipping release push."
             exit 0
           fi
 
           git -C "$WORKTREE" \
             -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "release(ue427-mcp): publish from $SOURCE_SHORT" -m "Source commit: $SOURCE_SHA"
+            commit -m "release: publish mcp and skills from $SOURCE_SHORT" -m "Source commit: $SOURCE_SHA"
 
           MAIN_SHA=$(git_origin ls-remote --exit-code origin refs/heads/main | cut -f1)
           if [ "$SOURCE_SHA" != "$MAIN_SHA" ]; then

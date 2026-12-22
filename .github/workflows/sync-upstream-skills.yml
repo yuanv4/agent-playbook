@@ -1,0 +1,76 @@
+name: Sync Upstream Skills
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: sync-upstream-skills
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile
+      - name: Check upstream skills and open or update PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TMP=$(mktemp -d)
+          trap 'rm -rf "$TMP"' EXIT
+
+          node scripts/sync-upstream-skills.mjs \
+            --write \
+            --report-json "$TMP/report.json" \
+            --report-md "$TMP/report.md"
+
+          if git diff --quiet -- skills/upstream-skills.json; then
+            echo "No tracked upstream skill changes."
+            exit 0
+          fi
+
+          BRANCH="chore/sync-upstream-skills"
+          PR_NUMBER=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$PR_NUMBER" ] && git fetch --depth 1 origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null; then
+            if git diff --quiet "refs/remotes/origin/$BRANCH" -- skills/upstream-skills.json; then
+              echo "Open PR #$PR_NUMBER already matches the latest upstream lock."
+              exit 0
+            fi
+          fi
+
+          npm run lint:invariants
+          node --test tests/repo/upstream-skills.test.mjs tests/repo/portable-skills.test.mjs
+          node scripts/assemble-release-skills.mjs --output "$TMP/release-skills"
+
+          git checkout -B "$BRANCH"
+          git add skills/upstream-skills.json
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(skills): sync upstream skills lock"
+          git push --force origin "refs/heads/$BRANCH:refs/heads/$BRANCH"
+
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr edit "$PR_NUMBER" \
+              --title "chore(skills): sync upstream skills lock" \
+              --body-file "$TMP/report.md"
+          else
+            gh pr create \
+              --head "$BRANCH" \
+              --base main \
+              --title "chore(skills): sync upstream skills lock" \
+              --body-file "$TMP/report.md"
+          fi

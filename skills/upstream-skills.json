@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "pstack",
+      "repo": "backnotprop/pstack",
+      "branch": "main",
+      "commit": "8dc8b6a4d148e04599f0f09ea5043e7a8f87a343",
+      "license": "LICENSE",
+      "skills": [
+        { "name": "architect", "path": "skills/architect" },
+        { "name": "arena", "path": "skills/arena" },
+        { "name": "benchmark-checklist", "path": "skills/benchmark-checklist" },
+        { "name": "blast-radius", "path": "skills/blast-radius" },
+        { "name": "correct", "path": "skills/correct" },
+        { "name": "create-verification-skill", "path": "skills/create-verification-skill" },
+        { "name": "figure-it-out", "path": "skills/figure-it-out" },
+        { "name": "how", "path": "skills/how" },
+        { "name": "in-your-own-words", "path": "skills/in-your-own-words" },
+        { "name": "interrogate", "path": "skills/interrogate" },
+        { "name": "maintain-verification-skill", "path": "skills/maintain-verification-skill" },
+        { "name": "principle-boundary-discipline", "path": "skills/principle-boundary-discipline" },
+        { "name": "principle-encode-lessons-in-structure", "path": "skills/principle-encode-lessons-in-structure" },
+        { "name": "principle-prove-it-works", "path": "skills/principle-prove-it-works" },
+        { "name": "principle-type-system-discipline", "path": "skills/principle-type-system-discipline" },
+        { "name": "show-me-your-work", "path": "skills/show-me-your-work" },
+        { "name": "statechart", "path": "skills/statechart" },
+        { "name": "tdd", "path": "skills/tdd" },
+        { "name": "typescript-best-practices", "path": "skills/typescript-best-practices" },
+        { "name": "unslop", "path": "skills/unslop" },
+        { "name": "why", "path": "skills/why" }
+      ]
+    },
+    {
+      "id": "mattpocock-skills",
+      "repo": "mattpocock/skills",
+      "branch": "main",
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "license": "LICENSE",
+      "skills": [
+        { "name": "codebase-design", "path": "skills/engineering/codebase-design" },
+        { "name": "diagnosing-bugs", "path": "skills/engineering/diagnosing-bugs" },
+        { "name": "domain-modeling", "path": "skills/engineering/domain-modeling" },
+        { "name": "grill-me", "path": "skills/productivity/grill-me" },
+        { "name": "grilling", "path": "skills/productivity/grilling" },
+        { "name": "handoff", "path": "skills/productivity/handoff" }
+      ]
+    }
+  ]
+}

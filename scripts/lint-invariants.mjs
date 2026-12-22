@@ -8,6 +8,7 @@ import { toolDefinitions } from '../tools/ue427/src/core/index.js';
 import { contents, recipes, readCatalog } from '../tools/ue427/src/reading/registry.mjs';
 import { BUILD_ID } from '../tools/ue427/src/contract/wire.mjs';
 import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../tools/ue427/src/build/ue427-static-check.mjs';
+import { DEFAULT_LOCK_PATH, extractReadmeExternalSkills, loadUpstreamSkillsLock } from './upstream-skills.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const errors = [];
@@ -164,6 +165,19 @@ for (const skillFile of skillFiles) {
     }
   }
   check(!/^whenToUse\s*:/m.test(text.split(/^---\s*$/m)[1] ?? ''), `${rel}: deprecated whenToUse frontmatter key`);
+}
+
+// 10. Upstream external skills lockfile matches skills/README.md index and stays disjoint from first-party skills.
+try {
+  const upstreamLock = loadUpstreamSkillsLock(DEFAULT_LOCK_PATH, expected);
+  const lockSkillNames = upstreamLock.sources.flatMap(source => source.skills.map(skill => skill.name)).sort();
+  const readmeSkillNames = extractReadmeExternalSkills(readFileSync(join(root, 'skills/README.md'), 'utf8'));
+  check(
+    JSON.stringify(readmeSkillNames) === JSON.stringify(lockSkillNames),
+    `skills/upstream-skills.json mismatch with skills/README.md (lock: ${lockSkillNames.join(', ')}; readme: ${readmeSkillNames.join(', ')})`
+  );
+} catch (error) {
+  errors.push(error.message);
 }
 
 if (errors.length > 0) {
