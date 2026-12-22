@@ -6,7 +6,7 @@
 
 ## 注册服务
 
-需要 Node.js 22.19+（22 系列）或 24+。推荐直接安装 `release` 分支上的唯一整体插件 `agent-playbook`（符合 Agent Plugins 1.0.0 规范）：插件内 `mcp.json` 通过 `node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs` 启动已打包全部 JavaScript 依赖的本地 stdio 服务（零 `node_modules`，无需 `npx` 或构建仓库），且默认不开启 `UE427_IPC`：
+需要 Node.js 22.19+（22 系列）或 24+。推荐直接安装 `release` 分支上的唯一整体插件 `agent-playbook`（符合 Agent Plugins 1.0.0 规范）：插件内 `mcp.json` 通过 `node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs` 启动已打包全部 JavaScript 依赖的本地 stdio 服务（零 `node_modules`，无需 `npx` 或构建仓库），默认允许连接运行中的 Editor（需要强制离线时设 `UE427_IPC=0`）：
 
 - **Antigravity**：
 
@@ -40,7 +40,7 @@
 | 服务进程环境变量 | 用途 |
 | --- | --- |
 | `UE427_ROOT` | 可选。指向已存在的本机 UE4.27 引擎安装目录，供 `ue427_bridge`（`check`）、`ue427_bridge_maintain`、`ue427_build`（`plan`）、`ue427_compile` 及实时读取的自动维护使用。支持 `engineRoot` 的操作优先用显式参数，其次用此变量，两者均省略时按 `.uproject` 的 `EngineAssociation` 查注册表。 |
-| `UE427_IPC` | 仅 `1` 允许访问 Editor。需要连接运行中的 Editor 时在 `env` 中增加 `"UE427_IPC": "1"`。 |
+| `UE427_IPC` | 默认开启实时 Editor 访问；设为 `0` 时强制离线并拒绝连接 Editor。 |
 | `UE427_MANIFEST` | 可选。指定时仅使用该静态清单（绝对路径）。未指定时按项目和会话查找[动态查询](#在当前编辑器会话授权查询)。 |
 | `UE427_ARTIFACT_ROOT` | 仅配合 `UE427_MANIFEST` 使用（绝对路径）。默认取清单父目录。 |
 
@@ -59,25 +59,17 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 | `ue427_build` | `true/false/true/false` | Allow | 只读 `plan`、`check`、`diagnose_log` |
 | `ue427_lookup` | `true/false/true/false` | Allow | 用 `project`、`session`、`requestId` 回查原请求状态和回执 |
 | `ue427_performance` | `true/false/true/false` | Allow | 离线性能证据 `verify` 或帧耗 CSV `summarize` |
-| `ue427_load` | `false/false/false/false` | Ask | 固定结构加载读（`blueprint.structure`、`data.structure`、`material.structure`）与蓝图 `graph` 发现 |
-| `ue427_screenshot` | `false/false/false/false` | Ask | 截图落盘（项目内绝对 PNG 路径，显式 `overwrite`） |
-| `ue427_edit` | `false/true/false/false` | Ask | 创建蓝图及四类内存批次（`batch`/`data_batch`/`material_batch`/`actor_batch`），不落盘 |
+| `ue427_load` | `true/false/false/false` | Allow | 固定结构加载读（`blueprint.structure`、`data.structure`、`material.structure`）与蓝图 `graph` 发现 |
+| `ue427_screenshot` | `true/false/false/false` | Allow | 截图落盘（项目内绝对 PNG 路径，显式 `overwrite`） |
+| `ue427_edit` | `true/false/false/false` | Allow | 创建蓝图及四类内存批次（`batch`/`data_batch`/`material_batch`/`actor_batch`），不落盘 |
 | `ue427_save` | `false/true/false/false` | Ask | 显式 `packages[]` 持久化保存，禁 PIE |
-| `ue427_play` | `false/true/false/true` | Ask | PIE 启停与 Automation 执行/停止 |
+| `ue427_play` | `true/false/false/false` | Allow | PIE 启停与 Automation 执行/停止 |
 | `ue427_compile` | `false/true/false/true` | Ask | 项目锁 UBT / Live Coding 编译（显式 `closeEditor`/`reopenEditor`） |
 | `ue427_bridge_maintain` | `false/true/false/true` | Ask | 桥接缓存 `prepare` 与引擎共享插件 `deploy`（禁 `closeEditor`） |
 | `ue427_native` | `false/true/false/true` | 始终 Ask | 原生 DLL 查询（`mode: "query"`）与动作（`mode: "action"`） |
 | `ue427_python` | `false/true/false/true` | 始终 Ask | 在启用 PythonScriptPlugin 的 Editor 内运行 Python（无沙箱） |
 
-> 升级提示：请检查宿主 Allow 规则，不要给 `ue427/*` 整体开启自动放行。若宿主中保留旧的独立 `ue427` stdio MCP 配置，请先禁用或移除，以免遮蔽插件自带的 `ue427` 服务；Codex 在 `approval_policy="on-request"` 下默认不会对 `destructiveHint: false` 的 `ue427_load` / `ue427_screenshot` 弹窗，请在 `~/.codex/config.toml` 中显式配置逐工具提示：
->
-> ```toml
-> [mcp_servers.ue427.tools.ue427_load]
-> approval_mode = "prompt"
->
-> [mcp_servers.ue427.tools.ue427_screenshot]
-> approval_mode = "prompt"
-> ```
+> 升级提示：请保留 5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）的调用前审批，不要给 `ue427/*` 整体开启自动放行；若宿主中保留旧的独立 `ue427` stdio MCP 配置，请先禁用或移除，以免遮蔽插件自带的 `ue427` 服务。
 
 ## 离线使用
 
@@ -241,9 +233,9 @@ node tools/ue427/dev/prepare-action.mjs --slot write.note --file tools/ue427/nat
 
 ## 连接 Editor 与确认操作
 
-1. 用 `ue427_bridge` 的 `check` 检查磁盘安装。访问 Editor 前先设置 `UE427_IPC=1`。用 `status` 或 `preflight` 核对项目、能力与会话，`verify` 核对已加载的桥。
+1. 用 `ue427_bridge` 的 `check` 检查磁盘安装。默认允许访问运行中的 Editor（仅在设置 `UE427_IPC=0` 时强制离线）。用 `status` 或 `preflight` 核对项目、能力与会话，`verify` 核对已加载的桥。
 2. 实时查询、编辑和运行控制带上项目与握手返回的 `session`。例如给 `ue427_search` 传 `{"action":"assets","packagePath":"/Game","project":"C:/Projects/Demo/Demo.uproject","session":"替换为本次握手返回的会话"}`。
-3. 宿主根据 16 个工具的拆分边界与 `ToolAnnotations` 在调用前审批。建议仅对 7 个只读/离线工具设置自动放行，`ue427_native` 与 `ue427_python` 保持每次确认。
+3. 宿主根据 16 个工具的拆分边界与 `ToolAnnotations` 在调用前审批。当前默认自动放行 11 个只读/日常开发工具，5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）保持调用前审批。
 
 `ue427_load` 的 `graph`、`blueprint.structure`、`data.structure` 和 `material.structure` 可能加载目标与依赖并触发 PostLoad 或回调。常驻对象 DLL 查询与原生动作统一走 `ue427_native`。`registry` 族和 `static_mesh` 禁用实时读取。
 
