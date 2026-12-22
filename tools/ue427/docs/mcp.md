@@ -69,7 +69,15 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 | `ue427_native` | `false/true/false/true` | 始终 Ask | 原生 DLL 查询（`mode: "query"`）与动作（`mode: "action"`） |
 | `ue427_python` | `false/true/false/true` | 始终 Ask | 在启用 PythonScriptPlugin 的 Editor 内运行 Python（无沙箱） |
 
-> 升级提示：请检查宿主 Allow 规则，不要给 `ue427/*` 整体开启自动放行。
+> 升级提示：请检查宿主 Allow 规则，不要给 `ue427/*` 整体开启自动放行。若宿主中保留旧的独立 `ue427` stdio MCP 配置，请先禁用或移除，以免遮蔽插件自带的 `ue427` 服务；Codex 在 `approval_policy="on-request"` 下默认不会对 `destructiveHint: false` 的 `ue427_load` / `ue427_screenshot` 弹窗，请在 `~/.codex/config.toml` 中显式配置逐工具提示：
+>
+> ```toml
+> [mcp_servers.ue427.tools.ue427_load]
+> approval_mode = "prompt"
+>
+> [mcp_servers.ue427.tools.ue427_screenshot]
+> approval_mode = "prompt"
+> ```
 
 ## 离线使用
 

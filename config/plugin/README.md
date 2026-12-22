@@ -30,4 +30,5 @@
 - MCP 服务默认离线运行（不连接 Editor）。
 - 需要连接运行中的 Editor 时，在宿主环境中显式设置 `UE427_IPC=1`；如需指定引擎路径，可设置 `UE427_ROOT`。
 - 工具清单、审批边界与恢复契约见 `plugins/agent-playbook/tools/ue427/docs/mcp.md`。
+- 若此前配置过独立 `ue427` stdio MCP 服务，安装插件前请先禁用或移除旧条目以免遮蔽；Codex 用户另需为 `ue427_load` / `ue427_screenshot` 设置 `approval_mode = "prompt"`（配置片段见上述 `mcp.md`）。
 - 第三方许可声明与改编说明见 `plugins/agent-playbook/THIRD-PARTY-LICENSES.txt`。
