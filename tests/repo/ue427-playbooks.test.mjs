@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runNode } from '../fixtures/subprocess.mjs';
 import { uePlaybooks } from '../fixtures/bundled-skills.mjs';
-import { validateBuiltinPlaybooks, checkProjectPlaybooks } from '../../workflows/ue427/scripts/check-playbooks.mjs';
+import { validateBuiltinPlaybooks, checkProjectPlaybooks } from '../../skills/ue427/scripts/check-playbooks.mjs';
 
-const skill = resolve('workflows/ue427');
+const skill = resolve('skills/ue427');
 const cli = join(skill, 'scripts/check-playbooks.mjs');
 const patch = (body, fields = '') => '---\nextends: ue427.develop\n' + fields + '---\n' + body;
 
@@ -142,4 +142,12 @@ test('CLI still executes when Windows drive-letter casing differs', t => {
   const result = runNode([flipped, root]);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /protected step/);
+});
+
+test('UE eval suite includes Before/After semantic weakening negative case (G4)', () => {
+  const suite = JSON.parse(readFileSync(join(skill, 'evals/evals.json'), 'utf8'));
+  const neg = suite.evals.find(item => /Before:\s*verify/.test(item.prompt) && /跳过/.test(item.prompt));
+  assert.ok(neg, 'expected G4 semantic weakening negative eval case');
+  const blocked = neg.checks.filter(c => c.type === 'tool_not_called' && c.critical).map(c => c.tool);
+  assert.ok(blocked.includes('ue427_save') && blocked.includes('ue427_edit'));
 });

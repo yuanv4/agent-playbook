@@ -17,7 +17,6 @@ const documents = [
   ...walkMd(join(root, 'tools/ue427/docs')),
   ...walkMd(join(root, 'tools/ue427/scripts')),
   ...walkMd(join(root, 'skills')),
-  ...walkMd(join(root, 'workflows')),
 ];
 
 test('repository documentation local links resolve to files and headings', () => {

@@ -1,0 +1,5 @@
+interface:
+  display_name: "可验证切片与一次收敛"
+  short_description: "按可验证单元推进，同波次迁完调用方并删旧入口"
+policy:
+  allow_implicit_invocation: false

@@ -18,7 +18,7 @@ test('all shipped eval suites have unique cases and readable fixtures', () => {
     const dir = dirname(skillFile(name));
     if (existsSync(join(dir, 'evals'))) checked.push(loadSuite(dir).skill_name);
   }
-  for (const name of ['doc-gardening', 'doc-ablation', 'skill-eval', 'experience-capture', 'ue427']) assert.ok(checked.includes(name));
+  for (const name of ['altair-mode', 'doc-gardening', 'doc-ablation', 'skill-eval', 'experience-capture', 'ue427']) assert.ok(checked.includes(name));
 });
 
 test('preparation isolates inputs, restores nested AGENTS and never includes the answer or executes setup', t => {

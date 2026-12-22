@@ -188,3 +188,11 @@ export function discoverSkills(roots = ['skills'], baseDir = repoRoot) {
   }
   return entries.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+export function extractReadmeIndexedSkills(readmeText) {
+  const names = new Set();
+  for (const match of readmeText.matchAll(/\[`([a-z0-9]+(?:-[a-z0-9]+)*)`\]\(\1\/SKILL\.md\)/g)) {
+    names.add(match[1]);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}

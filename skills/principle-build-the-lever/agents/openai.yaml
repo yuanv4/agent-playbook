@@ -1,0 +1,5 @@
+interface:
+  display_name: "造杠杆与结构固化"
+  short_description: "用可复跑脚本和结构约束替代手工与重复散文"
+policy:
+  allow_implicit_invocation: false

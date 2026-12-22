@@ -3,7 +3,7 @@ Agent Playbook includes distilled and adapted workflow, skill, and principle mat
 ========================================================================
 backnotprop/pstack @ 8dc8b6a4d148e04599f0f09ea5043e7a8f87a343
 Source: https://github.com/backnotprop/pstack
-Adaptation: Distilled and rewritten into Chinese /altair-mode playbooks, procedures, worker guidance, selected atomic skills, and 8 on-demand principle-* skills.
+Adaptation: Distilled and rewritten into Chinese /altair-mode (SKILL.md, worker.md, 8 playbooks, checkpoint-resume/delegation procedures, and typescript-best-practices reference), 5 manual atomic skills (benchmark-checklist, blast-radius, interrogate, tdd, technical-writing absorbing unslop), 8 on-demand principle-* skills, and selective absorption into experience-capture (correct), codebase-design (architect), and domain-modeling (statechart).
 License file: LICENSE
 ------------------------------------------------------------------------
 MIT License
@@ -31,7 +31,7 @@ SOFTWARE.
 ========================================================================
 mattpocock/skills @ 6634aff3416b6cd9cc6ac825ab68349096ff35eb
 Source: https://github.com/mattpocock/skills
-Adaptation: Retained and adapted codebase-design, domain-modeling, diagnosing-bugs, and grilling; absorbed handoff into /altair-mode checkpoint-resume procedure; retired grill-me alias.
+Adaptation: Retained and distilled into Chinese skills grilling (scoped to open decisions), codebase-design (absorbing architect), domain-modeling (absorbing statechart), and diagnosing-bugs; absorbed handoff into altair-mode/procedures/checkpoint-resume.md; retired grill-me alias.
 License file: LICENSE
 ------------------------------------------------------------------------
 MIT License

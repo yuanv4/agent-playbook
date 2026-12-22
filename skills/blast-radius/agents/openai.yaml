@@ -1,0 +1,5 @@
+interface:
+  display_name: "影响面核查"
+  short_description: "跳出 diff 核查隐蔽破坏并用实测证明核心安全前提"
+policy:
+  allow_implicit_invocation: false

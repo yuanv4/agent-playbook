@@ -9,7 +9,7 @@ import { discoverSkills, validateSkillDirectory } from './skill-discovery.mjs';
 export function buildPlugin({
   outputDir,
   configDir = join(repoRoot, 'config', 'plugin'),
-  skillsRoots = ['skills', 'workflows'],
+  skillsRoots = ['skills'],
 } = {}) {
   const target = assertFreshOutputDir(outputDir, '--output');
   const { plugin } = validateRepoPluginConfig(configDir);

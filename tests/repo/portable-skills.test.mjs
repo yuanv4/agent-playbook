@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, access } from 'node:fs/promises';
-import { parseSkillMarkdown } from '../../skills/catalog.mjs';
-import { allSkills, manualSkills, skillFile, skillRoot, uePlaybooks } from '../fixtures/bundled-skills.mjs';
+import { parseSkillMarkdown } from '../../scripts/skill-discovery.mjs';
+import { allSkills, altairPlaybooks, manualSkills, skillFile, uePlaybooks } from '../fixtures/bundled-skills.mjs';
 
 const root = new URL('../../', import.meta.url);
 
@@ -78,6 +78,8 @@ async function validateSkill(folder) {
   const directory = new URL('.', url);
   const text = await readFile(url, 'utf8');
   const name = validateMetadata(folder, text);
+  const parsed = parseSkillMarkdown(text);
+  assert.ok(parsed, `${folder}: parseSkillMarkdown failed`);
   const files = await filesUnder(directory);
   const runtimeFiles = files.filter(file => !file.startsWith('evals/'));
   const mdMap = new Map();
@@ -86,8 +88,8 @@ async function validateSkill(folder) {
       const resource = new URL(file, directory);
       const content = file === 'SKILL.md' ? text : await readFile(resource, 'utf8');
       assert.ok(content.length <= 8192, `${folder}: ${file} exceeds 8192 characters`);
-      if (skillRoot(folder) === 'workflows' && /^(playbooks|procedures)\//.test(file)) {
-        assert.ok(Buffer.byteLength(content) <= 8192, file);
+      if (/^(playbooks|procedures)\//.test(file)) {
+        assert.ok(Buffer.byteLength(content) <= 8192, `${folder}: ${file} exceeds 8192 bytes`);
       }
       mdMap.set(resource.href, { file, resource, content });
     }
@@ -111,7 +113,9 @@ async function validateSkill(folder) {
     }
   }
   validateInventory(folder, directory, runtimeFiles, reachable);
-  if (manualSkills.includes(folder)) {
+  const isManual = manualSkills.includes(folder);
+  assert.equal(!parsed.frontmatter.modelInvocable, isManual, `${folder}: manual invocation policy mismatch`);
+  if (isManual) {
     const yaml = await readFile(new URL('agents/openai.yaml', directory), 'utf8');
     assert.match(yaml, /allow_implicit_invocation:\s*false/, `${folder}: manual skill must set allow_implicit_invocation: false in agents/openai.yaml`);
   }
@@ -145,15 +149,16 @@ test('parseSkillMarkdown handles frontmatter flags and rejects invalid metadata'
 });
 
 test('portable skills have discoverable metadata, self-contained references, and static openai.yaml', async () => {
-  const files = [...await filesUnder(root, 'skills/'), ...await filesUnder(root, 'workflows/')];
+  const files = await filesUnder(root, 'skills/');
   const entries = files.filter(file => !file.includes('/evals/') && file.endsWith('/SKILL.md'));
   assert.deepEqual(entries.sort(), allSkills.map(skillFile).sort());
   await Promise.all(allSkills.map(validateSkill));
 });
 
-test('trigger examples cover each UE playbook with valid contrasting targets', async () => {
-  const cases = JSON.parse(await readFile(new URL('tests/fixtures/skill-trigger-cases.json', root), 'utf8'));
-  assert.deepEqual((await readdir(new URL('workflows/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md'));
+test('mode playbooks and UE trigger examples stay complete and valid', async () => {
+  const cases = JSON.parse(await readFile(new URL('skills/ue427/evals/skill-trigger-cases.json', root), 'utf8'));
+  assert.deepEqual((await readdir(new URL('skills/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md').sort());
+  assert.deepEqual((await readdir(new URL('skills/altair-mode/playbooks/', root))).sort(), altairPlaybooks.map(name => name + '.md').sort());
   validateCases(cases, new Set(uePlaybooks));
 });
 

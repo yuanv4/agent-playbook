@@ -1,0 +1,5 @@
+interface:
+  display_name: "降低阅读负担"
+  short_description: "先减后加，删冗余抽象并收敛最小必要改动"
+policy:
+  allow_implicit_invocation: false

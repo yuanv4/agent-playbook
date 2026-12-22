@@ -1,0 +1,5 @@
+interface:
+  display_name: "根治与证伪前提"
+  short_description: "在首个出错点根治；连败两次先证伪前提"
+policy:
+  allow_implicit_invocation: false

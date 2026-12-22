@@ -1,6 +1,7 @@
 ---
 name: worktree-cleanup
-description: 安全清理当前 Git worktree 及其本地分支。当用户完成开发任务、要求清理或收尾当前 worktree 时触发。
+description: 安全清理当前 Git worktree 及其本地分支。仅在用户显式调用或明确要求清理当前 worktree 时执行。
+disable-model-invocation: true
 ---
 
 # Worktree 收尾清理流程

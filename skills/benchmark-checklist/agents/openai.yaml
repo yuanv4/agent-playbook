@@ -1,0 +1,5 @@
+interface:
+  display_name: "性能基准核查清单"
+  short_description: "报告性能数据前核验瓶颈、上限、可重复性与真实工作"
+policy:
+  allow_implicit_invocation: false

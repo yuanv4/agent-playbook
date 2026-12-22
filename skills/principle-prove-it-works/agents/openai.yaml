@@ -1,0 +1,5 @@
+interface:
+  display_name: "真实证据与行为验收"
+  short_description: "用真实产物、行为测试与核实过的数字证明完成"
+policy:
+  allow_implicit_invocation: false
