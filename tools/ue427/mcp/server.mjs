@@ -1,4 +1,3 @@
-import { confirmStep, windowsQueryDialog } from './ue427/confirmation.mjs';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -23,12 +22,12 @@ if (UE427_ROOT !== undefined && UE427_ROOT !== '') {
   engineRoot = UE427_ROOT;
 }
 const server = new Server({ name: 'ue427', version: manifest.version }, { capabilities: { tools: {} } });
-const tools = toolDefinitions.map(({ name, description, parameters }) => ({ name, description, inputSchema: parameters }));
+const tools = toolDefinitions.map(({ name, description, parameters, annotations }) => ({ name, description, inputSchema: parameters, annotations }));
 const ajv = new Ajv({ strict: false, ownProperties: true, discriminator: true });
 const validators = new Map(tools.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
 
 server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
-server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, requestId }) => {
+server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) => {
   const validate = validators.get(params.name);
   const args = params.arguments ?? {};
   const result = (text, isError) => ({ content: [{ type: 'text', text }], isError });
@@ -43,8 +42,6 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal, req
   }
   const { json, category } = await callTool(params.name, args, {
     engineRoot, signal, ipc: UE427_IPC === '1', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
-    confirm: (scope, stepSignal) => confirmStep(server, scope, stepSignal, requestId,
-      process.env.UE427_QUERY_DIALOG === 'windows' ? windowsQueryDialog : undefined),
   });
   return result(json, category !== 'ok');
 });

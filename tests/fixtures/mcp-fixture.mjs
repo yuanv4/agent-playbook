@@ -12,7 +12,7 @@ export function fixture(t, defaults) {
   writeFileSync(project, '{}');
   const disk = { outcome: 'checked', installed: 'current_unverified', pluginEnabled: true, editorCount: 1, conflicts: [] };
   const ready = { status: 'ready', build_id: BUILD_ID, project, session: 's', capabilities: [...BASE_CAPABILITIES, 'cpp_query_v1', ...Object.values(OPERATION_CAPABILITIES)] };
-  const calls = [], phases = [];
+  const calls = [];
   const deps = {
     manageBridge(args) { calls.push(args.action); return disk; },
     editorRequest(request) {
@@ -20,7 +20,6 @@ export function fixture(t, defaults) {
       const report = request.operation === 'status' ? ready : { status: 'ok', session: 's', project, request_id: 'r' };
       return { report, receiptPath: 'simulated.json', elapsedMs: 1 };
     },
-    confirm({ phase }) { phases.push(phase); return true; },
   };
   async function invoke(name, args, status = 'ok', options) {
     const { json, category } = await callTool(name, { project, ...args }, { root: dir, ...defaults, ...deps, ...options });
@@ -29,5 +28,5 @@ export function fixture(t, defaults) {
     assert.equal(body.ok, status === 'ok');
     return body;
   }
-  return { project, dir, disk, ready, deps, calls, phases, invoke };
+  return { project, dir, disk, ready, deps, calls, invoke };
 }

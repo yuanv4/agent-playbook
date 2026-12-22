@@ -7,7 +7,7 @@ import { fixture } from '../fixtures/mcp-fixture.mjs';
 import { installTransport } from '../fixtures/support-v2-transport.mjs';
 
 async function invoke(root, name, args, expected = 'ok', options) {
-  const { category, json } = await callTool(name, args, { root, ipc: true, confirm: () => true, ...options });
+  const { category, json } = await callTool(name, args, { root, ipc: true, ...options });
   assert.equal(category, expected, json);
   return JSON.parse(json);
 }
@@ -35,7 +35,7 @@ test('simulated Editor retains PIE and Automation runs across independent tool c
     const start = section === 'pie' ? { action: 'pie_start' } : { action: 'automation_run', tests: ['Fixture.Test'] };
     const before = await invoke(dir, 'ue427_play', { ...editor, ...start });
     const id = before.result.report[section].run_id;
-    const observed = await invoke(dir, 'ue427_play', { ...editor, action: section + '_status' });
+    const observed = await invoke(dir, 'ue427_inspect_runtime', { ...editor, action: section + '_status' });
     assert.equal(observed.result.report[section].run_id, id);
     const stop = { ...editor, action: section + '_stop' };
     await invoke(dir, 'ue427_play', { ...stop, run_id: 'wrong' }, 'failed');
@@ -56,8 +56,8 @@ test('published save times out without a replay, then a subsequent call retrieve
     if (req.operation === 'status') return ready;
     saves.push(req);
   });
-  const args = { action: 'save', project, session: 's', packages: ['/Game/Fixture'] };
-  const { error } = await invoke(dir, 'ue427_edit', args, 'unknown', { timeout: 700 });
+  const args = { project, session: 's', packages: ['/Game/Fixture'] };
+  const { error } = await invoke(dir, 'ue427_save', args, 'unknown', { timeout: 700 });
   assert.equal(saves.length, 1);
   assert.equal(error.requestId, saves[0].request_id);
   assert.equal(error.recovery.outcome, 'unknown');
@@ -83,7 +83,7 @@ test('cancelling after submission retains the request ID and does not submit ano
     saves.push(req.request_id);
     controller.abort();
   });
-  const result = await invoke('ue427_edit', { action: 'save', session: 's', packages: ['/Game/Fixture'] }, 'unknown', { ipc: true });
+  const result = await invoke('ue427_save', { session: 's', packages: ['/Game/Fixture'] }, 'unknown', { ipc: true });
   assert.deepEqual(saves, [result.error.requestId]);
   assert.equal(result.error.code, 'cancelled');
   assert.equal(result.error.recovery.outcome, 'unknown');

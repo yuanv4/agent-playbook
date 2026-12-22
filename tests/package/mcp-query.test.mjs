@@ -15,10 +15,9 @@ import { installTransport } from '../fixtures/support-v2-transport.mjs';
 const sdk = createRequire(new URL('../../tools/ue427/mcp/package.json', import.meta.url));
 const { Client } = sdk('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = sdk('@modelcontextprotocol/sdk/client/stdio.js');
-const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');
 const digest = data => createHash('sha256').update(data).digest('hex');
 
-test('packaged stdio service stages once after consent and reuses Editor trust from a second host', async t => {
+test('packaged stdio service stages once via ue427_native without elicitation and reuses Editor trust from a second host', async t => {
   const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-stdio-')));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const archive = join(buildRoot, 'dist/mcp');
@@ -62,27 +61,20 @@ test('packaged stdio service stages once after consent and reuses Editor trust f
     const result = domainReport({ ...req, ...req.parameters });
     return queryEnvelope(req, { ...result, request_id: req.request_id });
   });
-  const prompts = [];
   async function read(name, withCandidate) {
-    const client = new Client({ name, version: '1' }, { capabilities: withCandidate ? { elicitation: { form: {} } } : {} });
-    if (withCandidate) client.setRequestHandler(ElicitRequestSchema, ({ params }) => {
-      prompts.push(params.message);
-      return { action: 'accept', content: { approve: true } };
-    });
+    const client = new Client({ name, version: '1' }, { capabilities: {} });
     const fixture = new URL('../fixtures/mock-editor-process.mjs', import.meta.url);
     const transport = new StdioClientTransport({ command: process.execPath, cwd,
       args: ['--import', fixture.href, join(archive, 'bin/server.mjs')],
       env: { UE427_ROOT: engine, UE427_IPC: '1', LOCALAPPDATA: cwd, SystemRoot: process.env.SystemRoot } });
     try {
       await client.connect(transport);
-      const res = await client.callTool({ name: 'ue427_read', arguments: { project, session,
+      const res = await client.callTool({ name: 'ue427_native', arguments: { mode: 'query', project, session,
         content: 'widget.tree', target: '/Game/W', ...(withCandidate ? { queryCandidate: candidate } : {}) } });
       assert.equal(res.isError, false, res.content[0].text.slice(0, 2000));
     } finally { await transport.close(); }
   }
   await read('first-host', true);
-  assert.equal(prompts.length, 1);
-  assert.ok(prompts[0].includes(digest('fixture image')));
   assert.deepEqual(readdirSync(approvals), []);
   await read('second-host', false);
   assert.equal(requests.length, 2);

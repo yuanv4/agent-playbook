@@ -32,8 +32,8 @@ for (const build of oldBuilds) test('old bridge permits diagnostics only over tr
   await invoke('ue427_bridge', { action: 'status' }, 'unavailable', options);
   await invoke('ue427_search', { action: 'assets', session: 's', packagePath: '/Game' }, 'failed', options);
   await invoke('ue427_inspect_runtime', { action: 'state', session: 's' }, 'failed', options);
-  await invoke('ue427_inspect_runtime', { action: 'screenshot', session: 's', output_path: join(dir, 'test.png') }, 'failed', options);
-  await invoke('ue427_edit', { action: 'save', session: 's', packages: ['/Game/Test'] }, 'failed', options);
+  await invoke('ue427_screenshot', { session: 's', output_path: join(dir, 'test.png') }, 'failed', options);
+  await invoke('ue427_save', { session: 's', packages: ['/Game/Test'] }, 'failed', options);
   assert.deepEqual(published, Array(7).fill('status'));
   disk.installed = 'outdated_or_incompatible';
   const status = await invoke('ue427_bridge', { action: 'status' }, 'unavailable', options);
@@ -83,16 +83,16 @@ test('approved query requires current artifact, disk, handshake and receipt agre
   assert.equal(stale.result.recovery.suggestedCall.content, 'blueprint.structure');
   assert.deepEqual(calls, []);
   writeFileSync(path, image);
-  const { result } = await invoke('ue427_read', args, 'ok', options);
+  const { result } = await invoke('ue427_native', { mode: 'query', ...args }, 'ok', options);
   assert.equal(result.source.build, build);
   assert.deepEqual(calls.splice(0), ['check', 'status', 'query']);
   for (const old of oldBuilds) {
     approve(old);
-    await invoke('ue427_read', args, 'unavailable', options);
+    await invoke('ue427_native', { mode: 'query', ...args }, 'unavailable', options);
     assert.deepEqual(calls, []);
     approve(build);
     ready.build_id = old;
-    await invoke('ue427_read', args, 'unavailable', options);
+    await invoke('ue427_native', { mode: 'query', ...args }, 'unavailable', options);
     assert.deepEqual(calls.splice(0), ['check', 'status']);
   }
 });
@@ -119,8 +119,8 @@ test('Read-only operations require a fresh matching session and the expected cap
   const { invoke, calls, ready } = fixture(t);
   for (const [name, args] of [
     ['ue427_search', { action: 'assets', packagePath: '/Game' }],
-    ['ue427_play', { action: 'pie_status' }],
-    ['ue427_play', { action: 'automation_list' }],
+    ['ue427_inspect_runtime', { action: 'pie_status' }],
+    ['ue427_inspect_runtime', { action: 'automation_list' }],
     ['ue427_inspect_runtime', { action: 'state' }],
     ['ue427_inspect_runtime', { action: 'logs', cursor: 0 }],
   ]) {
@@ -146,17 +146,17 @@ test('Live reads require exactly one pinned compiled artifact and reject offline
   const file = join(dir, 'manifest.json');
   const options = { ipc: true, manifest: file };
   const write = entries => writeFileSync(file, JSON.stringify({ schema: 'ue427-query-artifacts-v1', entries }));
-  assert.equal((await invoke('ue427_read', args, 'unavailable', { ipc: true })).code, 'query_artifact_unavailable');
-  await invoke('ue427_read', { ...args, content: 'static_mesh' }, 'invalid', { ipc: true });
-  await invoke('ue427_read', args, 'unavailable', options);
+  assert.equal((await invoke('ue427_native', { mode: 'query', ...args }, 'unavailable', { ipc: true })).code, 'query_artifact_unavailable');
+  await invoke('ue427_native', { mode: 'query', ...args, content: 'static_mesh' }, 'invalid', { ipc: true });
+  await invoke('ue427_native', { mode: 'query', ...args }, 'unavailable', options);
   const image = 'non-executable test fixture';
   const entry = { ...queryArtifact, path, sha256: createHash('sha256').update(image).digest('hex'), session: 's', recipeId, queryHash, maxDurationMs: 10, maxOutputBytes: 4096, approvedImports: [] };
   write([entry]);
-  await invoke('ue427_read', args, 'unavailable', options);
+  await invoke('ue427_native', { mode: 'query', ...args }, 'unavailable', options);
   writeFileSync(path, image);
   for (const entries of [[], [entry, entry], [{ ...entry, session: 'old' }], [{ ...entry, bridge: 'old' }], [{ ...entry, maxOutputBytes: 1 }], [{ ...entry, sha256: '0'.repeat(64) }]]) {
     write(entries);
-    await invoke('ue427_read', args, 'unavailable', options);
+    await invoke('ue427_native', { mode: 'query', ...args }, 'unavailable', options);
   }
   assert.deepEqual(calls, []);
   const original = deps.editorRequest;
@@ -166,7 +166,7 @@ test('Live reads require exactly one pinned compiled artifact and reject offline
     return value;
   };
   write([entry]);
-  const { result } = await invoke('ue427_read', args, 'ok', options);
+  const { result } = await invoke('ue427_native', { mode: 'query', ...args }, 'ok', options);
   assert.equal(result.source.project, project);
   assert.equal(result.source.requestId, 'test');
   assert.deepEqual(calls, ['check', 'status', 'query']);
@@ -195,7 +195,7 @@ test('independent lookups retrieve only the original request across a session ch
 
 test('Invalid or relative manifest path in no-root mode emits uniform query_artifact_mismatch diagnostic', async t => {
   const { project, ready, disk } = fixture(t);
-  const res = await callTool('ue427_read', { project, session: 's', content: 'blueprint', target: '/Game/Test' }, {
+  const res = await callTool('ue427_native', { mode: 'query', project, session: 's', content: 'blueprint', target: '/Game/Test' }, {
     ipc: true,
     manifest: 'relative-manifest.json',
     manageBridge: () => disk,

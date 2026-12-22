@@ -33,7 +33,7 @@ async function sessionFixture(t) {
   return { ...f, stage, build, args, root, path, candidate };
 }
 
-test('staging only handshakes, yields a reviewable exact pin and leaves authorization to first use', async t => {
+test('staging only handshakes, yields a reviewable exact pin and grants on first native use', async t => {
   const { stage, args, root, invoke, calls, ready, deps, dir } = await sessionFixture(t);
   const result = await stage();
   const { queryHash, sha256 } = result.entry;
@@ -57,7 +57,7 @@ test('staging only handshakes, yields a reviewable exact pin and leaves authoriz
     }
     return original(request);
   };
-  const rejected = await invoke('ue427_read', args, 'failed', { ipc: true, approvalBase: join(dir, 'approvals') });
+  const rejected = await invoke('ue427_native', { mode: 'query', ...args }, 'failed', { ipc: true, approvalBase: join(dir, 'approvals') });
   assert.match(rejected.result.recovery.nextAction, /host/);
   assert.deepEqual(calls, ['status', 'check', 'status', 'status', 'query']);
   assert.equal(rejected.result.recovery.automaticRetry, false);
@@ -147,16 +147,15 @@ async function hostFixture(t) {
       return response;
     } finally { await cleanup?.(); }
   };
-  const read = (input = {}, status = 'ok', options = {}) => invoke('ue427_read', { ...args, ...input }, status, { ipc: true, approvalBase, ...options });
+  const read = (input = {}, status = 'ok', options = {}) => invoke('ue427_native', { mode: 'query', ...args, ...input }, status, { ipc: true, approvalBase, ...options });
   return { ...f, read, fresh: { queryCandidate: candidate }, grants, folder };
 }
 
-test('host approves one image once, then another client can reuse it in the same Editor session', async t => {
-  const { read, fresh, grants, phases, folder, ready, calls } = await hostFixture(t);
+test('native query issues one grant per pin and reuses the pin across calls in the same Editor session', async t => {
+  const { read, fresh, grants, folder, ready, calls } = await hostFixture(t);
   await read(fresh);
-  await read(fresh, 'ok', { confirm: assert.fail });
-  await read({}, 'ok', { confirm: undefined });
-  assert.deepEqual(phases, ['query.native']);
+  await read(fresh);
+  await read({});
   assert.equal(grants.length, 1);
   assert.deepEqual(await readdir(folder), []);
   assert.equal(calls.filter(op => op === 'query').length, 3);
@@ -168,22 +167,21 @@ test('host approves one image once, then another client can reuse it in the same
   assert.deepEqual(await readdir(folder), []);
 });
 
-for (const outcome of ['ok', 'failed', 'cancelled', 'denied']) test('concurrent query waits for the pin, not the first read outcome: ' + outcome, async t => {
+for (const outcome of ['ok', 'failed', 'cancelled']) test('concurrent query waits for the pin, not the first read outcome: ' + outcome, async t => {
   const { read, fresh, deps, calls, grants } = await hostFixture(t);
-  const confirmation = Promise.withResolvers();
   const started = Promise.withResolvers();
-  let prompts = 0;
-  deps.confirm = () => {
-    prompts++;
-    started.resolve();
-    return confirmation.promise;
-  };
+  const resume = Promise.withResolvers();
   const original = deps.editorRequest;
+  let held = false;
   const first = read({ ...fresh, target: '/Game/A' }, outcome, {
     async editorRequest(request, context) {
+      if (request.operation === 'query' && !held) {
+        held = true;
+        started.resolve();
+        await resume.promise;
+      }
       const result = await original(request, context);
       if (request.operation === 'query' && outcome !== 'ok') {
-        // The Editor pinned the image but /Game/A failed or its caller cancelled.
         throw Object.assign(new Error('first read only'), {
           code: outcome === 'failed' ? 'asset_unavailable' : outcome, requestId: 'only-A', receiptPath: 'A.json',
         });
@@ -192,22 +190,19 @@ for (const outcome of ['ok', 'failed', 'cancelled', 'denied']) test('concurrent 
     },
   });
   await started.promise;
-  let handshakes = 0;
-  deps.editorRequest = (request, context) => {
-    if (request.operation === 'status' && ++handshakes === 2) setImmediate(() => confirmation.resolve(outcome !== 'denied'));
-    if (request.operation === 'query') assert.equal(request.asset, '/Game/B');
-    return original(request, context);
-  };
-  const [, second] = await Promise.all([first, read({ ...fresh, target: '/Game/B' }, outcome === 'denied' ? 'denied' : 'ok')]);
-  assert.equal(prompts, 1);
-  assert.equal(grants.length, outcome === 'denied' ? 0 : 1);
-  assert.equal(calls.filter(op => op === 'query').length, outcome === 'denied' ? 0 : 2);
+  const secondPromise = read({ ...fresh, target: '/Game/B' }, 'ok');
+  // Let the second caller reach the concurrent waiter before releasing the first.
+  await new Promise(resolve => setTimeout(resolve, 25));
+  resume.resolve();
+  const [, second] = await Promise.all([first, secondPromise]);
+  assert.equal(grants.length, 1);
+  assert.equal(calls.filter(op => op === 'query').length, 2);
   assert.doesNotMatch(JSON.stringify(second), /only-A|A\.json|first read only/);
-  if (outcome !== 'denied') assert.match(second.result.source.asset, /^\/Game\/B/);
+  assert.match(second.result.source.asset, /^\/Game\/B/);
 });
 
 test('a delayed preflight reuses the exact pin published after candidate planning', async t => {
-  const { read, fresh, deps, phases, grants, calls } = await hostFixture(t);
+  const { read, fresh, deps, grants, calls } = await hostFixture(t);
   const planned = Promise.withResolvers();
   const resume = Promise.withResolvers();
   const delayed = read({ ...fresh, target: '/Game/B' }, 'ok', {
@@ -222,13 +217,12 @@ test('a delayed preflight reuses the exact pin published after candidate plannin
   finally { resume.resolve(); }
   const second = await delayed;
   assert.match(second.result.source.asset, /^\/Game\/B/);
-  assert.deepEqual(phases, ['query.native']);
   assert.equal(grants.length, 1);
   assert.equal(calls.filter(op => op === 'query').length, 2);
 });
 
 test('a pinned candidate must still match the manifest bytes and image after preflight', async t => {
-  const { read, fresh, grants, calls, root, deps, phases } = await hostFixture(t);
+  const { read, fresh, grants, calls, root, deps } = await hostFixture(t);
   await read(fresh);
   const manifest = join(root, grants[0].queryHash + '.json');
   const original = await readFile(manifest, 'utf8');
@@ -243,98 +237,87 @@ test('a pinned candidate must still match the manifest bytes and image after pre
   await writeFile(image, 'modified image');
   const result = await read(fresh, 'unavailable');
   assert.equal(result.code, 'query_artifact_mismatch');
-  assert.deepEqual(phases, ['query.native']);
   assert.equal(grants.length, 1);
   assert.equal(calls.filter(op => op === 'query').length, 1);
 });
 
-test('restoring a missing manifest for a pinned candidate still requires confirmation', async t => {
-  const { read, fresh, grants, root, phases } = await hostFixture(t);
+test('restoring a missing manifest for a pinned candidate re-stages and issues a fresh grant', async t => {
+  const { read, fresh, grants, root } = await hostFixture(t);
   await read(fresh);
   const { queryHash, manifestSha256 } = grants[0];
   const manifest = join(root, queryHash + '.json');
   await unlink(manifest);
-  await read(fresh, 'denied', { confirm: () => false });
-  await assert.rejects(access(manifest), { code: 'ENOENT' });
   await read(fresh);
-  assert.deepEqual(phases, ['query.native', 'query.native']);
   assert.equal(grants.length, 2);
   assert.equal(digest(await readFile(manifest)), manifestSha256);
 });
 
-test('aborting a waiter leaves the original native query decision active', async t => {
+test('aborting a waiter leaves the original native query staging active', async t => {
   const { read, fresh, deps, grants, calls } = await hostFixture(t);
   const started = Promise.withResolvers();
-  const decision = Promise.withResolvers();
-  const first = read(fresh, 'ok', { confirm() { started.resolve(); return decision.promise; } });
+  const release = Promise.withResolvers();
+  const original = deps.editorRequest;
+  let held = false;
+  const first = read({ ...fresh, target: '/Game/A' }, 'ok', {
+    async editorRequest(request, context) {
+      if (request.operation === 'query' && !held) {
+        held = true;
+        started.resolve();
+        await release.promise;
+      }
+      return original(request, context);
+    },
+  });
   await started.promise;
   const abort = new AbortController();
-  let handshakes = 0;
-  try {
-    await read({ ...fresh, target: '/Game/B' }, 'cancelled', {
-      signal: abort.signal,
-      editorRequest(request, context) {
-        if (request.operation === 'status' && ++handshakes === 2) setImmediate(() => abort.abort());
-        return deps.editorRequest(request, context);
-      },
-    });
-    assert.equal(grants.length, 0);
-  } finally { decision.resolve(true); }
+  const waiter = read({ ...fresh, target: '/Game/B' }, 'cancelled', { signal: abort.signal });
+  setTimeout(() => abort.abort(), 15);
+  await waiter;
+  release.resolve();
   await first;
   assert.equal(grants.length, 1);
   assert.equal(calls.filter(op => op === 'query').length, 1);
 });
 
-test('decline and cancellation leave no files, no grant and no published query', async t => {
-  const { read, fresh, calls, root, path, folder } = await hostFixture(t);
-  const scopes = [];
-  const denied = await read(fresh, 'denied', { confirm: scope => { scopes.push(scope); return false; } });
-  assert.equal(denied.result.recovery.automaticRetry, false);
-  assert.equal(relative(scopes[0].image, path), '');
-  assert.equal(scopes[0].staging, true);
-  const failure = await read(fresh, 'denied', { confirm: () => { throw new Error('disconnected'); } });
-  assert.equal(failure.result.recovery.automaticRetry, false);
-  const abort = new AbortController();
-  await read(fresh, 'cancelled', { signal: abort.signal, confirm: () => {
-    abort.abort();
-    return new Promise(() => {});
-  } });
-  assert.equal(calls.includes('query'), false);
-  for (const dir of [root, folder]) await assert.rejects(access(dir), { code: 'ENOENT' });
-});
-
-test('declining replacement preserves the prior image and decision, accepting binds both pins', async t => {
+test('replacement binds both previousPin and new manifestSha256 and retains old image', async t => {
   const { read, fresh, build, grants, root, folder } = await hostFixture(t);
   await read(fresh);
   const { queryHash, manifestSha256 } = grants[0];
   await build('replacement');
-  let replacement;
-  await read(fresh, 'denied', { confirm: scope => { replacement = scope; return false; } });
-  assert.equal(replacement.replacing, true);
-  assert.equal(digest(await readFile(join(root, queryHash + '.json'))), manifestSha256);
-  await read({}, 'ok', { confirm: assert.fail });
   await read(fresh);
   assert.equal(grants.length, 2);
   assert.equal(grants[1].previousPin, manifestSha256);
-  assert.equal(grants[1].manifestSha256, replacement.manifestSha256);
   assert.notEqual(grants[1].manifestSha256, manifestSha256);
+  assert.equal(digest(await readFile(join(root, queryHash + '.json'))), grants[1].manifestSha256);
   assert.deepEqual(await readdir(folder), []);
 });
 
-test('a revocation or a manifest change during confirmation prevents publication', async t => {
-  const { read, fresh, stage, calls, ready, root } = await hostFixture(t);
-  await read(fresh, 'denied', { confirm: () => { ready.query_trust.epoch = 'c'.repeat(32); return true; } });
+test('a revocation or a manifest change during staging prevents publication', async t => {
+  const { read, fresh, stage, calls, ready, root, deps } = await hostFixture(t);
+  const original = deps.editorRequest;
+  let statusCount = 0;
+  await read(fresh, 'denied', {
+    editorRequest(request, context) {
+      if (request.operation === 'status' && ++statusCount === 3) ready.query_trust.epoch = 'c'.repeat(32);
+      return original(request, context);
+    },
+  });
   await assert.rejects(access(root), { code: 'ENOENT' });
   const { manifest } = await stage();
-  await read({}, 'denied', { confirm: async () => {
-    await writeFile(manifest, (await readFile(manifest, 'utf8')) + ' ');
-    return true;
-  } });
+  let stageStatus = 0;
+  await read({}, 'denied', {
+    async editorRequest(request, context) {
+      if (request.operation === 'status' && ++stageStatus === 2) {
+        await writeFile(manifest, (await readFile(manifest, 'utf8')) + ' ');
+      }
+      return original(request, context);
+    },
+  });
   assert.equal(calls.includes('query'), false);
 });
 
 test('malformed query roots are runtime or approval failures, never bad caller arguments', async t => {
-  const { read, fresh, stage, ready, grants, phases } = await hostFixture(t);
+  const { read, fresh, stage, ready, grants } = await hostFixture(t);
   await stage();
   for (const root of [undefined, 7, 'relative/path']) {
     ready.query_trust.root = root;
@@ -342,11 +325,10 @@ test('malformed query roots are runtime or approval failures, never bad caller a
     assert.equal((await read({}, 'denied')).code, 'approval_denied');
   }
   assert.deepEqual(grants, []);
-  assert.deepEqual(phases, []);
 });
 
 test('candidate scope excludes offline reads, fixed reads, static manifests and tool-provided consent', async t => {
-  const { read, fresh, dir, calls, ready, phases } = await hostFixture(t);
+  const { read, fresh, dir, calls, ready } = await hostFixture(t);
   for (const input of [{ action: 'discover' }, { action: 'validate_query' }, { content: 'blueprint.structure' },
     { content: 'data.structure' }, { content: 'material.structure' }, { approve: true }, { queryCandidate: 'relative.json' }]) {
     await read({ ...fresh, ...input }, 'invalid');
@@ -355,6 +337,5 @@ test('candidate scope excludes offline reads, fixed reads, static manifests and 
   assert.deepEqual(calls, []);
   delete ready.query_trust;
   assert.equal((await read(fresh, 'unavailable')).code, 'runtime_mismatch');
-  assert.deepEqual(phases, []);
   assert.equal(calls.includes('query'), false);
 });

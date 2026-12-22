@@ -30,16 +30,22 @@ if (!spec) {
 }
 
 const EXPECTED_TOOLS = [
-  'ue427_bridge',
-  'ue427_search',
   'ue427_read',
-  'ue427_edit',
+  'ue427_search',
   'ue427_inspect_runtime',
-  'ue427_play',
-  'ue427_python',
+  'ue427_bridge',
   'ue427_build',
   'ue427_lookup',
   'ue427_performance',
+  'ue427_load',
+  'ue427_screenshot',
+  'ue427_edit',
+  'ue427_save',
+  'ue427_play',
+  'ue427_compile',
+  'ue427_bridge_maintain',
+  'ue427_native',
+  'ue427_python',
 ]
 
 const sdk = createRequire(new URL('../../tools/ue427/mcp/package.json', import.meta.url))
@@ -85,6 +91,11 @@ try {
     tools.map(tool => tool.name).sort(),
     [...EXPECTED_TOOLS].sort(),
   )
+  for (const tool of tools) {
+    for (const field of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']) {
+      assert.equal(typeof tool.annotations?.[field], 'boolean', `${tool.name} missing boolean annotations.${field}`)
+    }
+  }
   toolCount = tools.length
   const response = await client.callTool({ name: 'ue427_read', arguments: { action: 'discover' } })
   assert.notEqual(response.isError, true, response.content?.[0]?.text ?? 'ue427_read discover failed')

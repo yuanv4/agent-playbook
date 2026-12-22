@@ -14,7 +14,6 @@ const manifest = JSON.parse(readFileSync(join(archive, 'package.json'), 'utf8'))
 const sdk = createRequire(new URL('../../tools/ue427/mcp/package.json', import.meta.url));
 const { Client } = sdk('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = sdk('@modelcontextprotocol/sdk/client/stdio.js');
-const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');
 
 test('the standalone MCP archive serves tools over stdio offline and against a simulated Editor without host dependencies', async t => {
   const npmCli = process.env.npm_execpath;
@@ -88,36 +87,29 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   });
   await installTransport(t, project2, 'example2', () => ({ status: 'ready', build_id: BUILD_ID, capabilities }));
 
-  const client = new Client({ name: 'test', version: '1' }, { capabilities: { elicitation: { form: {} } } });
-  const prompts = [];
-  const cancel = new AbortController();
-  const decisions = [
-    { action: 'decline' },
-    { action: 'accept', content: { approve: false } },
-    { action: 'accept', content: { approve: true } },
-  ];
-  client.setRequestHandler(ElicitRequestSchema, ({ params }) => {
-    const decision = decisions[prompts.length];
-    prompts.push(params.message);
-    if (decision) return decision;
-    cancel.abort(new Error('cancel pending confirmation'));
-    return { action: 'decline' };
-  });
+  const client = new Client({ name: 'test', version: '1' }, { capabilities: {} });
   transport = new StdioClientTransport({ command: process.execPath, args: [join(installed, manifest.main)], cwd,
     env: { ...env, UE427_ROOT: engineRoot, UE427_IPC: '1', NODE_OPTIONS: '--no-global-search-paths' } });
   await client.connect(transport, { timeout: 10000 });
   const { tools } = await client.listTools();
-  assert.equal(new Set(tools.map(tool => tool.name)).size, 10);
+  assert.equal(new Set(tools.map(tool => tool.name)).size, 16);
+  for (const tool of tools) {
+    for (const field of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']) {
+      assert.equal(typeof tool.annotations?.[field], 'boolean', `${tool.name} missing annotations.${field}`);
+    }
+  }
   const bridge = tools.find(tool => tool.name === 'ue427_bridge');
   assert.equal(Object.hasOwn(bridge.inputSchema.properties, 'closeEditor'), false);
-  for (const reqName of ['ue427_search', 'ue427_inspect_runtime', 'ue427_edit', 'ue427_play', 'ue427_python', 'ue427_bridge', 'ue427_lookup']) {
+  for (const reqName of ['ue427_search', 'ue427_inspect_runtime', 'ue427_edit', 'ue427_play', 'ue427_python', 'ue427_bridge', 'ue427_lookup', 'ue427_load', 'ue427_screenshot', 'ue427_save', 'ue427_compile', 'ue427_bridge_maintain', 'ue427_native']) {
     const def = tools.find(tool => tool.name === reqName);
     assert.ok(def.inputSchema.required?.includes('project'), `${reqName} must require project in tools/list`);
   }
   const readDef = tools.find(tool => tool.name === 'ue427_read');
-  assert.equal(readDef.inputSchema.properties.queryCandidate.type, 'string');
+  assert.equal(readDef.inputSchema.properties.queryCandidate, undefined);
   assert.equal(readDef.inputSchema.properties.approve, undefined);
   assert.ok(!readDef.inputSchema.required?.includes('project'));
+  const nativeDef = tools.find(tool => tool.name === 'ue427_native');
+  assert.equal(nativeDef.inputSchema.properties.queryCandidate.type, 'string');
   const inspectRuntime = tools.find(tool => tool.name === 'ue427_inspect_runtime');
   assert.doesNotMatch(inspectRuntime.description, /\binline\b/i);
   const invoke = async (name, args, isError = false) => {
@@ -151,7 +143,6 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.match(invalidMap.content[0].text, /operations\/0\/type.*valueType/);
   assert.doesNotMatch(invalidMap.content[0].text, /expectedModule/);
   assert.deepEqual(operations, []);
-  assert.deepEqual(prompts, []);
   const invalid = await client.callTool({ name: 'ue427_read', arguments: { action: 'discover', ipc: true } });
   assert.equal(invalid.isError, true);
   const missingProject = await client.callTool({ name: 'ue427_bridge', arguments: { action: 'preflight' } });
@@ -164,35 +155,15 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   const engineCheck = await invoke('ue427_bridge', { action: 'check', project }, true);
   assert.equal(engineCheck.result.errorCode, 'invalid_engine');
   assert.match(engineCheck.result.error, /UE4Editor\.exe/);
-  const missing = await invoke('ue427_read', { project, content: 'widget.tree', target: '/Game/Test', session: 'example' }, true);
+  const missing = await invoke('ue427_native', { mode: 'query', project, content: 'widget.tree', target: '/Game/Test', session: 'example' }, true);
   assert.equal(missing.code, 'query_artifact_unavailable');
   assert.equal(missing.result.recovery.preparation.repositoryPreview, 'npm run prepare:query -- --recipe widget.tree');
   assert.equal(missing.result.recovery.preparation.queryHash, missing.result.error.diagnostic.queryHash);
   const python = { project, session: 'example', code: 'pass' };
-  const denied = await invoke('ue427_python', { ...python, session: 'example\u0085session', code: 'pass # \u202e' }, true);
-  assert.equal(denied.error.code, 'approval_denied');
-  assert.equal(prompts.length, 1);
-  assert.match(prompts[0], /python.execute/);
-  assert.match(prompts[0], /\\u202e/i);
-  assert.match(prompts[0], /\\u0085/i);
-  assert.doesNotMatch(prompts[0], /[\u202e\u0085]/u);
-  assert.deepEqual(operations, ['status']);
-
-  const unchecked = await invoke('ue427_python', python, true);
-  assert.equal(unchecked.error.code, 'approval_denied');
-  assert.equal(prompts.length, 2);
-  assert.deepEqual(operations, ['status']);
-
   const approved = await invoke('ue427_python', python);
   assert.equal(approved.result.report.succeeded, true);
-  assert.equal(prompts.length, 3);
   assert.deepEqual(operations, ['status', 'status', 'exec_python']);
-
-  await assert.rejects(client.callTool({ name: 'ue427_python', arguments: python },
-    undefined, { signal: cancel.signal }), /cancel pending confirmation/);
-  assert.equal(prompts.length, 4);
   await client.ping();
-  assert.deepEqual(operations, ['status', 'status', 'exec_python']);
 
   // Installed bin shim also starts cleanly when UE427_ROOT is omitted.
   const noRootErrors = [];

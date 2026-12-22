@@ -5,7 +5,7 @@
 ## 决策边界
 
 - **宿主无关与独立交付**：`skills/` 与 `tools/` 不得耦合特定宿主或同步工具。
-- **Fail-closed 与安全边界**：离线能力不依赖 Editor/子进程；UE 实时访问与有副作用操作（含动态原生查询/动作）须显式确认，编辑与保存分离，结果不明时禁止自动重放。
+- **Fail-closed 与安全边界**：离线能力不依赖 Editor/子进程；实时访问须显式启用 `UE427_IPC=1`。加载、副作用操作及动态原生代码执行由宿主前置审批，MCP 服务通过工具拆分、参数约束和 `ToolAnnotations` 声明执行范围；保留原生模块信任/grant 校验，编辑与保存分离，结果不明时禁止自动重放。
 - **护栏优先于散文**：可机械检查的约束优先下沉到 [lint-invariants.mjs](scripts/lint-invariants.mjs)、Schema 或测试，不在文档重复规则。
 
 技能平铺在 `skills/<name>/`。UE4.27 仅公开 [ue427](skills/ue427/SKILL.md)，工具用语义化恢复契约。业务差异留在项目的 `.agents/playbooks/ue427/`，按[项目覆写](skills/README.md#项目覆写)校验，禁止放宽保护步骤。

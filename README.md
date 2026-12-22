@@ -29,7 +29,7 @@
 
 1. **注册服务**：按[注册指南](tools/ue427/docs/mcp.md#注册服务)在宿主 stdio MCP 配置中使用 `npx -y github:yuanv4/agent-playbook#release`（由 `main` 自动发布到 `release` 分支）。
 2. **离线验证**：先用[离线发现](tools/ue427/docs/mcp.md#离线使用)确认服务可用（不依赖 Editor）。
-3. **连接 Editor**：实时访问需显式开启 `UE427_IPC=1`；资产加载、编辑、保存、构建、桥维护及会话级动态[原生查询](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询) / [原生动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作)均需宿主[逐步确认](tools/ue427/docs/mcp.md#连接-editor-与确认操作)。
+3. **连接 Editor**：实时访问需显式开启 `UE427_IPC=1`；服务按风险拆分 16 个工具并声明 MCP `ToolAnnotations`（7 个只读/离线，9 个加载/副作用/代码执行），加载、编辑、保存、构建、桥维护及会话级动态[原生查询](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询) / [原生动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作)由[宿主前置审批](tools/ue427/docs/mcp.md#连接-editor-与确认操作)。
 4. **自动发布**：推送到 `main` 且检查通过后，[CI 与发布工作流](.github/workflows/check.yml)会自动在临时目录构建并将已打包全部 JS 依赖的独立 MCP 包（通过 `package.json` `files` 白名单与 `skills/` 隔离）及聚合后的 `skills/` 目录一并发布到 `release` 分支（随包说明见 [tools/ue427/mcp/README.md](tools/ue427/mcp/README.md)）。
 
 ### 相关文档

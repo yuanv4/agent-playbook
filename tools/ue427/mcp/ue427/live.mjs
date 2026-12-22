@@ -9,27 +9,28 @@ import { effectPolicy } from './policy.mjs';
 
 function deny(message) { throw Object.assign(new Error(message), { code: 'approval_denied' }); }
 
-export async function executeLive(group, name, args, signal, options) {
-  const { action } = args;
-  const bridge = group === 'bridge';
-  const disk = bridge && action === 'check';
-  const liveRead = bridge && ['status', 'preflight', 'verify'].includes(action) ||
-    group === 'read' && !['data.structure', 'material.structure', 'blueprint.structure'].includes(args.content) ||
-    group === 'inspect' && ['state', 'logs'].includes(action) || group === 'search' && action === 'assets' ||
-    group === 'play' && ['pie_status', 'automation_list', 'automation_status'].includes(action) || group === 'lookup';
-  const effect = !disk && !liveRead;
-  if (!disk && options.ipc !== true) deny('Editor communication requires IPC permission, including writing transport files');
-  if (action === 'native' && (group === 'edit' || group === 'play')) return executeAction(group, args, signal, options);
-  const approval = effect ? await effectPolicy(group, name, args, signal, options.confirm) : undefined;
-  if (!bridge && group !== 'build' && !args.session?.trim()) throw new TypeError('Specify the session from bridge status');
-  if (group === 'lookup') {
+export async function executeLive(route, args, signal, options, policyArgs = args) {
+  const { kind, group, coreTool } = route;
+  const { action } = policyArgs;
+  if (kind !== 'disk' && options.ipc !== true) deny('Editor communication requires IPC permission, including writing transport files');
+  if (kind === 'native_action') {
+    if (!args.session?.trim()) throw new TypeError('Specify the session from bridge status');
+    return executeAction(args, signal, options);
+  }
+  const approval = kind === 'effect' ? await effectPolicy(group, coreTool, policyArgs) : undefined;
+  const needsSession = !['disk', 'bridge', 'bridge_maintain', 'compile'].includes(group);
+  if (needsSession && !args.session?.trim()) throw new TypeError('Specify the session from bridge status');
+  if (kind === 'lookup') {
     if (!args.requestId?.trim()) throw new TypeError('Lookup requires requestId');
     return (options.lookup ?? lookupEditorRequest)(args, { signal });
   }
-  const tool = bridge ? { status: 'ue427_editor_status', preflight: 'ue427_runtime_preflight', verify: 'ue427_bridge_manage' }[action] : name;
+  const expectedTool = group === 'bridge' ? { status: 'ue427_editor_status', preflight: 'ue427_runtime_preflight', verify: 'ue427_bridge_manage' }[action] : coreTool;
   const policy = approval ?? {
-    authorize: req => liveRead && req.toolName === tool && (req.viewOnly === true ||
-      group === 'play' && req.request.play.action === action && req.effects.modify === false),
+    authorize: req => {
+      if (kind === 'native_query') return req.toolName === 'ue427_read' && req.operation === 'query' && req.viewOnly === true;
+      return kind === 'live_read' && req.toolName === expectedTool && (req.viewOnly === true ||
+        coreTool === 'ue427_play' && req.request.play.action === action && req.effects.modify === false);
+    },
     assertWritable: () => false,
   };
   const baseManageBridge = options.manageBridge ?? defaultManageBridge;
@@ -42,7 +43,7 @@ export async function executeLive(group, name, args, signal, options) {
       return baseManageBridge({ ...bridgeArgs, engineRoot: resolvedEngine }, bridgeOpts);
     }
     : options.manageBridge;
-  const query = group === 'read' ? sessionQueries(args, options) : { editorRequest: options.editorRequest };
+  const query = kind === 'native_query' ? sessionQueries(args, options) : { editorRequest: options.editorRequest };
   const service = createUE427Service({ ...query, manageBridge, policy, buildDependencies: options.buildDependencies });
-  return service.execute(name, args, { signal });
+  return service.execute(coreTool, args, { signal });
 }

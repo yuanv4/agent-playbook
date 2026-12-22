@@ -9,7 +9,6 @@ import { ACTION_SLOT, ACTION_VERSION, BUILD_ID } from '../../src/contract/wire.m
 import { isStrictAbsolute, localPath, resolveLocal, readBytes, utf8 } from './files.mjs';
 import { writeGrant } from './host-grant.mjs';
 import { parseManifest, sessionModuleRoot } from './query.mjs';
-import { confirmNative } from './policy.mjs';
 
 const digest = data => createHash('sha256').update(data).digest('hex');
 const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -17,12 +16,12 @@ const imageLimit = 128 * 1024 * 1024;
 const manifestLimit = 1024 * 1024;
 function deny(message) { throw Object.assign(new Error(message), { code: 'approval_denied' }); }
 
-function actionInput(group, args) {
+function actionInput(args) {
   const { slot, target, params } = args;
-  if (Object.keys(args).some(k => !['project', 'session', 'action', 'slot', 'target', 'params', 'actionCandidate'].includes(k)) ||
-      typeof slot !== 'string' || !ACTION_SLOT.test(slot) || (group === 'play') !== slot.startsWith('control.') ||
+  if (Object.keys(args).some(k => !['project', 'session', 'slot', 'target', 'params', 'actionCandidate'].includes(k)) ||
+      typeof slot !== 'string' || !ACTION_SLOT.test(slot) ||
       typeof target !== 'string' || !target.trim() || target.length > 512 || /[\x00-\x1f]/.test(target) ||
-      !params || typeof params !== 'object' || Array.isArray(params)) throw new TypeError('Expected native action slot, target and params for this tool');
+      !params || typeof params !== 'object' || Array.isArray(params)) throw new TypeError('Expected native action slot, target and params');
   const input = JSON.stringify({ slot, target, params }, (_, value) => {
     if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) throw new TypeError('Expected JSON action parameters');
     return value;
@@ -50,7 +49,7 @@ async function planAction(root, args, runtime, signal) {
   const { slot, session, actionCandidate } = args;
   const { engine, engineBuildId, previousPin } = runtime;
   const adding = actionCandidate !== undefined;
-  if (!adding && !previousPin) deny('No active pin. Supply actionCandidate from prepare:action to request code approval.');
+  if (!adding && !previousPin) deny('No active pin. Supply actionCandidate from prepare:action to stage and execute this native action.');
   const file = adding ? actionCandidate : join(root, previousPin + '.json');
   if (typeof file !== 'string' || !file.toLowerCase().endsWith('.json')) throw new TypeError('Expected an absolute action candidate JSON path');
   const bytes = await readBytes(await localPath(file), manifestLimit, signal);
@@ -88,30 +87,24 @@ async function planAction(root, args, runtime, signal) {
       if (digest(await readBytes(await localPath(path, root), limit, signal)) !== expected) deny('Staged action changed');
     }
   }
-  return { stage, image, manifest, sha256, codeSha256 };
+  return { stage, manifest, sha256 };
 }
 
-export async function executeAction(group, args, signal, options) {
+export async function executeAction(args, signal, options) {
   const { project, session, slot } = args;
   const root = sessionModuleRoot(project, session, 'Actions');
   if (!root) throw new TypeError('Specify the active session GUID');
-  const input = actionInput(group, args);
+  const input = actionInput(args);
   const base = options.approvalBase ?? process.env.LOCALAPPDATA;
-  if (!base || typeof options.confirm !== 'function') deny('Native actions require a local approval directory and MCP confirmations');
+  if (!base) deny('Native actions require a local approval directory');
   const send = options.editorRequest ?? editorRequest;
   const status = async () => verifyRuntime((await send(createRequest({ operation: 'status', project, session }), { signal })).report, session, root, slot);
   const initial = await status();
   const { previousPin, epoch } = initial;
-  const { stage, image, manifest, sha256, codeSha256 } = await planAction(root, args, initial, signal);
+  const { stage, manifest, sha256 } = await planAction(root, args, initial, signal);
   const request = createRequest({ operation: 'native_action', project, session, slot, input, manifest, sha256 });
-  const scope = { project, session, slot, image, sha256, manifest, codeSha256 };
-  async function ask(phase, details) {
-    if (!await confirmNative(options, { phase, ...scope, ...details }, signal)) deny('Not authorized: ' + phase);
-  }
-  if (previousPin !== manifest) await ask('action.native', { previousPin });
-  await ask('action.execute', JSON.parse(input));
   const fresh = await status();
-  if (Object.keys(initial).some(key => initial[key] !== fresh[key])) deny('Session or action approval changed during confirmation');
+  if (Object.keys(initial).some(key => initial[key] !== fresh[key])) deny('Session or action pin changed during staging');
   await stage();
   signal.throwIfAborted();
   let issued = false;

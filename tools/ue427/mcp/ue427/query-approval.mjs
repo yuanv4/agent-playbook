@@ -6,7 +6,7 @@ import { queryArtifact } from '../../src/reading/query-contract.mjs';
 import { isStrictAbsolute, resolveLocal } from './files.mjs';
 import { queryResolver, sessionQueryRoot } from './query.mjs';
 import { planCandidate } from './query-candidate.mjs';
-import { confirmNative, waitForDecision } from './policy.mjs';
+import { waitForDecision } from './policy.mjs';
 
 const active = new Map();
 function deny(message) { throw Object.assign(new Error(message), { code: 'approval_denied' }); }
@@ -29,7 +29,7 @@ export function sessionQueries(args, options) {
     if (request.operation !== 'query' || !offer) return send(request, context);
     const { signal, queryRuntime } = context;
     const { entry, manifestSha256, engineBuildId } = offer;
-    const { queryHash, recipeId, sha256 } = entry;
+    const { queryHash, recipeId } = entry;
     const status = async () => (await send(createRequest({ operation: 'status', project, session }), { signal })).report;
     function verify(report) {
       const trust = report?.query_trust;
@@ -38,7 +38,7 @@ export function sessionQueries(args, options) {
           !engineBuildId || trust.engineBuildId !== engineBuildId || trust.engine !== entry.engine ||
           !trust.pins || typeof trust.pins !== 'object' || Array.isArray(trust.pins) ||
           !isStrictAbsolute(trust.root) || relative(resolveLocal(trust.root), root)) {
-        deny('Session approval unavailable. Check the Editor session and query_trust version before loading new native code.');
+        deny('Session query trust unavailable. Check the Editor session and query_trust version before loading native code.');
       }
       return { epoch: trust.epoch, previousPin: trust.pins[queryHash] ?? '' };
     }
@@ -58,7 +58,7 @@ export function sessionQueries(args, options) {
       await waitForDecision(signal, () => pending.catch(() => {}));
       signal.throwIfAborted();
       if (verify(await status()).previousPin !== manifestSha256 || await stagedPin() !== manifestSha256) {
-        deny('Concurrent query approval did not authorize this exact candidate.');
+        deny('Concurrent query staging did not authorize this exact candidate.');
       }
       return send(request, context);
     }
@@ -68,33 +68,27 @@ export function sessionQueries(args, options) {
       return send(request, context);
     }
 
-    async function approveAndRead() {
+    async function stageAndRead() {
       signal.throwIfAborted();
       if (pinned) {
         // Another caller may have staged this candidate and left active during preflight.
         let current;
         try { current = await stagedPin(); }
         catch (error) {
-          // A missing manifest may be restored only after a new confirmation.
           if (error.code !== 'query_artifact_unavailable') throw error;
         }
         if (current === manifestSha256) return send(request, context);
       }
       const base = options.approvalBase ?? process.env.LOCALAPPDATA;
-      if (!base) deny('Local application data is unavailable. Check the MCP service environment before requesting consent.');
-      const scope = { phase: 'query.native', project, session, target: request.asset, recipeId, queryHash, sha256, manifestSha256,
-        image: offer.sourcePath ?? entry.path, source: request.parameters.querySpec?.source,
-        replacing: Boolean(initial.previousPin), staging: Boolean(offer.publish) };
-      if (!await confirmNative(options, scope, signal)) deny('New native query was not approved. No DLL was loaded.');
-      signal.throwIfAborted();
+      if (!base) deny('Local application data is unavailable. Check the MCP service environment before issuing native query grants.');
       const fresh = verify(await status());
-      if (fresh.epoch !== initial.epoch || fresh.previousPin !== initial.previousPin) deny('Query approval changed while waiting for consent.');
+      if (fresh.epoch !== initial.epoch || fresh.previousPin !== initial.previousPin) deny('Query approval state changed during staging.');
       if (offer.publish) await offer.publish();
-      if (await stagedPin() !== manifestSha256) deny('Query manifest changed during approval.');
+      if (await stagedPin() !== manifestSha256) deny('Query manifest changed during staging.');
       return send(request, { ...context, beforeQueryPublish: requestId => writeGrant(base,
         { ...initial, project, session, queryHash, manifestSha256, requestId }, signal) });
     }
-    const task = approveAndRead();
+    const task = stageAndRead();
     active.set(key, task);
     try { return await task; }
     finally { active.delete(key); }

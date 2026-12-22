@@ -87,5 +87,5 @@ export async function planCandidate({ project, session, candidate, replace = fal
 export async function stageQuery(args, request) {
   const { publish, ...offer } = await planCandidate(args, request);
   await publish();
-  return { status: 'staged', ...offer, loaded: false, nextAction: 'Use ue427_read. The MCP host requests consent on first use.' };
+  return { status: 'staged', ...offer, loaded: false, nextAction: 'Use ue427_native with mode="query" after host approval.' };
 }

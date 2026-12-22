@@ -386,12 +386,12 @@ function recovery(args, error, queryPlan) {
   };
   const nextAction = artifactIssue
     ? 'Check the query manifest, DLL and session independently of bridge deployment. A missing query does not require restarting the Editor.' +
-      (preparation ? ' With a session-query-v2 bridge and no static manifest, pass the absolute build evidence path as queryCandidate on the live MCP read. The host asks once before staging and loading.' : '') +
-      (structure ? ' If authored structure answers the question, request blueprint.structure separately with load approval. Coverage differs.' : '')
+      (preparation ? ' With a session-query-v2 bridge and no static manifest, pass the absolute build evidence path as queryCandidate on ue427_native mode=query after host approval.' : '') +
+      (structure ? ' If authored structure answers the question, call ue427_load with content=blueprint.structure separately after host approval. Coverage differs.' : '')
     : error.code === 'approval_denied'
       ? 'No native query approval was granted. Do not retry or seek approval through another channel automatically.'
     : error.nativeError === 'query_session_approval_required'
-      ? 'Check the MCP host and bridge session. A changed or revoked query requires a fresh user decision in the host.'
+      ? 'Check the MCP host and bridge session. A changed or revoked query requires a fresh user approval in the host.'
     : error.nativeError === 'query_manifest_untrusted'
       ? 'The manifest no longer matches the approved digest. Check the staged file and session. A replacement needs independent review and explicit approval.'
     : error.nativeError === 'query_trust_not_configured'
@@ -399,7 +399,7 @@ function recovery(args, error, queryPlan) {
     : error.nextAction ?? (args.source
     ? 'Check the unchanged source reference and expected identity, or acquire a new receipt explicitly.'
     : error.nativeError === 'level_not_resident'
-      ? 'The target is a .umap level that is not currently open/resident in the Editor. Open the map in the Editor first, then retry ue427_read with content="blueprint.structure" and the map long package path.'
+      ? 'The target is a .umap level that is not currently open/resident in the Editor. Open the map in the Editor first, then retry ue427_load with content="blueprint.structure" and the map long package path.'
       : error.nativeError === 'level_script_blueprint_absent'
         ? 'The resident .umap level has no LevelScriptBlueprint authored on its PersistentLevel.'
         : args.content === 'blueprint.structure'

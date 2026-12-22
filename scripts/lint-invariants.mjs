@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { checkModuleBoundaries } from './module-boundaries.mjs';
 import { groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
 import { toolDefinitions } from '../tools/ue427/src/core/index.js';
+import { toolDefinitions as mcpToolDefinitions } from '../tools/ue427/mcp/ue427/run.mjs';
 import { contents, recipes, readCatalog } from '../tools/ue427/src/reading/registry.mjs';
 import { BUILD_ID } from '../tools/ue427/src/contract/wire.mjs';
 import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../tools/ue427/src/build/ue427-static-check.mjs';
@@ -83,6 +84,46 @@ const editDef = toolDefinitions.find(t => t.name === 'ue427_edit');
 check(/binary32/i.test(editDef?.description ?? '') && /compil/i.test(editDef?.description ?? ''), 'ue427_edit description must document compile-before-CDO and exact raw binary32 float CAS rule');
 const catalog = readCatalog();
 check(Object.keys(catalog.recipes ?? recipes).length >= Object.keys(recipes).length, 'readCatalog must expose all recipes');
+
+// 4b. MCP 16-tool risk split, annotations, and no server-side elicitation gate
+const mcpReadOnlyTools = ['ue427_read', 'ue427_search', 'ue427_inspect_runtime', 'ue427_bridge', 'ue427_build', 'ue427_lookup', 'ue427_performance'];
+const mcpSideEffectTools = ['ue427_load', 'ue427_screenshot', 'ue427_edit', 'ue427_save', 'ue427_play', 'ue427_compile', 'ue427_bridge_maintain', 'ue427_native', 'ue427_python'];
+const expectedMcpTools = [...mcpReadOnlyTools, ...mcpSideEffectTools];
+check(mcpToolDefinitions.length === expectedMcpTools.length, `expected ${expectedMcpTools.length} MCP tools, got ${mcpToolDefinitions.length}`);
+const mcpByName = new Map(mcpToolDefinitions.map(t => [t.name, t]));
+for (const name of expectedMcpTools) {
+  const def = mcpByName.get(name);
+  check(Boolean(def), `missing MCP tool definition: ${name}`);
+  if (!def) continue;
+  const ann = def.annotations;
+  for (const field of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']) {
+    check(typeof ann?.[field] === 'boolean', `${name}: annotations.${field} must be boolean`);
+  }
+  if (mcpReadOnlyTools.includes(name)) {
+    check(ann?.readOnlyHint === true && ann?.destructiveHint === false, `${name}: read-only MCP tool must set readOnlyHint=true and destructiveHint=false`);
+  } else {
+    check(ann?.readOnlyHint === false, `${name}: side-effect MCP tool must set readOnlyHint=false`);
+  }
+}
+const mcpEdit = mcpByName.get('ue427_edit');
+check(!mcpEdit?.parameters?.properties?.action?.enum?.includes('save') && !mcpEdit?.parameters?.properties?.action?.enum?.includes('native'), 'MCP ue427_edit must exclude save and native');
+check(!Object.hasOwn(mcpEdit?.parameters?.properties ?? {}, 'packages') && !Object.hasOwn(mcpEdit?.parameters?.properties ?? {}, 'actionCandidate'), 'MCP ue427_edit must exclude packages and actionCandidate');
+const mcpBridge = mcpByName.get('ue427_bridge');
+check(!mcpBridge?.parameters?.properties?.action?.enum?.includes('prepare') && !mcpBridge?.parameters?.properties?.action?.enum?.includes('deploy'), 'MCP ue427_bridge must exclude prepare and deploy');
+check(!Object.hasOwn(mcpBridge?.parameters?.properties ?? {}, 'closeEditor') && !Object.hasOwn(mcpBridge?.parameters?.properties ?? {}, 'reopenEditor'), 'MCP ue427_bridge must exclude closeEditor and reopenEditor');
+check(!Object.hasOwn(mcpByName.get('ue427_bridge_maintain')?.parameters?.properties ?? {}, 'closeEditor'), 'MCP ue427_bridge_maintain must exclude closeEditor');
+check(!mcpByName.get('ue427_build')?.parameters?.properties?.action?.enum?.includes('compile'), 'MCP ue427_build must exclude compile');
+check(!mcpByName.get('ue427_search')?.parameters?.properties?.action?.enum?.includes('graph'), 'MCP ue427_search must exclude graph');
+check(!mcpByName.get('ue427_inspect_runtime')?.parameters?.properties?.action?.enum?.includes('screenshot'), 'MCP ue427_inspect_runtime must exclude screenshot');
+const mcpPlayActions = mcpByName.get('ue427_play')?.parameters?.properties?.action?.enum ?? [];
+for (const forbidden of ['pie_status', 'automation_list', 'automation_status', 'native']) {
+  check(!mcpPlayActions.includes(forbidden), `MCP ue427_play must exclude ${forbidden}`);
+}
+check(!Object.hasOwn(mcpByName.get('ue427_read')?.parameters?.properties ?? {}, 'queryCandidate'), 'MCP ue427_read must exclude queryCandidate');
+check(!existsSync(join(root, 'tools/ue427/mcp/ue427/confirmation.mjs')), 'tools/ue427/mcp/ue427/confirmation.mjs must remain removed');
+for (const file of walk(join(root, 'tools/ue427/mcp'), p => /\.[cm]?js$/.test(p))) {
+  check(!/elicitation\/create|UE427_QUERY_DIALOG/.test(readFileSync(file, 'utf8')), `${relative(root, file).replaceAll('\\', '/')}: forbidden server-side elicitation reference`);
+}
 
 // 5. Native plugin version parity with wire BUILD_ID
 const bridgeUplugin = JSON.parse(readFileSync(join(root, 'tools/ue427/native/UE427EditorBridge/UE427EditorBridge.uplugin'), 'utf8'));

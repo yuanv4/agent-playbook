@@ -35,27 +35,27 @@ test('project discovery stays within the configured root and requires disambigua
   const { parent, root, invoke } = fixture(t);
   const outside = join(parent, 'Outside.uproject');
   writeFileSync(outside, '{}');
-  const args = { action: 'compile' };
-  assert.equal((await invoke('ue427_build', args, 'invalid')).error.code, 'invalid_args');
-  assert.match((await invoke('ue427_build', { ...args, project: outside }, 'invalid')).error.message, /outside/);
+  const args = {};
+  assert.equal((await invoke('ue427_compile', args, 'invalid')).error.code, 'invalid_args');
+  assert.match((await invoke('ue427_compile', { ...args, project: outside }, 'invalid')).error.message, /outside/);
   const first = join(root, '游戏 一.uproject');
   writeFileSync(first, '{}');
-  assert.equal((await invoke('ue427_build', args, 'denied')).project, first.replaceAll(sep, '/'));
+  assert.equal((await invoke('ue427_compile', args, 'denied')).project, first.replaceAll(sep, '/'));
   const second = join(root, 'Second.uproject');
   writeFileSync(second, '{}');
-  assert.match((await invoke('ue427_build', args, 'invalid')).error.message, /Multiple projects/);
-  assert.equal((await invoke('ue427_build', { ...args, project: 'Second.uproject' }, 'denied')).project, second.replaceAll(sep, '/'));
+  assert.match((await invoke('ue427_compile', args, 'invalid')).error.message, /Multiple projects/);
+  assert.equal((await invoke('ue427_compile', { ...args, project: 'Second.uproject' }, 'denied')).project, second.replaceAll(sep, '/'));
   if (sep === '/') {
     const project = join(root, 'folder\\Demo.uproject');
     writeFileSync(project, '{}');
-    assert.match((await invoke('ue427_build', { ...args, project }, 'invalid')).error.message, /Backslashes/);
+    assert.match((await invoke('ue427_compile', { ...args, project }, 'invalid')).error.message, /Backslashes/);
   }
   const target = join(root, 'nested');
   mkdirSync(target);
   writeFileSync(join(target, 'Redirected.uproject'), '{}');
   const link = join(root, 'alias');
   symlinkSync(target, link, 'junction');
-  assert.match((await invoke('ue427_build', { ...args, project: join(link, 'Redirected.uproject') }, 'invalid')).error.message, /redirected/);
+  assert.match((await invoke('ue427_compile', { ...args, project: join(link, 'Redirected.uproject') }, 'invalid')).error.message, /redirected/);
 });
 
 test('multi-project mode requires explicit absolute projects and applies optional default engineRoot', async t => {
@@ -74,10 +74,10 @@ test('multi-project mode requires explicit absolute projects and applies optiona
   const logFile = join(parent, 'build.log');
   writeFileSync(logFile, 'Demo.cpp(7): error C2065: missing variable\n');
 
-  const missing = await callTool('ue427_build', { action: 'compile' });
+  const missing = await callTool('ue427_compile', {});
   assert.equal(missing.category, 'invalid');
   assert.match(JSON.parse(missing.json).error.message, /absolute project/);
-  const relativeProj = await callTool('ue427_build', { action: 'compile', project: 'Alpha.uproject' });
+  const relativeProj = await callTool('ue427_compile', { project: 'Alpha.uproject' });
   assert.equal(relativeProj.category, 'invalid');
   assert.match(JSON.parse(relativeProj.json).error.message, /absolute path/);
 
@@ -149,16 +149,15 @@ test('missing default engineRoot does not break discover or explicit overrides, 
   assert.match(JSON.parse(fileEngine.json).error.message, /directory/);
 
   // No-root defaults apply to prepare, deploy, and compile.
-  const confirm = () => true;
-  const prep = await callTool('ue427_bridge', { action: 'prepare', project }, { ipc: true, confirm, engineRoot: overrideEngine, manageBridge });
+  const prep = await callTool('ue427_bridge_maintain', { action: 'prepare', project }, { ipc: true, engineRoot: overrideEngine, manageBridge });
   assert.equal(prep.category, 'ok', prep.json);
   assert.equal(seen[1].engineRoot, overrideEngine);
-  const dep = await callTool('ue427_bridge', { action: 'deploy', project }, { ipc: true, confirm, engineRoot: overrideEngine, manageBridge });
+  const dep = await callTool('ue427_bridge_maintain', { action: 'deploy', project }, { ipc: true, engineRoot: overrideEngine, manageBridge });
   assert.equal(dep.category, 'ok', dep.json);
   assert.equal(seen[2].engineRoot, overrideEngine);
   const compiledArgs = [];
-  const comp = await callTool('ue427_build', { action: 'compile', project, skipStaticCheck: true }, {
-    ipc: true, confirm, engineRoot: overrideEngine,
+  const comp = await callTool('ue427_compile', { project, skipStaticCheck: true }, {
+    ipc: true, engineRoot: overrideEngine,
     buildDependencies: {
       logDir: parent,
       findEditorPids: async () => [],
@@ -183,7 +182,8 @@ test('missing default engineRoot does not break discover or explicit overrides, 
 
   // Tool schema required fields stay accurate for project-scoped tools.
   const byName = new Map(toolDefinitions.map(d => [d.name, d]));
-  for (const name of ['ue427_search', 'ue427_inspect_runtime', 'ue427_edit', 'ue427_play', 'ue427_python', 'ue427_bridge', 'ue427_lookup']) {
+  assert.equal(toolDefinitions.length, 16);
+  for (const name of ['ue427_search', 'ue427_inspect_runtime', 'ue427_bridge', 'ue427_lookup', 'ue427_load', 'ue427_screenshot', 'ue427_edit', 'ue427_save', 'ue427_play', 'ue427_compile', 'ue427_bridge_maintain', 'ue427_native', 'ue427_python']) {
     assert.ok(byName.get(name).parameters.required?.includes('project'), `${name} should require project`);
   }
   assert.ok(!byName.get('ue427_read').parameters.required?.includes('project'));

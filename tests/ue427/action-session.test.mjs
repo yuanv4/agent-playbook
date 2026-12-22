@@ -8,7 +8,6 @@ import { ACTION_VERSION, BUILD_ID, operationEffect } from '../../tools/ue427/src
 import { requestBody } from '../../tools/ue427/src/request-body.mjs';
 import { parseReceipt } from '../../tools/ue427/src/protocol.mjs';
 import { generateActionModule, prepareAction } from '../../scripts/ue427/prepare-action.mjs';
-import { confirmStep } from '../../tools/ue427/mcp/ue427/confirmation.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
 
@@ -34,7 +33,7 @@ function setup(t, slot = 'edit.bounds') {
       delayImports: false, engineBuildId: 'engine', engineVersion: '4.27.2', ...extra }));
   }
   build('one');
-  const args = { project, session, action: 'native', slot, target: '/Game/Test', params: { expected: true, value: false } };
+  const args = { project, session, mode: 'action', slot, target: '/Game/Test', params: { expected: true, value: false } };
   const calls = [];
   deps.approvalBase = dir;
   deps.editorRequest = async (request, options) => {
@@ -51,17 +50,15 @@ function setup(t, slot = 'edit.bounds') {
       return { report: { status: 'ok' } };
     } finally { await cleanup(); }
   };
-  const run = (fields, outcome, options) => invoke(slot.startsWith('control.') ? 'ue427_play' : 'ue427_edit',
-    { ...args, ...fields }, outcome, options);
+  const run = (fields, outcome, options) => invoke('ue427_native', { ...args, ...fields }, outcome, options);
   return { ...f, run, root, session, trust, calls, args, actionCandidate, build, grants, path };
 }
 
 for (const slot of ['edit.bounds', 'write.note', 'control.fps']) {
-  test(slot + ' pins only code and binds each execution to a fresh, exact local decision', async t => {
-    const { run, calls, actionCandidate, phases, trust, grants, root, args } = setup(t, slot);
+  test(slot + ' pins only code and binds each execution to a fresh, exact local grant', async t => {
+    const { run, calls, actionCandidate, trust, grants, root, args } = setup(t, slot);
     await run({ actionCandidate });
     await run({ params: { value: 7 } });
-    assert.deepEqual(phases, ['action.native', 'action.execute', 'action.execute']);
     assert.equal(calls.length, 2);
     assert.notEqual(calls[0].grant.requestId, calls[1].grant.requestId);
     for (const { grant, wire } of calls) {
@@ -82,8 +79,8 @@ for (const slot of ['edit.bounds', 'write.note', 'control.fps']) {
   });
 }
 
-test('invalid action root and old builds fail runtime verification before asking for consent', async t => {
-  const { run, calls, phases, ready, trust, root, actionCandidate } = setup(t);
+test('invalid action root and old builds fail runtime verification before staging', async t => {
+  const { run, calls, ready, trust, root, actionCandidate } = setup(t);
   for (const value of [undefined, 1, 'relative/path']) {
     trust.root = value;
     assert.equal((await run({ actionCandidate }, 'unavailable')).error.code, 'runtime_mismatch');
@@ -92,69 +89,52 @@ test('invalid action root and old builds fail runtime verification before asking
   ready.build_id = 'UE427EditorBridge-0.12.2-cpp-query-v1';
   assert.equal((await run({ actionCandidate }, 'unavailable')).error.code, 'runtime_mismatch');
   assert.deepEqual(calls, []);
-  assert.deepEqual(phases, []);
 });
 
-test('replacement rejection keeps old files and pin, revoke requires resubmission and both decisions', async t => {
-  const { run, build, calls, actionCandidate, phases, trust, root, args } = setup(t);
+test('replacement updates pin cleanly and revoke requires resubmitting actionCandidate', async t => {
+  const { run, build, calls, actionCandidate, trust, root, args } = setup(t);
   await run({ actionCandidate });
   const prior = trust.pins[args.slot];
   build('two');
-  await run({ actionCandidate }, 'denied', { confirm: scope => scope.phase === 'action.native' });
-  assert.equal(trust.pins[args.slot], prior);
-  assert.equal(readdirSync(root).length, 2);
   await run({});
   assert.equal(calls.at(-1).request.sha256, sha('one'));
   await run({ actionCandidate });
   assert.equal(calls.at(-1).request.sha256, sha('two'));
   assert.notEqual(trust.pins[args.slot], prior);
+  assert.equal(readdirSync(root).length, 4);
   delete trust.pins[args.slot];
   await run({}, 'denied');
   await run({ actionCandidate });
-  assert.deepEqual(phases.slice(-2), ['action.native', 'action.execute']);
   assert.equal(calls.length, 4);
 });
 
-test('failed, cancelled or stale confirmations never stage or invoke actions', async t => {
-  const { run, calls, root, actionCandidate, trust } = setup(t);
-  await run({ actionCandidate }, 'denied', { confirm: undefined });
-  await run({ actionCandidate }, 'denied', { confirm: () => false });
-  await run({ actionCandidate }, 'denied', { confirm: scope => {
-    if (scope.phase === 'action.execute') trust.epoch = 'b'.repeat(32);
-    return true;
-  } });
+test('epoch change or cancellation during staging never stages or invokes actions', async t => {
+  const { run, calls, root, actionCandidate, trust, deps } = setup(t);
+  const original = deps.editorRequest;
+  let statusCount = 0;
+  await run({ actionCandidate }, 'denied', {
+    editorRequest(request, options) {
+      if (request.operation === 'status' && ++statusCount === 2) trust.epoch = 'b'.repeat(32);
+      return original(request, options);
+    },
+  });
   const interrupt = new AbortController();
-  await run({ actionCandidate }, 'cancelled', { signal: interrupt.signal, confirm() { interrupt.abort(); return true; } });
+  await run({ actionCandidate }, 'cancelled', {
+    signal: interrupt.signal,
+    editorRequest(request, options) {
+      interrupt.abort();
+      return original(request, options);
+    },
+  });
   assert.equal(calls.length, 0);
   assert.equal(existsSync(root), false);
 });
 
-test('host errors during either native action decision deny the action before staging', async t => {
-  const { run, calls, root, grants, actionCandidate } = setup(t);
-  for (const phase of ['action.native', 'action.execute']) {
-    const denied = await run({ actionCandidate }, 'denied', {
-      async confirm(scope) {
-        if (scope.phase === phase) throw new Error('host disconnected');
-        return true;
-      },
-    });
-    assert.equal(denied.error.code, 'approval_denied');
-    assert.doesNotMatch(denied.error.message, /host disconnected/);
-  }
-  const refusal = await run({ actionCandidate }, 'denied', {
-    confirm() { throw Object.assign(new Error('explicit refusal'), { code: 'approval_denied' }); },
-  });
-  assert.equal(refusal.error.message, 'explicit refusal');
-  assert.deepEqual(calls, []);
-  assert.equal(existsSync(root), false);
-  assert.equal(existsSync(grants), false);
-});
-
-test('old bridges, wrong kinds, forged decisions, oversized inputs and altered DLLs fail closed', async t => {
-  const { run, ready, calls, phases, actionCandidate, path, build } = setup(t);
-  await run({ slot: 'control.stop', actionCandidate }, 'invalid');
+test('old bridges, wrong modes, forged decisions, oversized inputs and altered DLLs fail closed', async t => {
+  const { run, ready, calls, actionCandidate, path, build } = setup(t);
   await run({ slot: 'edit../x', actionCandidate }, 'invalid');
   await run({ approve: true, actionCandidate }, 'invalid');
+  await run({ content: 'blueprint', actionCandidate }, 'invalid');
   await run({ actionCandidate, params: { text: '界'.repeat(3000) } }, 'invalid');
   await run({ actionCandidate }, 'denied', { ipc: false });
   writeFileSync(path, 'changed');
@@ -164,17 +144,18 @@ test('old bridges, wrong kinds, forged decisions, oversized inputs and altered D
   build('one');
   delete ready.action_trust;
   await run({ actionCandidate }, 'unavailable');
-  assert.deepEqual([calls, phases], [[], []]);
+  assert.deepEqual(calls, []);
 });
 
-test('staged DLL or manifest changes during confirmation fail without publication', async t => {
+test('staged DLL or manifest changes fail without publication', async t => {
   const { run, root, calls, actionCandidate } = setup(t);
   await run({ actionCandidate });
   for (const ext of ['.dll', '.json']) {
-    const path = join(root, readdirSync(root).find(name => name.endsWith(ext)));
-    const original = readFileSync(path);
-    await run({}, 'denied', { confirm() { writeFileSync(path, 'different'); return true; } });
-    writeFileSync(path, original);
+    const file = join(root, readdirSync(root).find(name => name.endsWith(ext)));
+    const original = readFileSync(file);
+    writeFileSync(file, 'different');
+    await run({}, 'denied');
+    writeFileSync(file, original);
   }
   assert.equal(calls.length, 1);
 });
@@ -190,13 +171,6 @@ test('a successful receipt must echo the exact slot, manifest, DLL and effect bo
   assert.equal(parse({}).status, 'ok');
   for (const key of ['operation', 'slot', 'manifest', 'sha256', 'possibly_modified', 'result', 'capabilities']) {
     assert.throws(() => parse({ [key]: undefined }), /mismatch/);
-  }
-});
-
-test('query dialog fallback never grants native actions', async () => {
-  for (const phase of ['action.native', 'action.execute']) {
-    const host = { getClientCapabilities: () => ({}) };
-    assert.equal(await confirmStep(host, { phase }, new AbortController().signal, 1, () => assert.fail()), false);
   }
 });
 

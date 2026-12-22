@@ -623,40 +623,22 @@ test('tree refuses nested junctions in owned source', async t => {
   finally { if (process.platform === 'win32') await fs.rmdir(link); else await fs.unlink(link); }
 });
 
-test('Bridge tool gets independent permission for cache, shared deployment, project override and reopen', async t => {
+test('Bridge maintain enforces closeEditor refusal and routes prepare/deploy without server elicitation', async t => {
   const f = await fixture(t);
   const original = { EngineAssociation: '4.27', DisableEnginePluginsByDefault: true, Keep: 'untouched' };
   await f.put(f.project, original);
-  const prompts = [];
-  const invoke = async (action, denyAt, expected, extra) => {
-    prompts.length = 0;
+  const invoke = async (action, expected, extra) => {
     const args = { action, project: f.project, cacheRoot: f.cacheRoot, ...extra };
-    const { category, json } = await callTool('ue427_bridge', args, { root: f.root, ipc: true, manageBridge: f.manage,
-      editorRequest: () => assert.fail('Unexpected IPC'),
-      confirm: ({ reason }) => prompts.push(reason) !== denyAt });
+    const { category, json } = await callTool('ue427_bridge_maintain', args, { root: f.root, ipc: true, manageBridge: f.manage,
+      editorRequest: () => assert.fail('Unexpected IPC') });
     assert.equal(category, expected, json.slice(0, 500));
     return JSON.parse(json).result;
   };
-  await invoke('deploy', 0, 'invalid', { closeEditor: true });
-  assert.equal(prompts.length, 0);
-  const refused = await invoke('prepare', 1, 'denied');
+  await invoke('deploy', 'invalid', { closeEditor: true });
   assert.equal(f.counters.builds, 0);
-  await assert.rejects(fs.access(f.cacheRoot), { code: 'ENOENT' });
-  assert.equal((await invoke('prepare', 0, 'ok')).outcome, 'prepared');
-  assert.match(prompts[0], /Prepare native bridge/);
-  await invoke('deploy', 1, 'denied');
-  await invoke('deploy', 2, 'denied');
-  assert.match(prompts[0], /ALL projects/);
-  assert.match(prompts[1], /explicit project override/);
-  await assert.rejects(fs.access(refused.pluginPath), { code: 'ENOENT' });
-  assert.deepEqual(JSON.parse(await fs.readFile(f.project)), original);
-  const committed = await invoke('deploy', 3, 'denied', { reopenEditor: true });
-  assert.match(prompts[2], /Launch/);
-  assert.equal(committed.outcome, 'deployed');
-  assert.equal(committed.reopen.errorCode, 'approval_denied');
-  assert.equal(committed.liveVerified, false);
-  assert.ok(committed.backupPath);
-  assert.equal(f.counters.reopens, 0);
+  assert.equal((await invoke('prepare', 'ok')).outcome, 'prepared');
+  assert.equal((await invoke('deploy', 'ok', { reopenEditor: true })).outcome, 'deployed');
+  assert.equal(f.counters.reopens, 1);
   assert.equal(f.counters.builds, 1);
 });
 
@@ -701,12 +683,11 @@ test('accepts Windows 8.3 short-name aliases while rejecting same-parent junctio
   await f.put(path.join(longProjDir, 'Test.uproject'), { EngineAssociation: '4.27' });
   const shortProjDir = execFileSync('cmd.exe', ['/c', `for %I in ("${longProjDir}") do @echo %~sI`], { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true }).trim();
   const sent = [];
-  const shot = await callTool('ue427_inspect_runtime', {
-    action: 'screenshot', project: path.join(shortProjDir, 'Test.uproject'), session: 's',
+  const shot = await callTool('ue427_screenshot', {
+    project: path.join(shortProjDir, 'Test.uproject'), session: 's',
     output_path: path.join(shortProjDir, 'Saved', 'shot.png'),
   }, {
     ipc: true,
-    confirm: () => true,
     editorRequest(req) {
       sent.push(req);
       const report = req.operation === 'status'

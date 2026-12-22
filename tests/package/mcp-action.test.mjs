@@ -12,10 +12,9 @@ import { installTransport } from '../fixtures/support-v2-transport.mjs';
 const sdk = createRequire(new URL('../../tools/ue427/mcp/package.json', import.meta.url));
 const { Client } = sdk('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = sdk('@modelcontextprotocol/sdk/client/stdio.js');
-const { ElicitRequestSchema } = sdk('@modelcontextprotocol/sdk/types.js');
 const digest = data => createHash('sha256').update(data).digest('hex');
 
-test('packaged native actions reuse only code across hosts and require distinct execution decisions', async t => {
+test('packaged native actions run via ue427_native without elicitation and write fresh grants per call', async t => {
   const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-action-')));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const session = randomUUID().toUpperCase();
@@ -46,24 +45,16 @@ test('packaged native actions reuse only code across hosts and require distinct 
     return { status: 'ok', build_id: BUILD_ID, operation: 'native_action', slot, manifest: req.manifest,
       sha256, capabilities: ['native_action_v1'], possibly_modified: true, result: { status: 'ok' } };
   });
-  for (const [name, allow, count] of [['first', true, 2], ['second', false, 1], ['third', true, 1]]) {
-    const client = new Client({ name, version: '1' }, { capabilities: { elicitation: { form: {} } } });
-    const prompts = [];
-    client.setRequestHandler(ElicitRequestSchema, ({ params }) => {
-      prompts.push(params.message);
-      return { action: 'accept', content: { approve: allow } };
-    });
+  for (const name of ['first', 'second']) {
+    const client = new Client({ name, version: '1' }, { capabilities: {} });
     const transport = new StdioClientTransport({ command: process.execPath, cwd,
       args: [join(buildRoot, 'dist/mcp/bin/server.mjs')],
       env: { UE427_IPC: '1', LOCALAPPDATA: cwd, SystemRoot: process.env.SystemRoot } });
     try {
       await client.connect(transport);
-      const res = await client.callTool({ name: 'ue427_edit', arguments: { project, session, slot, action: 'native',
+      const res = await client.callTool({ name: 'ue427_native', arguments: { mode: 'action', project, session, slot,
         target: 'Saved/ActionNote.txt', params: { text: name }, ...(name === 'first' ? { actionCandidate } : {}) } });
-      assert.equal(res.isError, !allow, res.content[0].text.slice(0, 1000));
-      assert.equal(prompts.length, count);
-      assert.ok(prompts.every(message => message.includes(sha256)));
-      assert.ok(prompts.at(-1).includes('Saved/ActionNote.txt') && prompts.at(-1).includes(name));
+      assert.equal(res.isError, false, res.content[0].text.slice(0, 1000));
       assert.deepEqual(readdirSync(approvals), []);
     } finally { await transport.close(); }
   }
