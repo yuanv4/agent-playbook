@@ -170,7 +170,7 @@ jobs:
 
   release:
     needs: [verify, smoke-release]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: false # Temporarily disabled during refactor/altair-mode-plugin until Stage 4
     runs-on: ubuntu-latest
     permissions:
       contents: write

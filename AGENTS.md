@@ -21,5 +21,5 @@
 
 ## 维护与验证
 
-- **护栏优先于散文**：可机械检查的约束优先下沉到 [lint-invariants.mjs](scripts/lint-invariants.mjs)、Schema 或测试，不在文档重复规则。
+- **护栏优先于散文**：可机械检查的约束优先下沉到 [check-repo.mjs](scripts/check-repo.mjs)、[check-invariants.mjs](tools/ue427/dev/check-invariants.mjs)、Schema 或测试，不在文档重复规则。
 - 变更后按影响范围运行：`npm run check`、`npm run check:package`、Python 回归（`python -B -m unittest discover -s tests/ue427/audio` / `tests/ue427/platform`）与 `git diff --check`。

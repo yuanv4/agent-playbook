@@ -1,24 +1,23 @@
-import { validateBuiltinPlaybooks } from '../workflows/ue427/scripts/check-playbooks.mjs';
-import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkModuleBoundaries } from './module-boundaries.mjs';
-import { getFirstPartySkills, groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
-import { toolDefinitions } from '../tools/ue427/src/core/index.js';
-import { toolDefinitions as mcpToolDefinitions } from '../tools/ue427/mcp/ue427/run.mjs';
-import { contents, recipes, readCatalog } from '../tools/ue427/src/reading/registry.mjs';
-import { BUILD_ID } from '../tools/ue427/src/contract/wire.mjs';
-import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../tools/ue427/src/build/ue427-static-check.mjs';
-import { DEFAULT_LOCK_PATH, extractReadmeExternalSkills, loadUpstreamSkillsLock } from './upstream-skills.mjs';
+import { checkModuleBoundaries } from '../../../scripts/module-boundaries.mjs';
+import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../src/build/ue427-static-check.mjs';
+import { BUILD_ID } from '../src/contract/wire.mjs';
+import { toolDefinitions } from '../src/core/index.js';
+import { contents, readCatalog, recipes } from '../src/reading/registry.mjs';
+import { toolDefinitions as mcpToolDefinitions } from '../mcp/ue427/run.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 const errors = [];
 const check = (cond, msg) => { if (!cond) errors.push(msg); };
+
+const SKIPPED_DIRS = new Set(['node_modules', '.git', 'dist', '.pnpm-store', 'Binaries', 'Intermediate', 'Saved']);
 
 function walk(dir, pred, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git' || ['dist', '.pnpm-store', 'build'].includes(entry.name)) continue;
+    if (SKIPPED_DIRS.has(entry.name)) continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) walk(full, pred, out);
     else if (pred(full)) out.push(full);
@@ -39,7 +38,7 @@ for (const issue of modCheck.issues) check(false, issue.message);
 const modules = directory => walk(join(root, directory), p => /\.[cm]?[jt]s$/.test(p))
   .map(file => relative(root, file).replaceAll('\\', '/'));
 errors.push(...checkModuleBoundaries({
-  standalone: [...modules('tools/ue427/src/core'), 'tools/ue427/mcp/server.mjs', 'skills/catalog.mjs'],
+  standalone: [...modules('tools/ue427/src/core'), ...modules('tools/ue427/src/build'), 'tools/ue427/mcp/server.mjs'],
   offline: [...modules('tools/ue427/src/reading'), 'tools/ue427/src/performance-evidence.mjs', 'tools/ue427/src/asset-inventory.mjs', 'tools/ue427/mcp/ue427/offline.mjs'],
 }, file => readFileSync(join(root, file), 'utf8')));
 
@@ -129,113 +128,31 @@ for (const file of walk(join(root, 'tools/ue427/mcp'), p => /\.[cm]?js$/.test(p)
 const bridgeUplugin = JSON.parse(readFileSync(join(root, 'tools/ue427/native/UE427EditorBridge/UE427EditorBridge.uplugin'), 'utf8'));
 check(BUILD_ID.includes(bridgeUplugin.VersionName), `BUILD_ID (${BUILD_ID}) must include UE427EditorBridge VersionName (${bridgeUplugin.VersionName})`);
 
-// 6. Standalone packages must not require DSH.
-const manifest = dir => JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
-for (const dir of ['.', 'skills', 'tools/ue427/mcp']) {
-  const pkg = manifest(dir);
+// 6. UE MCP package must not require DSH.
+const mcpPkgPath = join(root, 'tools/ue427/mcp/package.json');
+if (existsSync(mcpPkgPath)) {
+  const pkg = JSON.parse(readFileSync(mcpPkgPath, 'utf8'));
   const allDeps = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.devDependencies });
-  check(!pkg.dsh && !pkg.engines?.dsh && !allDeps.some(name => name.startsWith('@deepseek-ai/')), `${dir} requires DSH`);
+  check(!pkg.dsh && !pkg.engines?.dsh && !allDeps.some(name => name.startsWith('@deepseek-ai/')), 'tools/ue427/mcp requires DSH');
 }
 
-// 7. Remaining Markdown docs: no broken local links, no nonexistent npm scripts, no raw JSON parsing anti-patterns, and skill self-containment
-const scripts = manifest('.').scripts;
-const mdFiles = walk(root, p => p.endsWith('.md')).filter(p => !relative(root, p).replace(/\\/g, '/').includes('/evals/'));
-for (const mdFile of mdFiles) {
-  const rel = relative(root, mdFile).replace(/\\/g, '/');
-  const text = readFileSync(mdFile, 'utf8');
-  const withoutCodeBlocks = text.replace(/```[\s\S]*?```/g, '');
-  const skillMatch = /^(skills|workflows)\/([^/]+)\//.exec(rel);
-  const skillDir = skillMatch ? resolve(root, skillMatch[1], skillMatch[2]) : null;
-  for (const [, rawTarget] of withoutCodeBlocks.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
-    const target = rawTarget.trim().replace(/^<|>$/g, '').split('#')[0].trim();
-    if (!target || /^(?:https?:|mailto:)/i.test(target)) continue;
-    const resolved = resolve(dirname(mdFile), target);
-    check(existsSync(resolved), `${rel}: broken markdown link -> ${rawTarget}`);
-    if (skillDir) {
-      check(resolved === skillDir || resolved.startsWith(skillDir + sep), `${rel}: skill link escapes skill directory -> ${rawTarget}`);
-    }
+// 7. Scoped legacy UE skill name check under UE docs & MCP (excluding package name playbook-ue427-mcp).
+const legacySkillName = /\bue427-(mcp|bridge|develop|system-change|diagnose|build-package)\b/;
+for (const dir of ['tools/ue427/docs', 'tools/ue427/mcp']) {
+  for (const path of walk(join(root, dir), () => true)) {
+    const rel = relative(root, path).replaceAll('\\', '/');
+    const source = readFileSync(path, 'utf8');
+    const content = rel === 'tools/ue427/mcp/package.json' ? source.replace('"name": "playbook-ue427-mcp"', '') : source;
+    check(!legacySkillName.test(rel) && !legacySkillName.test(content), `${rel}: legacy UE skill name`);
   }
-  for (const [, scriptName] of text.matchAll(/\bnpm run ([a-zA-Z0-9:_-]+)/g)) {
-    check(Object.hasOwn(scripts ?? {}, scriptName), `${rel}: references unknown npm script "${scriptName}"`);
-  }
-  check(!/ConvertFrom-Json|JSON\.parse\(await readFile/.test(text), `${rel}: contains forbidden raw receipt parsing anti-pattern`);
 }
 
 // 8. Performance evidence must retain aggregate floating-point overflow guard
 const perfSrc = readFileSync(join(root, 'tools/ue427/src/performance-evidence.mjs'), 'utf8');
 check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-evidence.mjs: missing Number.isFinite(duration) overflow guard');
 
-// 9. Independent subscriptions, dual-root parity, playbook integrity and invocation policy.
-const skillFiles = mdFiles.filter(p => p.endsWith('SKILL.md'));
-const firstParty = getFirstPartySkills();
-const expected = firstParty.map(s => s.name);
-const seenFirstParty = new Set();
-for (const entry of firstParty) {
-  check(!seenFirstParty.has(entry.name), `duplicate first-party skill name: ${entry.name}`);
-  seenFirstParty.add(entry.name);
-  check(existsSync(join(root, entry.skillFile)), 'missing skill: ' + entry.skillFile);
-}
-for (const sourceRoot of ['skills', 'workflows']) {
-  const actualInRoot = readdirSync(join(root, sourceRoot), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
-  const expectedInRoot = firstParty.filter(s => s.root === sourceRoot).map(s => s.name).sort();
-  check(JSON.stringify(actualInRoot) === JSON.stringify(expectedInRoot), `${sourceRoot}/: expected ${expectedInRoot}, got ${actualInRoot}`);
-}
-try { validateBuiltinPlaybooks(join(root, 'workflows/ue427')); }
-catch (error) { errors.push(error.message); }
-for (const dir of ['skills', 'workflows', 'tools']) {
-  for (const path of walk(join(root, dir), () => true)) {
-    const rel = relative(root, path).replaceAll('\\', '/');
-    if (/^workflows\/[^/]+\/(playbooks|procedures)\/.*\.md$/.test(rel)) {
-      check(statSync(path).size <= 8192, rel + ': exceeds 8192 bytes');
-    }
-    // The published package name playbook-ue427-mcp is a separate identifier.
-    const legacy = /\bue427-(mcp|bridge|develop|system-change|diagnose|build-package)\b/;
-    const source = readFileSync(path, 'utf8');
-    if (/^workflows\/[^/]+\/playbooks\/.*\.md$/.test(rel)) {
-      check(!/`\.\.\/[a-z0-9-]+\/SKILL\.md`/.test(source), rel + ': playbook must not hardcode one-level ../<name>/SKILL.md sibling path');
-    }
-    const content = rel === 'tools/ue427/mcp/package.json' ? source.replace('"name": "playbook-ue427-mcp"', '') : source;
-    check(!legacy.test(rel) && !legacy.test(content), rel + ': legacy UE skill name');
-  }
-}
-for (const skillFile of skillFiles) {
-  const rel = relative(root, skillFile).replace(/\\/g, '/');
-  const bytes = statSync(skillFile).size;
-  check(bytes <= 8192, `${rel}: exceeds 8192 byte conciseness cap (${bytes} bytes)`);
-  const text = readFileSync(skillFile, 'utf8');
-  const parts = rel.split('/');
-  const name = parts.at(-2);
-  const inSourceRoot = parts.length === 3 && (parts[0] === 'skills' || parts[0] === 'workflows');
-  const group = inSourceRoot
-    ? Object.values(workflowGroups).find(g => g.root === parts[0] && g.names.includes(name))
-    : undefined;
-  const parsed = inSourceRoot ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
-  check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);
-  if (parsed) {
-    check(parsed.frontmatter.description.length <= 500, `${rel}: description exceeds 500 chars`);
-    if (group && !groupSkillModelInvocable(group, name)) {
-      const openaiYaml = join(dirname(skillFile), 'agents/openai.yaml');
-      check(existsSync(openaiYaml) && /allow_implicit_invocation:\s*false/.test(readFileSync(openaiYaml, 'utf8')), `${rel}: manual skill must commit agents/openai.yaml with allow_implicit_invocation: false`);
-    }
-  }
-  check(!/^whenToUse\s*:/m.test(text.split(/^---\s*$/m)[1] ?? ''), `${rel}: deprecated whenToUse frontmatter key`);
-}
-
-// 10. Upstream external skills lockfile matches skills/README.md index and stays disjoint from first-party skills.
-try {
-  const upstreamLock = loadUpstreamSkillsLock(DEFAULT_LOCK_PATH, expected);
-  const lockSkillNames = upstreamLock.sources.flatMap(source => source.skills.map(skill => skill.name)).sort();
-  const readmeSkillNames = extractReadmeExternalSkills(readFileSync(join(root, 'skills/README.md'), 'utf8'));
-  check(
-    JSON.stringify(readmeSkillNames) === JSON.stringify(lockSkillNames),
-    `skills/upstream-skills.json mismatch with skills/README.md (lock: ${lockSkillNames.join(', ')}; readme: ${readmeSkillNames.join(', ')})`
-  );
-} catch (error) {
-  errors.push(error.message);
-}
-
 if (errors.length > 0) {
-  console.error('Invariant lint failed:\n' + errors.map(e => '  - ' + e).join('\n'));
+  console.error('UE4.27 invariant check failed:\n' + errors.map(e => '  - ' + e).join('\n'));
   process.exit(1);
 }
-console.log(`PASS: lint-invariants (${cppCheck.checkedFiles} C++ files, ${toolDefinitions.length} tools, ${mdFiles.length} docs, ${skillFiles.length} skills checked)`);
+console.log(`PASS: ue427-invariants (${cppCheck.checkedFiles} C++ files, ${toolDefinitions.length} core tools, ${mcpToolDefinitions.length} MCP tools checked)`);

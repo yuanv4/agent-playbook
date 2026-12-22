@@ -3,8 +3,9 @@ import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getFirstPartySkills, isSkillName } from '../skills/catalog.mjs';
+import { assertOutsideRepo, canonicalize, isInside, repoRoot } from './build-paths.mjs';
 
-export const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+export { assertOutsideRepo, canonicalize, isInside, repoRoot };
 export const DEFAULT_LOCK_PATH = join(repoRoot, 'skills', 'upstream-skills.json');
 
 const GIT_CONFIG_FLAGS = [
@@ -20,43 +21,6 @@ const REGULAR_BLOB_MODES = new Set(['100644', '100755']);
 
 export function getFirstPartySkillNames() {
   return getFirstPartySkills().map(skill => skill.name);
-}
-
-export function canonicalize(target) {
-  let cursor = resolve(target);
-  const trailing = [];
-  for (;;) {
-    try {
-      const real = realpathSync.native(cursor);
-      return trailing.length ? join(real, ...trailing) : real;
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      const parent = dirname(cursor);
-      if (parent === cursor) return resolve(target);
-      trailing.unshift(basename(cursor));
-      cursor = parent;
-    }
-  }
-}
-
-const normalizeForCompare = p => process.platform === 'win32'
-  ? p.replace(/^\\\\\?\\/, '').toLowerCase()
-  : p;
-
-export function isInside(parent, child) {
-  const rel = relative(normalizeForCompare(parent), normalizeForCompare(child));
-  return rel === '' || (!rel.startsWith('..' + sep) && rel !== '..' && !isAbsolute(rel));
-}
-
-export function assertOutsideRepo(target, label = 'output directory') {
-  if (!target || !isAbsolute(target) || /^\\\\[?.]\\/.test(target)) {
-    throw new Error(`${label} must be an absolute path outside the repository`);
-  }
-  const repoReal = canonicalize(repoRoot);
-  if (isInside(repoReal, canonicalize(target))) {
-    throw new Error(`${label} must be outside the repository: ${target}`);
-  }
-  return resolve(target);
 }
 
 function isSafeRelativePosixPath(value) {

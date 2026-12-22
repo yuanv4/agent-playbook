@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { canonicalize, isInside, repoRoot } from './build-paths.mjs'
 import { ue427StandaloneFiles } from './ue427/ue427-package-files.mjs'
 
 // Include UAT's packaging inputs so the standalone server computes the same cache key as the source tree.
@@ -15,32 +16,6 @@ function assemble(source, output, entries, overrides = {}) {
   for (const entry of entries) cpSync(join(ue427Root, entry), join(output, entry), { recursive: true })
   cpSync(`${source}/README.md`, `${output}/README.md`)
   writeFileSync(`${output}/package.json`, JSON.stringify({ ...manifest, ...overrides }, null, 2) + '\n')
-}
-
-function canonicalize(target) {
-  let cursor = resolve(target)
-  const trailing = []
-  for (;;) {
-    try {
-      const real = realpathSync.native(cursor)
-      return trailing.length ? join(real, ...trailing) : real
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
-      const parent = dirname(cursor)
-      if (parent === cursor) return resolve(target)
-      trailing.unshift(basename(cursor))
-      cursor = parent
-    }
-  }
-}
-
-const normalizeForCompare = p => process.platform === 'win32'
-  ? p.replace(/^\\\\\?\\/, '').toLowerCase()
-  : p
-
-function isInside(parent, child) {
-  const rel = relative(normalizeForCompare(parent), normalizeForCompare(child))
-  return rel === '' || (!rel.startsWith('..' + sep) && rel !== '..' && !isAbsolute(rel))
 }
 
 function writeDependencyLicenses(metaFile, output) {
@@ -91,7 +66,7 @@ function bundleMcp(output, staging) {
 }
 
 if (process.argv.length > 2) throw new Error(`Unknown build target: ${process.argv.slice(2).join(' ')}`)
-const repoReal = canonicalize(fileURLToPath(new URL('../', import.meta.url)))
+const repoReal = canonicalize(repoRoot)
 const root = process.env.PLAYBOOK_BUILD_ROOT
 if (!root || !isAbsolute(root) || /^\\\\[?.]\\/.test(root)) {
   throw new Error('Set PLAYBOOK_BUILD_ROOT to an absolute directory outside the repository')

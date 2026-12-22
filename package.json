@@ -19,7 +19,7 @@
   "scripts": {
     "test": "npm run test:unit",
     "bench:ue": "node scripts/ue427/benchmark-ue427.mjs",
-    "test:pack": "node scripts/test-runtime.mjs package",
+    "test:pack": "node scripts/run-package-tests.mjs",
     "test:performance": "node --test --test-isolation=none tests/ue427/performance-evidence.test.mjs",
     "check:read": "node scripts/ue427/check-read-coverage.mjs",
     "check:query": "node scripts/ue427/check-cpp-query.mjs",
@@ -27,12 +27,18 @@
     "prepare:query": "node scripts/ue427/prepare-query.mjs",
     "stage:query": "node scripts/ue427/stage-query.mjs",
     "check:analysis-recipes": "node scripts/ue427/check-analysis-recipes.mjs --test",
-    "lint:invariants": "node scripts/lint-invariants.mjs",
-    "test:unit": "node scripts/test-runtime.mjs unit",
-    "check": "npm run lint:invariants && npm run check:read && npm test",
+    "lint:repo": "node scripts/check-repo.mjs",
+    "lint:ue427": "node tools/ue427/dev/check-invariants.mjs",
+    "lint:invariants": "npm run lint:repo && npm run lint:ue427",
+    "test:repo": "node --test --test-isolation=none tests/repo/*.test.mjs",
+    "test:ue427:unit": "node --test --test-isolation=none tests/ue427/*.test.mjs",
+    "test:unit": "npm run test:repo && npm run test:ue427:unit",
+    "check:repo": "npm run lint:repo && npm run test:repo",
+    "check": "npm run check:repo && npm run lint:ue427 && npm run check:read && npm run test:ue427:unit",
     "check:package": "npm run test:pack"
   },
   "devDependencies": {
+    "ajv": "^8.17.1",
     "esbuild": "0.27.7",
     "typescript": "^6.0.3"
   }

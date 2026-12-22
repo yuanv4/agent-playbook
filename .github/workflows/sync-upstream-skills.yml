@@ -1,7 +1,8 @@
 name: Sync Upstream Skills
 on:
-  schedule:
-    - cron: '0 2 * * *'
+  # Temporarily disabled during refactor/altair-mode-plugin; retired in Stage 3
+  # schedule:
+  #   - cron: '0 2 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sync:
+    if: false # Temporarily disabled during refactor/altair-mode-plugin; retired in Stage 3
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

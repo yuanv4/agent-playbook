@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { runNode } from '../fixtures/subprocess.mjs';
 import { buildRoot } from '../fixtures/build-paths.mjs';
 import { ue427StandaloneFiles } from '../../scripts/ue427/ue427-package-files.mjs';
@@ -63,5 +63,34 @@ test('MCP archive excludes sibling skills/ directory on the combined release bra
   }
   for (const required of ['bin/server.mjs', 'bin/service.mjs', 'docs/mcp.md', 'THIRD-PARTY-LICENSES.txt']) {
     assert.ok(files.has(required), `missing ${required}`);
+  }
+});
+
+test('packaged MCP documentation local links resolve to files and headings', () => {
+  const mcpRoot = join(buildRoot, 'dist/mcp');
+  const docs = readdirSync(mcpRoot, { recursive: true })
+    .map(file => file.replace(/\\/g, '/'))
+    .filter(file => file.endsWith('.md') && !file.includes('/evals/') && !file.startsWith('evals/'))
+    .map(file => join(mcpRoot, file));
+  assert.ok(docs.length > 0, 'expected packaged markdown docs');
+  for (const document of docs) {
+    const text = readFileSync(document, 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```/gm, '');
+    const links = [...text.matchAll(/\]\(<?([^)>]+)>?\)/g), ...text.matchAll(/^\[[^\]]+\]:\s*<?([^>\s]+)>?/gm)];
+    for (const [, link] of links) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
+      const [path, fragment] = link.split('#');
+      const target = path ? resolve(dirname(document), decodeURIComponent(path)) : document;
+      accessSync(target);
+      if (!fragment || !target.endsWith('.md')) continue;
+      const targetText = readFileSync(target, 'utf8');
+      const headings = new Set();
+      for (const heading of targetText.matchAll(/^#{1,6} +(.+)$/gm)) {
+        const base = heading[1].toLowerCase().replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu, '').replace(/ /g, '-').trim();
+        let slug = base;
+        for (let index = 1; headings.has(slug); index++) slug = `${base}-${index}`;
+        headings.add(slug);
+      }
+      assert.ok(headings.has(decodeURIComponent(fragment)), `${document}: missing heading in ${link}`);
+    }
   }
 });

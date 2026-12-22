@@ -1,0 +1,31 @@
+# Agent Playbook Release
+
+此分支由 `main` 通过离线单遍构建发布，只提供唯一整体插件 `agent-playbook`（符合 Agent Plugins 1.0.0 规范）。
+
+## 安装
+
+- **Antigravity**：
+
+  ```bash
+  agy plugin install https://github.com/yuanv4/agent-playbook/tree/release/plugins/agent-playbook
+  ```
+
+- **Codex**：
+
+  ```bash
+  codex plugin marketplace add yuanv4/agent-playbook --ref release
+  codex plugin add agent-playbook@agent-playbook
+  ```
+
+## 内容与入口
+
+- 手动工作流入口：`/altair-mode`（通用工程总模式）与 `/ue427`（UE4.27 领域快捷模式）。
+- 精炼技能与按需原则：位于 `plugins/agent-playbook/skills/`。
+- UE4.27 本地 stdio MCP 服务：位于 `plugins/agent-playbook/tools/ue427/bin/server.mjs`（零 `node_modules` 依赖）。
+
+## 安全与环境变量
+
+- MCP 服务默认离线运行（不连接 Editor）。
+- 需要连接运行中的 Editor 时，在宿主环境中显式设置 `UE427_IPC=1`；如需指定引擎路径，可设置 `UE427_ROOT`。
+- 工具清单、审批边界与恢复契约见 `plugins/agent-playbook/tools/ue427/docs/mcp.md`。
+- 第三方许可声明与改编说明见 `plugins/agent-playbook/THIRD-PARTY-LICENSES.txt`。
