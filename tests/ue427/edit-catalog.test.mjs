@@ -188,3 +188,25 @@ test('offline errors identify the exact Blueprint operation before a live edit',
   await assert.rejects(validate({ ...variable, opId: 'second', op: 'unknown_operation' }), /operations\[1\].*supported operations/);
   await assert.rejects(validate({ op: 'connect', opId: 'wire' }), /operations\[1\].*op=connect/);
 });
+
+test('widget_set_variable and widget_animation_playback_range discover and validate via Ajv', async () => {
+  const validateVar = await operationValidator('batch', 'widget_set_variable');
+  const setVar = { opId: 'set_var', op: 'widget_set_variable', widget: { name: 'Img' }, expected: true, value: false };
+  assert.equal(validateVar(setVar), true);
+  assert.equal(validateVar({ ...setVar, extra: 1 }), false);
+  assert.equal((await read({ action: 'validate_edit', edit: { ...edit, batch: { expectedDirty: false, operations: [setVar] } } })).status, 'valid');
+  await assert.rejects(read({ action: 'validate_edit', edit: { ...edit, batch: { expectedDirty: false, compileAfter: false, operations: [setVar] } } }), /compileAfter/);
+
+  const validateRange = await operationValidator('batch', 'widget_animation_playback_range');
+  const rangeOp = {
+    opId: 'set_range', op: 'widget_animation_playback_range', animation: { name: 'animClose' },
+    expected: { lower: { type: 'inclusive', frame: -254 }, upper: { type: 'exclusive', frame: 120001 } },
+    value: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'exclusive', frame: 120001 } },
+  };
+  assert.equal(validateRange(rangeOp), true);
+  assert.equal(validateRange({ ...rangeOp, value: { lower: { type: 'open' }, upper: { type: 'exclusive', frame: 10 } } }), false);
+  assert.equal(validateRange({ ...rangeOp, value: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'inclusive', frame: 10 } } }), false);
+  assert.equal(validateRange({ ...rangeOp, value: { lower: { type: 'exclusive', frame: 0 }, upper: { type: 'exclusive', frame: 10 } } }), false);
+  assert.equal((await read({ action: 'validate_edit', edit: { ...edit, batch: { expectedDirty: false, operations: [rangeOp] } } })).status, 'valid');
+  await assert.rejects(read({ action: 'validate_edit', edit: { ...edit, batch: { expectedDirty: false, compileAfter: false, operations: [rangeOp] } } }), /compileAfter/);
+});

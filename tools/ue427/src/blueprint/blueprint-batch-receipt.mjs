@@ -1,6 +1,6 @@
-import { componentScalar } from './blueprint-batch.mjs';
+import { componentScalar, frameRange } from './blueprint-batch.mjs';
 
-const kinds = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, delete_nodes: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
+const kinds = Object.freeze({ add_variable: 'variable', add_function: 'graph', add_getter: 'node', add_call: 'node', connect: null, delete_nodes: null, widget_add: 'widget', widget_detach: null, widget_slot_add: 'widget', widget_slot_clear: null, widget_set_variable: null, widget_animation_playback_range: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: 'component', unlua_bind: null });
 const guid = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value) && /[1-9a-f]/i.test(value);
 const optionalGuid = value => value === '' || guid(value);
 const normGuid = value => value.replace(/-/g, '').toUpperCase();
@@ -37,9 +37,9 @@ function buildProjection(ops, results) {
   }
   const projected = [];
   const keys = [];
-  const pushKey = (op, key, extraDropKey = '') => {
+  const pushKey = (op, key, extraDropKey = '', extraDropKey2 = '') => {
     for (let j = keys.length - 1; j >= 0; j--) {
-      if (keys[j] === key || (extraDropKey && keys[j] === extraDropKey)) {
+      if (keys[j] === key || (extraDropKey && keys[j] === extraDropKey) || (extraDropKey2 && keys[j] === extraDropKey2)) {
         keys.splice(j, 1);
         projected.splice(j, 1);
       }
@@ -57,11 +57,13 @@ function buildProjection(ops, results) {
     else if (op.op === 'widget_add') pushKey(op, 'widget|id:' + id);
     else if (op.op === 'widget_detach') {
       const wKey = selectorKey(op.widget, 'widget', completed);
-      pushKey(op, 'widget|' + wKey, 'widget_padding|' + wKey);
+      pushKey(op, 'widget|' + wKey, 'widget_padding|' + wKey, 'widget_variable|' + wKey);
     }
     else if (op.op === 'widget_move') pushKey(op, 'widget|' + selectorKey(op.widget, 'widget', completed));
     else if (op.op === 'widget_slot_add' || op.op === 'widget_slot_clear') pushKey(op, 'widget_slot|' + selectorKey(op.host, 'widget', completed) + '|' + op.slot);
     else if (op.op === 'widget_slot_padding') pushKey(op, 'widget_padding|' + selectorKey(op.widget, 'widget', completed));
+    else if (op.op === 'widget_set_variable') pushKey(op, 'widget_variable|' + selectorKey(op.widget, 'widget', completed));
+    else if (op.op === 'widget_animation_playback_range') pushKey(op, 'widget_animation_playback_range|' + selectorKey(op.animation, 'widget_animation', completed));
     else if (op.op === 'component_add') pushKey(op, 'component|id:' + normGuid(id));
     else if (op.op === 'component_set') pushKey(op, 'component_set|' + selectorKey(op.component, 'component', completed) + '|' + op.property);
     else if (op.op === 'unlua_bind') pushKey(op, 'unlua_binding');
@@ -115,6 +117,14 @@ function validObservationValue(v, op) {
   if (op.op === 'widget_slot_padding') {
     return v.kind === 'widget_padding' && exactKeys(v, ['kind', 'path', 'left', 'top', 'right', 'bottom'])
       && typeof v.path === 'string' && finiteNum(v.left) && finiteNum(v.top) && finiteNum(v.right) && finiteNum(v.bottom);
+  }
+  if (op.op === 'widget_set_variable') {
+    return v.kind === 'widget_variable' && exactKeys(v, ['kind', 'path', 'is_variable'])
+      && typeof v.path === 'string' && v.path.length > 0 && typeof v.is_variable === 'boolean';
+  }
+  if (op.op === 'widget_animation_playback_range') {
+    return v.kind === 'widget_animation_playback_range' && exactKeys(v, ['kind', 'path', 'playback_range'])
+      && typeof v.path === 'string' && v.path.length > 0 && frameRange(v.playback_range, true);
   }
   if (op.op === 'component_add') {
     return v.kind === 'component' && exactKeys(v, ['kind', 'guid', 'name', 'class_path', 'parent_guid', 'parent_name', 'parent_owner_class', 'inherited'])

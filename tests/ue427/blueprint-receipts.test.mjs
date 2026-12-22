@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { publicRequest } from '../../tools/ue427/src/request.mjs';
 import { parseReceipt } from '../../tools/ue427/src/protocol.mjs';
-import { BLUEPRINT_DELETE_NODES_CAPABILITY, BLUEPRINT_UNLUA_BIND_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../../tools/ue427/src/contract/wire.mjs';
+import { BLUEPRINT_DELETE_NODES_CAPABILITY, BLUEPRINT_UNLUA_BIND_CAPABILITY, WIDGET_SET_VARIABLE_CAPABILITY, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../../tools/ue427/src/contract/wire.mjs';
 
 const project = resolve('Fixture.uproject'), session = 'session-A', requestId = 'request-A', asset = '/Game/NewBP';
 const base = capability => ({ schema: 'ue427-editor-receipt-v1', request_id: requestId, project, session, source: 'editor_memory', status: 'ok', build_id: BUILD_ID, capabilities: [capability] });
@@ -148,4 +148,47 @@ test('UnLua batch receipts bind the final module and retain end-boundary drift',
   const drift = { ...receipt, status: 'error', error: 'blueprint_batch_end_boundary_changed', end_boundary: { ...receipt.end_boundary, status: 'changed', observations: [{ ...observed, actual: stale }] } };
   assert.equal(parse(drift).end_boundary.status, 'changed');
   assert.throws(() => parse({ ...drift, capabilities: [OPERATION_CAPABILITIES.blueprint_batch] }), /capability/);
+});
+
+test('widget_set_variable and widget_animation_playback_range receipts enforce projection, detach-drop, and capabilities', () => {
+  const widgetPath = asset + '.NewBP:WidgetTree.Img';
+  const rootPath = asset + '.NewBP:WidgetTree.Canvas';
+  const animPath = asset + '.NewBP:animClose';
+  const ops = [
+    { opId: 'sv1', op: 'widget_set_variable', widget: { name: 'Img' }, expected: true, value: false },
+    { opId: 'sv2', op: 'widget_set_variable', widget: { name: 'Img' }, expected: false, value: true },
+    { opId: 'sv_det', op: 'widget_set_variable', widget: { path: widgetPath }, expected: true, value: false },
+    { opId: 'det', op: 'widget_detach', widget: { path: widgetPath }, expectedParent: { path: rootPath } },
+    {
+      opId: 'ar', op: 'widget_animation_playback_range', animation: { path: animPath },
+      expected: { lower: { type: 'inclusive', frame: -254 }, upper: { type: 'exclusive', frame: 120001 } },
+      value: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'exclusive', frame: 120001 } },
+    },
+  ];
+  const request = publicRequest('ue427_edit', { action: 'batch', project, session, asset, batch: { expectedDirty: false, operations: ops } });
+  const parse = value => parseReceipt(JSON.stringify(value), { request, requestId });
+  const varObs2 = { kind: 'widget_variable', path: widgetPath, is_variable: true };
+  const absent = { kind: 'widget_absent' };
+  const animObs = { kind: 'widget_animation_playback_range', path: animPath, playback_range: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'exclusive', frame: 120001 } } };
+  const receipt = {
+    ...inputs[0][1],
+    capabilities: [OPERATION_CAPABILITIES.blueprint_batch, WIDGET_SET_VARIABLE_CAPABILITY, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY],
+    operation_results: ops.map(({ opId }) => ({ opId, status: 'ok', mutation_attempted: true, dependency_load_attempted: false })),
+    end_boundary: {
+      mode: 'end_boundary', status: 'stable',
+      observations: [
+        { op_id: 'sv2', status: 'observed', baseline: varObs2, actual: varObs2 },
+        { op_id: 'det', status: 'observed', baseline: absent, actual: absent },
+        { op_id: 'ar', status: 'observed', baseline: animObs, actual: animObs },
+      ],
+    },
+  };
+  assert.equal(parse(receipt).end_boundary.status, 'stable');
+  assert.throws(() => parse({ ...receipt, capabilities: [OPERATION_CAPABILITIES.blueprint_batch, WIDGET_SET_VARIABLE_CAPABILITY] }), /capability/);
+  assert.throws(() => parse({ ...receipt, capabilities: [OPERATION_CAPABILITIES.blueprint_batch, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY] }), /capability/);
+  assert.throws(() => parse({ ...receipt, end_boundary: { ...receipt.end_boundary, observations: receipt.end_boundary.observations.slice(1) } }), /projection/);
+  const badVarObs = { ...varObs2, path: '' };
+  assert.throws(() => parse({ ...receipt, end_boundary: { ...receipt.end_boundary, observations: [{ op_id: 'sv2', status: 'observed', baseline: badVarObs, actual: badVarObs }, receipt.end_boundary.observations[1], receipt.end_boundary.observations[2]] } }), /end boundary value/);
+  const badAnimObs = { ...animObs, path: '' };
+  assert.throws(() => parse({ ...receipt, end_boundary: { ...receipt.end_boundary, observations: [receipt.end_boundary.observations[0], receipt.end_boundary.observations[1], { op_id: 'ar', status: 'observed', baseline: badAnimObs, actual: badAnimObs }] } }), /end boundary value/);
 });

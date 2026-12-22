@@ -8,6 +8,14 @@ const deletionGuid = { type: 'string', pattern: '^(?=.*[1-9a-fA-F])(?:[a-fA-F0-9
 const reference = field => object({ $ref: object({ opId, field: { type: 'string', enum: [field] } }, ['opId', 'field']) }, ['$ref']);
 const selector = field => ({ oneOf: [object({ name: text }, ['name']), object({ guid: text }, ['guid']), reference(field)] });
 const widgetSelector = { oneOf: [object({ name: text }, ['name']), object({ path: { ...text, maxLength: 1024 } }, ['path']), reference('widget')] };
+const widgetAnimationSelector = { oneOf: [object({ name: text }, ['name']), object({ path: { ...text, maxLength: 1024 } }, ['path'])] };
+const int32 = { type: 'integer', minimum: -2147483648, maximum: 2147483647 };
+const closedFrameBound = object({ type: { type: 'string', enum: ['inclusive', 'exclusive'] }, frame: int32 }, ['type', 'frame']);
+const inclusiveFrameBound = object({ type: { type: 'string', enum: ['inclusive'] }, frame: int32 }, ['type', 'frame']);
+const exclusiveFrameBound = object({ type: { type: 'string', enum: ['exclusive'] }, frame: int32 }, ['type', 'frame']);
+const expectedFrameBound = { oneOf: [object({ type: { type: 'string', enum: ['open'] } }, ['type']), closedFrameBound] };
+const expectedFrameRange = object({ lower: expectedFrameBound, upper: expectedFrameBound }, ['lower', 'upper']);
+const valueFrameRange = object({ lower: inclusiveFrameBound, upper: exclusiveFrameBound }, ['lower', 'upper']);
 const margin = object({ left: { type: 'number' }, top: { type: 'number' }, right: { type: 'number' }, bottom: { type: 'number' } }, ['left', 'top', 'right', 'bottom']);
 const componentSelector = { oneOf: [object({ guid: text }, ['guid']), reference('component')] };
 const pin = object({ node: selector('node'), name: text, direction: { type: 'string', enum: ['input', 'output'] } }, ['node', 'name', 'direction']);
@@ -51,6 +59,8 @@ export const batchSchema = object({
     object({ ...common('widget_detach'), widget: widgetSelector, expectedParent: widgetSelector }, ['opId', 'op', 'widget']),
     object({ ...common('widget_slot_add'), host: widgetSelector, slot: text, name: creationName, class: { ...text, maxLength: 1024 }, expectedContent: widgetSelector }, ['opId', 'op', 'host', 'slot', 'name', 'class']),
     object({ ...common('widget_slot_clear'), host: widgetSelector, slot: text, expectedContent: widgetSelector }, ['opId', 'op', 'host', 'slot', 'expectedContent']),
+    object({ ...common('widget_set_variable'), widget: widgetSelector, expected: { type: 'boolean' }, value: { type: 'boolean', description: 'Distinct from expected. Clearing rejects Blueprint variable/binding references. Requires compileAfter=true.' } }, ['opId', 'op', 'widget', 'expected', 'value']),
+    object({ ...common('widget_animation_playback_range'), animation: widgetAnimationSelector, expected: expectedFrameRange, value: { ...valueFrameRange, description: 'Canonical [inclusive, exclusive) range with lower.frame < upper.frame, distinct from expected. Requires compileAfter=true and unlocked MovieScene.' } }, ['opId', 'op', 'animation', 'expected', 'value']),
     object({ ...common('component_set'), component: componentSelector, property: text, expected: scalar, value: scalar }, ['opId', 'op', 'component', 'property', 'expected', 'value']),
     object({ ...common('component_add'), name: creationName, class: { ...text, maxLength: 1024 }, parent: componentSelector }, ['opId', 'op', 'name', 'class']),
     object({ ...common('widget_slot_padding'), widget: widgetSelector, expectedParent: widgetSelector, expected: margin, value: margin }, ['opId', 'op', 'widget', 'expectedParent', 'expected', 'value']),

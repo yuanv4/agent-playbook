@@ -95,7 +95,7 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 
 `editorCount` 是总数。`editorScope.blocking` 包含同引擎、同项目及无法确定归属的进程。已确认无关的其他引擎可继续运行。部署后重新握手、读取目标并确认脏状态。单独调用 `verify` 只验证实时协议，不能证明同版本的磁盘文件已经更新。
 
-当前桥接版本为 `0.12.3`（`Version 18`）。实时读取、截图、编辑和运行控制均要求当前构建。旧桥只能通过 `preflight` 或 `verify` 诊断版本差异，历史缓存不授予实时访问。已保存的回执仍可通过 `ue427_read` 的 `source` 离线分析。升级插件后需重新启动编辑器，用 `verify` 确认已加载新桥。旧的查询和动作 DLL 需按新构建标识重新准备。
+当前桥接版本为 `0.12.4`（`Version 19`）。实时读取、截图、编辑和运行控制均要求当前构建。旧桥只能通过 `preflight` 或 `verify` 诊断版本差异，历史缓存不授予实时访问。已保存的回执仍可通过 `ue427_read` 的 `source` 离线分析。升级插件后需重新启动编辑器，用 `verify` 确认已加载新桥。旧的查询和动作 DLL 需按新构建标识重新准备。
 
 ## 预检独立查询
 
@@ -203,6 +203,8 @@ npm run prepare:action -- --slot write.note --file tools/ue427/native/ActionExam
 | 目标 | 传给 `ue427_read` 的参数 |
 | --- | --- |
 | 列出蓝图和 UMG 操作 | `{"action":"discover","editAction":"batch"}` |
+| 查控件变量开关（`widget_set_variable`） | `{"action":"discover","editAction":"batch","op":"widget_set_variable"}` |
+| 查控件动画播放区间（`widget_animation_playback_range`） | `{"action":"discover","editAction":"batch","op":"widget_animation_playback_range"}` |
 | 查新增变量的字段及类型 | `{"action":"discover","editAction":"batch","op":"add_variable"}` |
 | 查数据表增行的期望值 | `{"action":"discover","editAction":"data_batch","op":"add_row"}` |
 | 查材质参数的期望值 | `{"action":"discover","editAction":"material_batch"}` |

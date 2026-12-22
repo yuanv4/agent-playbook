@@ -4,7 +4,7 @@ import { parseEditBatch, batchEffects } from '../../tools/ue427/src/blueprint/bl
 import { publicRequest } from '../../tools/ue427/src/request.mjs';
 import { createUE427Service } from '../../tools/ue427/src/core/index.js';
 import { resolve } from 'node:path';
-import { BLUEPRINT_DELETE_NODES_CAPABILITY, BLUEPRINT_UNLUA_BIND_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../../tools/ue427/src/contract/wire.mjs';
+import { BLUEPRINT_DELETE_NODES_CAPABILITY, BLUEPRINT_UNLUA_BIND_CAPABILITY, WIDGET_SET_VARIABLE_CAPABILITY, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY, BUILD_ID, OPERATION_CAPABILITIES } from '../../tools/ue427/src/contract/wire.mjs';
 
 const ref = (opId, field) => ({ $ref: { opId, field } });
 const fixture = () => ({ expectedDirty: false, operations: [
@@ -180,4 +180,34 @@ test('batch dispatch requires the capabilities of every requested operation', as
   await service.execute('ue427_edit', mixed);
   assert.equal(calls.at(-1).operation, 'blueprint_batch');
   assert.deepEqual(calls.at(-1).batch.operations[1].nodeGuids, deletion.nodeGuids);
+
+  const setVar = { opId: 'sv', op: 'widget_set_variable', widget: { name: 'Img' }, expected: true, value: false };
+  const animRange = {
+    opId: 'ar', op: 'widget_animation_playback_range', animation: { name: 'animClose' },
+    expected: { lower: { type: 'inclusive', frame: -254 }, upper: { type: 'exclusive', frame: 120001 } },
+    value: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'exclusive', frame: 120001 } },
+  };
+  assert.equal(batchEffects(parseEditBatch({ expectedDirty: false, operations: [setVar] })).implicitStructuralCompile, true);
+  assert.equal(batchEffects(parseEditBatch({ expectedDirty: false, operations: [animRange] })).implicitStructuralCompile, false);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, compileAfter: false, operations: [setVar] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, compileAfter: false, operations: [animRange] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...setVar, value: true }] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, value: animRange.expected }] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, value: { lower: { type: 'open' }, upper: { type: 'exclusive', frame: 10 } } }] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, value: { lower: { type: 'inclusive', frame: 10 }, upper: { type: 'exclusive', frame: 10 } } }] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, value: { lower: { type: 'exclusive', frame: 10 }, upper: { type: 'inclusive', frame: 10 } } }] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, animation: { guid: 'a'.repeat(32) } }] }), TypeError);
+  assert.doesNotThrow(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, expected: { lower: { type: 'open' }, upper: { type: 'exclusive', frame: 10 } } }] }));
+  assert.doesNotThrow(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, expected: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'inclusive', frame: 10 } } }] }));
+  assert.doesNotThrow(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, expected: { lower: { type: 'exclusive', frame: 0 }, upper: { type: 'exclusive', frame: 10 } } }] }));
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, value: { lower: { type: 'inclusive', frame: 10 }, upper: { type: 'inclusive', frame: 10 } } }] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, value: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'inclusive', frame: 10 } } }] }), TypeError);
+  assert.throws(() => parseEditBatch({ expectedDirty: false, operations: [{ ...animRange, value: { lower: { type: 'exclusive', frame: 0 }, upper: { type: 'exclusive', frame: 10 } } }] }), TypeError);
+  const widgetMixed = { ...args, batch: { expectedDirty: false, operations: [setVar, animRange] } };
+  await assert.rejects(service.execute('ue427_edit', widgetMixed), /capability mismatch/);
+  capabilities.push(WIDGET_SET_VARIABLE_CAPABILITY);
+  await assert.rejects(service.execute('ue427_edit', widgetMixed), /capability mismatch/);
+  capabilities.push(WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY);
+  await service.execute('ue427_edit', widgetMixed);
+  assert.equal(calls.at(-1).operation, 'blueprint_batch');
 });
