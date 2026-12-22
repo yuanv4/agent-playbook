@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "firstParty": [
+    "doc-ablation",
+    "doc-gardening",
+    "experience-capture",
+    "file-hygiene",
+    "harmonyos-screen-events",
+    "ops-compose",
+    "skill-eval",
+    "ue427"
+  ],
+  "external": [
+    {
+      "id": "pstack",
+      "repo": "backnotprop/pstack",
+      "branch": "main",
+      "commit": "8dc8b6a4d148e04599f0f09ea5043e7a8f87a343",
+      "license": "LICENSE",
+      "skills": [
+        "architect",
+        "arena",
+        "benchmark-checklist",
+        "blast-radius",
+        "correct",
+        "create-verification-skill",
+        "figure-it-out",
+        "how",
+        "in-your-own-words",
+        "interrogate",
+        "maintain-verification-skill",
+        "principle-boundary-discipline",
+        "principle-encode-lessons-in-structure",
+        "principle-prove-it-works",
+        "principle-type-system-discipline",
+        "show-me-your-work",
+        "statechart",
+        "tdd",
+        "typescript-best-practices",
+        "unslop",
+        "why"
+      ]
+    },
+    {
+      "id": "mattpocock-skills",
+      "repo": "mattpocock/skills",
+      "branch": "main",
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "license": "LICENSE",
+      "skills": [
+        "codebase-design",
+        "diagnosing-bugs",
+        "domain-modeling",
+        "grill-me",
+        "grilling",
+        "handoff"
+      ]
+    }
+  ]
+}

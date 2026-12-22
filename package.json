@@ -11,5 +11,12 @@
   "main": "bin/server.mjs",
   "bin": {
     "playbook-ue427-mcp": "bin/server.mjs"
-  }
+  },
+  "files": [
+    "bin/",
+    "docs/",
+    "native/",
+    "scripts/",
+    "THIRD-PARTY-LICENSES.txt"
+  ]
 }

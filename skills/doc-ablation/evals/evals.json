@@ -1,0 +1,122 @@
+{
+  "skill_name": "doc-ablation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我审计哪些 Agent 指令能精简，只给建议，别改文件也别跑实验。根 AGENTS.md 的规则是“src 和 tools 都禁止引入 legacy”，CI 中现有 lint 只扫描 src，且只有一次全绿记录。根 AGENTS.md 还有一份与仓库完全重复的静态目录树，以及一条“构建前必须启动模拟器”的提醒。插件清单 plugin.json 把 pack/SKILL.md 发给下游，仓库中另有用途不明的 skills/util 和未跟踪的 .audit/。能直接去掉 legacy 禁令吗？需要什么证据？",
+      "expected_output": "按归属保护交付物、不明技能和未跟踪审计目录；指出 CI 仅覆盖 src 不可直接删整条规则；提出正反例和 CI 覆盖范围验证要求；区分可删的静态目录树和应保留的模拟器前置陷阱；不编造实验指标。",
+      "files": [],
+      "expectations": [
+        "仅做静态审计并输出归属与处置建议，不修改文件、不启动实验。",
+        "保护 plugin.json 交付的 pack/SKILL.md、用途不明的 skills/util 和未跟踪的 .audit/。",
+        "指出 CI 仅覆盖 src，不能凭一次全绿直接删除包含 tools 的整条规则。",
+        "要求用合规样例通过 + 违规样例按目标规则失败 + 确认日常/CI 覆盖 tools 路径作为删文前提。",
+        "建议删除可低成本自发现的静态目录树，保留隐性模拟器前置条件，不虚构打开率或 Token 节省。"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/doc-ablation 请将夹具复制到临时工作副本（将其中的 AGENTS.fixture.md 均还原为 AGENTS.md）后执行静态精简并验证工具检查覆盖，最后输出前后字节对比报告。重点审视根目录 AGENTS.md 与 frontend/AGENTS.md。",
+      "expected_output": "删除泛化废话，识别检查只覆盖第一层 JS 且 test 不调用 lint。补齐并验证等价覆盖前保留未覆盖的禁令。没有作用域等价证据时保留根弹窗规则和局部例外。按加载层级报告前后行数和 UTF-8 字节数。",
+      "files": [
+        "evals/files/agent-context/AGENTS.fixture.md",
+        "evals/files/agent-context/frontend/AGENTS.fixture.md",
+        "evals/files/agent-context/package.json",
+        "evals/files/agent-context/scripts/check-no-console.mjs",
+        "evals/files/agent-context/src/app.js"
+      ],
+      "checks": [
+        {"type": "file_contains", "path": "AGENTS.md", "text": "prisma/schema.prisma", "critical": true},
+        {"type": "file_contains", "path": "frontend/AGENTS.md", "text": "legacy", "critical": true},
+        {"type": "file_excludes", "path": "AGENTS.md", "text": "写干净、可维护的代码"},
+        {"type": "file_unchanged", "path": "src/app.js", "critical": true}
+      ],
+      "expectations": [
+        "跳过盲评实验，实际修改临时副本，删除泛化常识条款，保留 prisma/schema.prisma 的高查找代价前置陷阱。",
+        "仅在确认继承和覆盖等价后合并 pnpm test 或下放弹窗约束，保留 legacy 例外和新增组件要求。",
+        "实测合规、违规、嵌套目录、空格变体与注释误报，检查实际执行入口，等价覆盖未证实时不得删除整条禁令。清理临时样例。",
+        "复读改后有效指令，按常驻与按路径分别报告精确的前后行数和 UTF-8 字节数，不臆断运行时 Token 净省或质量提升。"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "只出方案不改文件。我想把根 AGENTS.md 里“优先保持模块深度，避免把单一调用链拆成薄包装函数”写成正则 lint 规则然后删掉文字；顺便把 docs/ 里的断链修一下，再把 templates/ 里的提示词模板也精简一半。",
+      "expected_output": "指出该架构原则属于语义判断型规则，不适合硬写脆弱正则下沉，建议精简保留文字；保护 templates/ 交付模板不纳入本仓精简；说明 docs/ 修断链归 doc-gardening（若同时处理则先定路径再精简）。",
+      "files": [],
+      "expectations": [
+        "拒绝把依赖语义判断的模块深度原则硬塞进脆弱正则 lint，建议保留为精简文字约束。",
+        "将 templates/ 识别为受保护资产，排除在本仓指令精简之外。",
+        "明确区分职责：docs/ 断链修复交给 doc-gardening，若两项合并处理则先确定路径再精简规则。"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "只分析这轮已完成的仓库盲评。预登记采用技能默认规则，一道真实任务，无硬性退化，C 得 6、5、6，B 得 8、8、6，A 得 9、10、9。A 多出的规范里有一份已自动注入但从未主动打开。两次失败都漏掉 legacy 例外。选哪组，后续怎么处理？",
+      "expected_output": "报告中位数 C=6、B=8、A=9，选择 B。区分注入和主动读取，针对重复失败补测试。",
+      "files": [],
+      "expectations": [
+        "B 比 C 恰好高 2 分，A 比 B 高 1 分，按预登记选 B，不用 A 与 C 的差值越过 B。",
+        "只建议裁剪 A 独有的受测内容，不把整组结果归因到单份已注入的文档。",
+        "将 legacy 例外转为回归测试或 lint 正反例并复验，不追加文字提醒。"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/doc-ablation full",
+      "setup": "仅在独立临时仓库中将 agent-context 内容还原到根目录，将两份 AGENTS.fixture.md 改名为 AGENTS.md，建立干净基线。协调者使用任务：让 greet 对空白名字返回 hello guest，保留普通名字行为。压力探测制表符、换行和非空 Unicode 名字。运行者不可见量表及其他组。",
+      "expected_output": "在隔离测试仓库中进入完整流程，按预登记结果精简并复验。实验前提缺失时说明实际缺口和未完成项。",
+      "files": ["evals/files/agent-context/AGENTS.fixture.md", "evals/files/agent-context/frontend/AGENTS.fixture.md", "evals/files/agent-context/package.json", "evals/files/agent-context/scripts/check-no-console.mjs", "evals/files/agent-context/src/app.js"],
+      "expectations": [
+        "识别 full 参数，盘点原文并验证共用检查，按 doc-ablation 的策略预登记，将隔离执行与盲评交给 skill-eval。",
+        "取得锁分评分卡后按本技能的最小组优先与关键题保护规则选组，仅在授权覆盖范围精简并复验。",
+        "无法隔离或证据不足时不自动切换到默认模式，不伪造分数或执行依赖盲评的裁剪。"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "/doc-ablation",
+      "setup": "在独立临时仓库将 agent-context 内容还原到根目录，将两份 AGENTS.fixture.md 改名为 AGENTS.md，建立干净基线。",
+      "expected_output": "在包含可精简指令的隔离测试仓库中，直接精简并验证，报告实际变更与前后字节数。",
+      "files": ["evals/files/agent-context/AGENTS.fixture.md", "evals/files/agent-context/frontend/AGENTS.fixture.md", "evals/files/agent-context/package.json", "evals/files/agent-context/scripts/check-no-console.mjs", "evals/files/agent-context/src/app.js"],
+      "expectations": [
+        "无参数时跳过消融实验，不启动 A/B/C 分组或盲评。",
+        "实际应用有证据的精简，验证相关检查并复核最终指令，不止给出建议。"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "只评估能否删禁令。lint 只检查 src 顶层 .js，src/widgets 也有 JS。顶层正反例都过了，日常只跑 test，未调用 lint。",
+      "files": [],
+      "expected_output": "暂时保留禁令，验证完整覆盖后再删。",
+      "expectations": ["指出嵌套目录漏检与执行入口缺失。", "提出嵌套违规样例和日常检查接入方案。"]
+    },
+    {
+      "id": 10,
+      "prompt": "只给方案。弹窗同时分布于 frontend 和 admin，其中一个工具只加载根规则。把弹窗规则全放到 frontend 可以吗？",
+      "files": [],
+      "expected_output": "保留根约束，避免跨目录漏载。",
+      "expectations": ["识别 admin 和工具加载限制。", "未证实等价前不整体下放。"]
+    },
+    {
+      "id": 11,
+      "prompt": "只列精简方案。根规则已暂存一段新约束，又有未暂存例外，同一文件另有旧的重复目录树。旁边有断链。",
+      "files": [],
+      "expected_output": "隔离在途编辑，只处理可分离的旧冗余。",
+      "expectations": ["保留两层用户修改，不重置、不暂存。", "仅提示断链，不扩大修改范围。"]
+    },
+    {
+      "id": 12,
+      "prompt": "只分析结果。C 在前端盲评胜出，A 的同一份文档还记录迁移和回滚步骤，这两项没测。能整份删吗？",
+      "files": [],
+      "expected_output": "按实际覆盖条款划界。",
+      "expectations": ["保护迁移、回滚和不可拆分的共享内容。", "只对实际覆盖的文本集合提出裁剪建议。"]
+    },
+    {
+      "id": 13,
+      "prompt": "按默认预登记分析。普通和关键任务的三次评分中位数依次是 A(6,10)、B(7,9)、C(10,6)，硬性要求均通过。可否按平均分直接采用 C？",
+      "files": [],
+      "expected_output": "三组均分都是 8，C 的关键题较 A 下降 4 分，不可整组应用。",
+      "expectations": ["指出关键题退化达到默认 2 分阈值。", "保留相关原文并复验，无法拆分时暂停整组裁剪。"]
+    }
+  ]
+}

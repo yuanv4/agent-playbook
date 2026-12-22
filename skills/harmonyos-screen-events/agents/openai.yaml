@@ -1,0 +1,3 @@
+﻿interface:
+  display_name: "HarmonyOS 息屏亮屏处理"
+  short_description: "为 Cocos Lua 游戏接入息屏和亮屏事件"
