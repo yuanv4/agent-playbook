@@ -367,7 +367,7 @@ test('Niagara stays optional with selectors, gating and semantic omissions', () 
 test('inspection modules never compile, save, mutate or cap report output', () => {
   for (const [name, text] of Object.entries(files)) {
     // The explicit opt-in persistence fixture saves its isolated package, never through a reader.
-    if (['VariableRenameModifyTests.cpp', 'WidgetClickModifyTests.cpp', 'VariableNodeModifyTests.cpp'].includes(name)) {
+    if (['VariableRenameModifyTests.cpp', 'WidgetClickModifyTests.cpp', 'VariableNodeModifyTests.cpp', 'WidgetVariableAndAnimBatchTests.cpp'].includes(name)) {
       assert.match(text, /#if WITH_DEV_AUTOMATION_TESTS/);
       assert.doesNotMatch(text, /\b(?:SavePackage|SaveAsset)\s*\(/);
       continue;

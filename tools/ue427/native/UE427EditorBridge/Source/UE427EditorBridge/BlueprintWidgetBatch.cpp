@@ -4,6 +4,11 @@
 #include "WidgetDependencyCheck.h"
 #include "WidgetSlotPadding.h"
 #include "WidgetBlueprint.h"
+#include "Animation/WidgetAnimation.h"
+#include "MovieScene.h"
+#include "BlueprintGraphInventory.h"
+#include "K2Node_Variable.h"
+#include "K2Node_ComponentBoundEvent.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Widget.h"
@@ -321,6 +326,156 @@ bool WidgetMove(FBatchContext& Context, const FBatchWidgetMove& Data, FOperation
     FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP); BP = WidgetBlueprint(Context); Tree = BP ? BP->WidgetTree : nullptr; if (!Tree) return FailWidget(Error, TEXT("widget_context_changed"));
     Inventory = CollectWidgetTree(Tree); Widget = SelectWidget(Context, Tree, Inventory, Data.Widget); To = Cast<UPanelWidget>(SelectWidget(Context, Tree, Inventory, Data.Parent));
     if (!Inventory.bComplete || !Widget || !To || Widget->GetPathName() != WidgetPath || To->GetPathName() != ToPath || Widget->GetParent() != To || To->GetChildIndex(Widget) != Data.Index) return FailWidget(Error, TEXT("widget_move_changed"));
+    return true;
+}
+namespace
+{
+TRangeBound<FFrameNumber> ToFrameBound(const FBatchFrameBound& Bound)
+{
+    if (Bound.Kind == FBatchFrameBound::EKind::Open) return TRangeBound<FFrameNumber>::Open();
+    return Bound.Kind == FBatchFrameBound::EKind::Inclusive ? TRangeBound<FFrameNumber>::Inclusive(FFrameNumber(Bound.Frame)) : TRangeBound<FFrameNumber>::Exclusive(FFrameNumber(Bound.Frame));
+}
+TRange<FFrameNumber> ToFrameRange(const FBatchFrameRange& Range)
+{
+    return TRange<FFrameNumber>(ToFrameBound(Range.Lower), ToFrameBound(Range.Upper));
+}
+bool WidgetVariableReferenced(UWidgetBlueprint* BP, FName WidgetName, bool& bInventoryComplete)
+{
+    const FBlueprintGraphInventory Graphs = CollectBlueprintGraphs(BP);
+    bInventoryComplete = Graphs.bComplete;
+    if (!bInventoryComplete) return false;
+    for (UEdGraph* Graph : Graphs.Graphs)
+    {
+        if (!IsValid(Graph)) continue;
+        for (UEdGraphNode* Node : Graph->Nodes)
+        {
+            if (!IsValid(Node)) continue;
+            if (const UK2Node_Variable* Var = Cast<UK2Node_Variable>(Node))
+            {
+                if (Var->VariableReference.GetMemberName() == WidgetName && (
+                    Var->VariableReference.IsSelfContext()
+                    || (BP->GeneratedClass && Var->VariableReference.GetMemberParentClass() == BP->GeneratedClass)
+                    || (BP->SkeletonGeneratedClass && Var->VariableReference.GetMemberParentClass() == BP->SkeletonGeneratedClass)
+                    || (BP->SkeletonGeneratedClass && Var->ReferencesVariable(WidgetName, BP->SkeletonGeneratedClass))
+                    || (BP->GeneratedClass && Var->ReferencesVariable(WidgetName, BP->GeneratedClass))))
+                    return true;
+            }
+            if (const UK2Node_ComponentBoundEvent* BoundEvent = Cast<UK2Node_ComponentBoundEvent>(Node))
+            {
+                if (BoundEvent->ComponentPropertyName == WidgetName) return true;
+            }
+        }
+    }
+    for (const FDelegateEditorBinding& Binding : BP->Bindings)
+    {
+        if (Binding.SourceProperty == WidgetName || (Binding.SourcePath.Segments.Num() > 0 && Binding.SourcePath.Segments[0].GetMemberName() == WidgetName))
+            return true;
+    }
+    return false;
+}
+UWidgetAnimation* SelectWidgetAnimation(UWidgetBlueprint* BP, const FBatchSelector& Selector, FString& Error)
+{
+    if (!BP) { Error = TEXT("widget_blueprint_required"); return nullptr; }
+    if (Selector.Kind != FBatchSelector::EKind::Name && Selector.Kind != FBatchSelector::EKind::Path) { Error = TEXT("widget_animation_unavailable"); return nullptr; }
+    const bool bPath = Selector.Kind == FBatchSelector::EKind::Path;
+    UWidgetAnimation* Found = nullptr;
+    for (UWidgetAnimation* Anim : BP->Animations)
+    {
+        if (!IsValid(Anim) || Anim->GetOuter() != BP) { Error = TEXT("widget_animation_inventory_invalid"); return nullptr; }
+        if ((bPath ? Anim->GetPathName() : Anim->GetName()) == Selector.Value)
+        {
+            if (Found) { Error = TEXT("widget_animation_ambiguous"); return nullptr; }
+            Found = Anim;
+        }
+    }
+    if (!Found) Error = TEXT("widget_animation_unavailable");
+    return Found;
+}
+}
+bool WidgetSetVariable(FBatchContext& Context, const FBatchWidgetSetVariable& Data, FOperationResult& Result, FString& Error)
+{
+    UWidgetBlueprint* BP = WidgetBlueprint(Context); UWidgetTree* Tree = BP ? BP->WidgetTree : nullptr;
+    if (!IsValid(Tree)) return FailWidget(Error, TEXT("widget_tree_unavailable"));
+    FWidgetTreeInventory Inventory = CollectWidgetTree(Tree);
+    if (!Inventory.bComplete) return FailWidget(Error, TEXT("widget_tree_incomplete"));
+    UWidget* Widget = SelectWidget(Context, Tree, Inventory, Data.Widget);
+    if (!Widget) return FailWidget(Error, TEXT("widget_unavailable"));
+    if (bool(Widget->bIsVariable) != Data.bExpected) return FailWidget(Error, TEXT("widget_variable_expected_mismatch"));
+    if (!Data.bValue)
+    {
+        bool bGraphsComplete = false;
+        const bool bReferenced = WidgetVariableReferenced(BP, Widget->GetFName(), bGraphsComplete);
+        if (!bGraphsComplete) return FailWidget(Error, TEXT("graph_inventory_incomplete"));
+        if (bReferenced) return FailWidget(Error, TEXT("widget_variable_referenced"));
+    }
+    TWeakObjectPtr<UWidgetTree> TreeId(Tree); TWeakObjectPtr<UWidget> WidgetId(Widget);
+    const FString WidgetPath = Widget->GetPathName();
+    auto StableVar = [&](bool ExpectedVal) {
+        UWidgetBlueprint* CurrentBP = WidgetBlueprint(Context); UWidgetTree* CurrentTree = TreeId.Get(); UWidget* W = WidgetId.Get();
+        if (!CurrentBP || !CurrentTree || CurrentBP->WidgetTree != CurrentTree || !W || W->GetOuter() != CurrentTree || W->GetPathName() != WidgetPath || bool(W->bIsVariable) != ExpectedVal) return false;
+        const FWidgetTreeInventory Check = CollectWidgetTree(CurrentTree);
+        return Check.bComplete && SelectWidget(Context, CurrentTree, Check, Data.Widget) == W;
+    };
+    Result.bMutationAttempted = true;
+    BP->SetFlags(RF_Transactional); BP->Modify(); if (!StableVar(Data.bExpected)) return FailWidget(Error, TEXT("widget_context_changed"));
+    TreeId->SetFlags(RF_Transactional); TreeId->Modify(); if (!StableVar(Data.bExpected)) return FailWidget(Error, TEXT("widget_context_changed"));
+    WidgetId->SetFlags(RF_Transactional); WidgetId->Modify(); if (!StableVar(Data.bExpected)) return FailWidget(Error, TEXT("widget_context_changed"));
+    if (!Data.bValue)
+    {
+        bool bGraphsComplete = false;
+        const bool bReferenced = WidgetVariableReferenced(WidgetBlueprint(Context), WidgetId->GetFName(), bGraphsComplete);
+        if (!bGraphsComplete || bReferenced || !StableVar(Data.bExpected)) return FailWidget(Error, TEXT("widget_context_changed"));
+    }
+    WidgetId->bIsVariable = Data.bValue ? 1 : 0;
+    if (!StableVar(Data.bValue)) return FailWidget(Error, TEXT("widget_context_changed"));
+    BP = WidgetBlueprint(Context); if (!BP) return FailWidget(Error, TEXT("widget_context_changed"));
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+    BP = WidgetBlueprint(Context); Tree = BP ? BP->WidgetTree : nullptr;
+    if (!Tree) return FailWidget(Error, TEXT("widget_context_changed"));
+    Inventory = CollectWidgetTree(Tree); Widget = SelectWidget(Context, Tree, Inventory, Data.Widget);
+    if (!Inventory.bComplete || !Widget || Widget->GetPathName() != WidgetPath || bool(Widget->bIsVariable) != Data.bValue) return FailWidget(Error, TEXT("widget_variable_changed"));
+    return true;
+}
+bool WidgetAnimationPlaybackRange(FBatchContext& Context, const FBatchWidgetAnimationPlaybackRange& Data, FOperationResult& Result, FString& Error)
+{
+    UWidgetBlueprint* BP = WidgetBlueprint(Context);
+    if (!BP) return FailWidget(Error, TEXT("widget_blueprint_required"));
+    UWidgetAnimation* Anim = SelectWidgetAnimation(BP, Data.Animation, Error);
+    if (!Anim) return false;
+    UMovieScene* Scene = Anim->GetMovieScene();
+    if (!IsValid(Scene) || Scene->GetOuter() != Anim) return FailWidget(Error, TEXT("widget_animation_movie_scene_unavailable"));
+    if (Scene->IsReadOnly()) return FailWidget(Error, TEXT("widget_animation_read_only"));
+    if (Scene->IsPlaybackRangeLocked()) return FailWidget(Error, TEXT("widget_animation_playback_range_locked"));
+    const FFrameRate Tick = Scene->GetTickResolution();
+    if (Tick.Numerator <= 0 || Tick.Denominator <= 0) return FailWidget(Error, TEXT("widget_animation_invalid_tick_resolution"));
+    const TRange<FFrameNumber> ExpectedRange = ToFrameRange(Data.Expected);
+    if (Scene->GetPlaybackRange() != ExpectedRange) return FailWidget(Error, TEXT("widget_animation_playback_range_expected_mismatch"));
+    const TRange<FFrameNumber> NewRange = ToFrameRange(Data.Value);
+    if (!NewRange.GetLowerBound().IsInclusive() || !NewRange.GetUpperBound().IsExclusive() || NewRange.GetLowerBoundValue() >= NewRange.GetUpperBoundValue())
+        return FailWidget(Error, TEXT("widget_animation_playback_range_invalid"));
+    TWeakObjectPtr<UWidgetAnimation> AnimId(Anim); TWeakObjectPtr<UMovieScene> SceneId(Scene);
+    const FString AnimPath = Anim->GetPathName(); const FString ScenePath = Scene->GetPathName();
+    auto StableAnim = [&](const TRange<FFrameNumber>& Expected) {
+        UWidgetBlueprint* CurrentBP = WidgetBlueprint(Context); UWidgetAnimation* A = AnimId.Get(); UMovieScene* S = SceneId.Get(); FString Ignored;
+        return CurrentBP && A && S && A->GetOuter() == CurrentBP && S->GetOuter() == A && A->GetMovieScene() == S
+            && A->GetPathName() == AnimPath && S->GetPathName() == ScenePath
+            && !S->IsReadOnly() && !S->IsPlaybackRangeLocked()
+            && S->GetTickResolution().Numerator > 0 && S->GetTickResolution().Denominator > 0
+            && SelectWidgetAnimation(CurrentBP, Data.Animation, Ignored) == A
+            && S->GetPlaybackRange() == Expected;
+    };
+    Result.bMutationAttempted = true;
+    BP->SetFlags(RF_Transactional); BP->Modify(); if (!StableAnim(ExpectedRange)) return FailWidget(Error, TEXT("widget_animation_context_changed"));
+    AnimId->SetFlags(RF_Transactional); AnimId->Modify(); if (!StableAnim(ExpectedRange)) return FailWidget(Error, TEXT("widget_animation_context_changed"));
+    SceneId->SetFlags(RF_Transactional); SceneId->Modify(); if (!StableAnim(ExpectedRange)) return FailWidget(Error, TEXT("widget_animation_context_changed"));
+    SceneId->SetPlaybackRange(NewRange, true);
+    if (!StableAnim(NewRange)) return FailWidget(Error, TEXT("widget_animation_context_changed"));
+    BP = WidgetBlueprint(Context); if (!BP) return FailWidget(Error, TEXT("widget_animation_context_changed"));
+    FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+    BP = WidgetBlueprint(Context); FString ReError; Anim = BP ? SelectWidgetAnimation(BP, Data.Animation, ReError) : nullptr;
+    Scene = Anim ? Anim->GetMovieScene() : nullptr;
+    if (!BP || !Anim || !Scene || Anim->GetPathName() != AnimPath || Scene->GetPathName() != ScenePath || Scene->GetOuter() != Anim || Scene->GetPlaybackRange() != NewRange)
+        return FailWidget(Error, TEXT("widget_animation_playback_range_changed"));
     return true;
 }
 }

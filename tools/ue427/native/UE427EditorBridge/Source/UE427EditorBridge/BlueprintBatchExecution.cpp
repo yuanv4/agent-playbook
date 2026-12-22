@@ -61,6 +61,8 @@ bool ExecuteBlueprintBatch(const FString& AssetPath, const FEditBatch& Batch, co
             else if (Op.Data.IsType<FBatchWidgetSlotClear>()) Ok = WidgetSlotClear(Context, Op.Data.Get<FBatchWidgetSlotClear>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchWidgetMove>()) Ok = WidgetMove(Context, Op.Data.Get<FBatchWidgetMove>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchWidgetPadding>()) Ok = WidgetPadding(Context, Op.Data.Get<FBatchWidgetPadding>(), Item, OperationError);
+            else if (Op.Data.IsType<FBatchWidgetSetVariable>()) Ok = WidgetSetVariable(Context, Op.Data.Get<FBatchWidgetSetVariable>(), Item, OperationError);
+            else if (Op.Data.IsType<FBatchWidgetAnimationPlaybackRange>()) Ok = WidgetAnimationPlaybackRange(Context, Op.Data.Get<FBatchWidgetAnimationPlaybackRange>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchComponentSet>()) Ok = ComponentSet(Context, Op.Data.Get<FBatchComponentSet>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchComponentAdd>()) Ok = ComponentAdd(Context, Op.Data.Get<FBatchComponentAdd>(), Item, OperationError);
             else if (Op.Data.IsType<FBatchUnLuaBind>()) Ok = UnLuaBind(Context, Op.Data.Get<FBatchUnLuaBind>(), Item, OperationError);

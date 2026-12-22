@@ -39,6 +39,8 @@ bool WidgetSlotAdd(FBatchContext&, const FBatchWidgetSlotAdd&, FOperationResult&
 bool WidgetSlotClear(FBatchContext&, const FBatchWidgetSlotClear&, FOperationResult&, FString&);
 bool WidgetMove(FBatchContext&, const FBatchWidgetMove&, FOperationResult&, FString&);
 bool WidgetPadding(FBatchContext&, const FBatchWidgetPadding&, FOperationResult&, FString&);
+bool WidgetSetVariable(FBatchContext&, const FBatchWidgetSetVariable&, FOperationResult&, FString&);
+bool WidgetAnimationPlaybackRange(FBatchContext&, const FBatchWidgetAnimationPlaybackRange&, FOperationResult&, FString&);
 bool ComponentSet(FBatchContext&, const FBatchComponentSet&, FOperationResult&, FString&);
 bool ComponentAdd(FBatchContext&, const FBatchComponentAdd&, FOperationResult&, FString&);
 bool IsUnLuaModuleName(const FString&);
