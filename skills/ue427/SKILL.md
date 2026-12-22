@@ -1,9 +1,18 @@
 ---
 name: ue427
 description: UE4.27 项目开发、资产与蓝图编辑、UMG、PIE 验证、Runtime 模块与 RPC 权威迁移、Crash 和性能 CSV 诊断、UBT/Cook/Shipping 打包、stdio MCP 注册与 Editor 原生桥维护。按目标选择剧本，保留原授权与验收条件。
+disable-model-invocation: true
 ---
 
 # UE4.27 工作入口
+
+## 模式启动纪律
+
+- 启动 `/ue427` 后先复述目标与验收条件，从下表匹配唯一主剧本。
+- 将选定剧本（含条件匹配的项目补丁）的步骤写入任务清单（todolist）后再逐步推进。
+- 仅联动本目录内的 `playbooks/`、`procedures/`、`references/` 与 `scripts/`，不依赖外部技能；交付时附真实观察、回执路径或运行/构建实测证据，未验证项明确标为未验证。
+
+## 安全与覆写边界
 
 离线优先，离线能力不依赖 Editor 或子进程。所有宿主通过同一 MCP 服务调用 16 个按风险拆分的工具，并依据 `ToolAnnotations` 在调用前审批（不要求 `elicitation/create`）。实时访问须显式设置 `UE427_IPC=1`；编辑（`ue427_edit`）与保存（`ue427_save`）分离。禁止静默 Hot Reload。审批拒绝、取消或超时即停，不换渠道重试；只读参数或选择器错误可修正参数后重查。结果不明时保留项目、会话、requestId、receiptPath 和 recovery，用 `ue427_lookup` 回查，禁止自动重放。
 

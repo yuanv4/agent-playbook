@@ -36,5 +36,3 @@ protected_steps:
 ## 相邻反例
 
 打包已成功但运行 Crash，交 [diagnose](diagnose.md) 并带运行日志；不是重跑所有打包阶段。
-
-若环境已加载 blast-radius 可配合使用，未加载时按本剧本独立完成。
