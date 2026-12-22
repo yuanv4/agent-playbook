@@ -18,7 +18,7 @@
 从[技能索引](skills/README.md)挑选需要的技能，将 `SKILL.md` 所在的整个目录同步或安装到支持 Agent Skills 的宿主即可使用。
 
 - **通用技能（[`skills/`](skills/README.md#通用技能)）**：覆盖文档维护与精简、技能评测、经验沉淀、工作区洁净、Git worktree 清理与 Docker Compose 运维。技能评测方法与 `experience-capture` 的全局指令配置见[使用补充](skills/README.md#使用补充)。
-- **UE4.27 专项工作流（[`skills/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，作为手动触发（`/ue427`）的模式入口按需加载内部剧本，支持[项目覆写](skills/README.md#项目覆写)。
+- **UE4.27 专项工作流（[`skills/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，作为手动触发（`/ue427`）的模式入口（含 `worker.md` 子代理接力）按需加载内部剧本，支持可选联动同级技能与[项目覆写](skills/README.md#项目覆写)。
 - **外部精选技能（[索引](skills/README.md#外部精选技能)）**：`main` 仅维护锁定清单 [skills/upstream-skills.json](skills/upstream-skills.json)，由[每日同步工作流](.github/workflows/sync-upstream-skills.yml)检测上游变化并自动提/更新滚动 PR；合入 `main` 后由 CI 将自研与精选外部技能平铺聚合发布到 `release` 分支的 `skills/` 目录。
 
 ## UE4.27 MCP 服务与工具（`tools/ue427/`）

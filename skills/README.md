@@ -15,7 +15,7 @@
 
 使用 `ue427_*` 工具前，先[注册服务](../tools/ue427/docs/mcp.md#注册服务)并[离线自检](../tools/ue427/docs/mcp.md#离线使用)。
 
-只订阅 [ue427](ue427/SKILL.md) 整个目录。`/ue427` 为手动触发模式入口（`disable-model-invocation: true`，附静态 `agents/openai.yaml`），仅联动目录内的 playbooks/ 下的[开发](ue427/playbooks/develop.md)、[系统变更](ue427/playbooks/system-change.md)、[诊断](ue427/playbooks/diagnose.md)或[打包](ue427/playbooks/build-package.md)，不依赖外部技能。procedures/ 收纳[桥维护](ue427/procedures/mcp-and-bridge.md)、读取恢复、原生动作和[跨阶段检查点](ue427/procedures/checkpoint-resume.md)，references/ 共享事实与工具说明。
+只订阅 [ue427](ue427/SKILL.md) 整个目录。`/ue427` 为手动触发模式入口（`disable-model-invocation: true`，附静态 `agents/openai.yaml` 与子代理接力规则 `worker.md`），目录内保持自包含，按需加载 playbooks/ 下的[开发](ue427/playbooks/develop.md)、[系统变更](ue427/playbooks/system-change.md)、[诊断](ue427/playbooks/diagnose.md)或[打包](ue427/playbooks/build-package.md)，并在同级存在 `../<name>/SKILL.md` 时可选联动通用技能与原则（单独订阅时自动降级独立完成）。procedures/ 收纳[桥维护](ue427/procedures/mcp-and-bridge.md)、读取恢复、原生动作和[跨阶段检查点](ue427/procedures/checkpoint-resume.md)，references/ 共享事实与工具说明。
 
 #### 项目覆写
 

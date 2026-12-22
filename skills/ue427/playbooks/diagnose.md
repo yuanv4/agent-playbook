@@ -28,3 +28,5 @@ protected_steps:
 ## 完成与停止
 
 能用观测排除竞争原因并通过原复现才认定根因修复；否则输出“未定位”及一项下一观测。只读诊断可以完成证据分析，不能声称修复已验证。
+
+若同级存在技能 `how`、`why`、`diagnosing-bugs`、`benchmark-checklist`、`principle-fix-root-causes` 或 `principle-explain-the-number`（按 `SKILL.md` 同级路径读取）可按需配合，缺失时按本剧本独立完成。

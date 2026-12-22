@@ -36,3 +36,5 @@ protected_steps:
 ## 相邻反例
 
 打包已成功但运行 Crash，交 [diagnose](diagnose.md) 并带运行日志；不是重跑所有打包阶段。
+
+若同级存在技能 `blast-radius`、`why` 或 `principle-fix-root-causes`（按 `SKILL.md` 同级路径读取）可按需配合，缺失时按本剧本独立完成。
