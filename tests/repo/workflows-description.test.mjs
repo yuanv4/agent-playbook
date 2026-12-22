@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSkillMarkdown, parseWorkflow, workflowGroups } from '../../skills/catalog.mjs';
+import { groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../../skills/catalog.mjs';
 
-const manualGroup = { directory: 'custom', manualNames: ['demo-manual'], names: ['demo-manual', 'doc-ablation'] };
+const manualGroup = { modelInvocable: true, manualNames: ['demo-manual'], names: ['demo-manual', 'doc-ablation'] };
 
 test('skill discovery rejects empty descriptions without stripping quoted text or inline hashes', () => {
   const skill = raw => `---\r\nname: demo-manual\r\ndescription: ${raw}\r\ndisable-model-invocation: true\r\n---\r\nbody`;
@@ -42,6 +42,12 @@ test('trailing comments on quoted descriptions do not change invocation policy',
   const customAuto = '---\nname: doc-ablation\ndescription: Auto custom skill\n---\nbody';
   assert.equal(parseWorkflow(customManual, 'demo-manual', manualGroup).frontmatter.modelInvocable, false);
   assert.equal(parseWorkflow(customManual.replace('true', 'false'), 'demo-manual', manualGroup), undefined);
-  assert.equal(parseWorkflow(customAuto, 'doc-ablation', workflowGroups.custom).frontmatter.modelInvocable, true);
-  assert.equal(parseWorkflow(customAuto.replace('---\nbody', 'disable-model-invocation: true\n---\nbody'), 'doc-ablation', workflowGroups.custom), undefined);
+  assert.equal(parseWorkflow(customAuto, 'doc-ablation', workflowGroups.general).frontmatter.modelInvocable, true);
+  assert.equal(parseWorkflow(customAuto.replace('---\nbody', 'disable-model-invocation: true\n---\nbody'), 'doc-ablation', workflowGroups.general), undefined);
+});
+
+test('manualNames takes precedence over automatic group invocation', () => {
+  assert.equal(groupSkillModelInvocable(manualGroup, 'demo-manual'), false);
+  assert.equal(groupSkillModelInvocable(manualGroup, 'doc-ablation'), true);
+  assert.equal(groupSkillModelInvocable({ modelInvocable: false }, 'doc-ablation'), false);
 });

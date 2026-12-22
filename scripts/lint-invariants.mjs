@@ -1,3 +1,4 @@
+import { validateBuiltinPlaybooks } from '../skills/ue427/scripts/check-playbooks.mjs';
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,8 +102,8 @@ for (const mdFile of mdFiles) {
   const rel = relative(root, mdFile).replace(/\\/g, '/');
   const text = readFileSync(mdFile, 'utf8');
   const withoutCodeBlocks = text.replace(/```[\s\S]*?```/g, '');
-  const skillMatch = /^skills\/([^/]+)\/([^/]+)\//.exec(rel);
-  const skillDir = skillMatch ? resolve(root, 'skills', skillMatch[1], skillMatch[2]) : null;
+  const skillMatch = /^skills\/([^/]+)\//.exec(rel);
+  const skillDir = skillMatch ? resolve(root, 'skills', skillMatch[1]) : null;
   for (const [, rawTarget] of withoutCodeBlocks.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
     const target = rawTarget.trim().replace(/^<|>$/g, '').split('#')[0].trim();
     if (!target || /^(?:https?:|mailto:)/i.test(target)) continue;
@@ -122,18 +123,25 @@ for (const mdFile of mdFiles) {
 const perfSrc = readFileSync(join(root, 'tools/ue427/src/performance-evidence.mjs'), 'utf8');
 check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-evidence.mjs: missing Number.isFinite(duration) overflow guard');
 
-// 9. Skills must live under categorized directories, stay concise (<= 8192 bytes), have valid frontmatter, and declare static openai.yaml when manual-only
+// 9. Independent subscriptions, playbook integrity and invocation policy.
 const skillFiles = mdFiles.filter(p => p.endsWith('SKILL.md'));
-const actualSkillCategories = readdirSync(join(root, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
-const expectedSkillCategories = Object.values(workflowGroups).map(g => g.directory).sort();
-check(JSON.stringify(actualSkillCategories) === JSON.stringify(expectedSkillCategories), `skills/: expected categories ${JSON.stringify(expectedSkillCategories)}, got ${JSON.stringify(actualSkillCategories)}`);
-for (const group of Object.values(workflowGroups)) {
-  const dir = join(root, 'skills', group.directory);
-  check(existsSync(dir), `skills/${group.directory}: category directory missing`);
-  if (existsSync(dir)) {
-    const actual = readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
-    const expected = [...group.names].sort();
-    check(JSON.stringify(actual) === JSON.stringify(expected), `skills/${group.directory}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+const actual = readdirSync(join(root, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
+const expected = Object.values(workflowGroups).flatMap(group => group.names).sort();
+check(JSON.stringify(actual) === JSON.stringify(expected), `skills/: expected ${expected}, got ${actual}`);
+for (const name of expected) check(existsSync(join(root, 'skills', name, 'SKILL.md')), 'missing skill: ' + name);
+try { validateBuiltinPlaybooks(join(root, 'skills/ue427')); }
+catch (error) { errors.push(error.message); }
+for (const dir of ['skills', 'tools']) {
+  for (const path of walk(join(root, dir), () => true)) {
+    const rel = relative(root, path).replaceAll('\\', '/');
+    if (/^skills\/ue427\/(playbooks|procedures)\/.*\.md$/.test(rel)) {
+      check(statSync(path).size <= 8192, rel + ': exceeds 8192 bytes');
+    }
+    // The published package name playbook-ue427-mcp is a separate identifier.
+    const legacy = /\bue427-(mcp|bridge|develop|system-change|diagnose|build-package)\b/;
+    const source = readFileSync(path, 'utf8');
+    const content = rel === 'tools/ue427/mcp/package.json' ? source.replace('"name": "playbook-ue427-mcp"', '') : source;
+    check(!legacy.test(rel) && !legacy.test(content), rel + ': legacy UE skill name');
   }
 }
 for (const skillFile of skillFiles) {
@@ -143,9 +151,8 @@ for (const skillFile of skillFiles) {
   const text = readFileSync(skillFile, 'utf8');
   const parts = rel.split('/');
   const name = parts.at(-2);
-  const directory = parts[1];
-  const group = parts.length === 4 && parts[0] === 'skills'
-    ? Object.values(workflowGroups).find(g => g.directory === directory && g.names.includes(name))
+  const group = parts.length === 3 && parts[0] === 'skills'
+    ? Object.values(workflowGroups).find(g => g.names.includes(name))
     : undefined;
   const parsed = rel.startsWith('skills/') ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
   check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);

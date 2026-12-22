@@ -155,6 +155,7 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.equal(missingProject.isError, true);
   const live = await invoke('ue427_bridge', { action: 'preflight', project });
   assert.equal(live.result.report.session, 'example');
+  assert.equal(live.result.report.runtimePreflight.expectedBuildId, BUILD_ID);
   const live2 = await invoke('ue427_bridge', { action: 'preflight', project: project2 });
   assert.equal(live2.result.report.session, 'example2');
   const engineCheck = await invoke('ue427_bridge', { action: 'check', project }, true);

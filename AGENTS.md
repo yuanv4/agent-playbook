@@ -8,6 +8,8 @@
 - **Fail-closed 与安全边界**：离线能力不依赖 Editor/子进程；UE 实时访问与有副作用操作（含动态原生查询/动作）须显式确认，编辑与保存分离，结果不明时禁止自动重放。
 - **护栏优先于散文**：可机械检查的约束优先下沉到 [lint-invariants.mjs](scripts/lint-invariants.mjs)、Schema 或测试，不在文档重复规则。
 
+技能平铺在 `skills/<name>/`。UE4.27 仅公开 [ue427](skills/ue427/SKILL.md)，工具用语义化恢复契约。业务差异留在项目的 `.agents/playbooks/ue427/`，按[项目覆写](skills/README.md#项目覆写)校验，禁止放宽保护步骤。
+
 ## 维护与验证
 
 - 增删或改名技能同步更新 [catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)；构建独立 MCP 包运行 `npm run build`。

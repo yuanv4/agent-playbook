@@ -126,7 +126,9 @@ test('Blueprint graph node slots require matching counts, capability and current
     assert.throws(() => parseWith(unannounced, request, requestId), /Blueprint graph node slots receipt invalid/);
   }
   const legacy = { ...base, build_id: 'legacy', capabilities: [], graphs: [{ nodes: [{}] }] };
-  assert.throws(() => parseWith(legacy, request, requestId), /receipt build mismatch/);
+  assert.throws(() => parseWith(legacy, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got legacy\\)`));
+  assert.throws(() => parseWith({ ...legacy, build_id: 'x'.repeat(129) }, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got invalid\\)`));
+  assert.throws(() => parseWith({ ...legacy, build_id: '旧版本' }, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got invalid\\)`));
   const current = { ...legacy, build_id: BUILD_ID };
   assert.deepEqual(parseWith(current, request, requestId).graphs, current.graphs);
   const noBuild = { ...legacy }; delete noBuild.build_id;
@@ -178,7 +180,9 @@ test('Blueprint user enabled state requires capability, boolean on every node, a
     assert.throws(() => parseWith(invalid, request, requestId), /Blueprint node user enabled state receipt invalid/);
   }
   const legacy = { ...base, build_id: 'legacy', capabilities: [], graphs: [{ nodes: [{}] }] };
-  assert.throws(() => parseWith(legacy, request, requestId), /receipt build mismatch/);
+  assert.throws(() => parseWith(legacy, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got legacy\\)`));
+  assert.throws(() => parseWith({ ...legacy, build_id: 'x'.repeat(129) }, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got invalid\\)`));
+  assert.throws(() => parseWith({ ...legacy, build_id: '旧版本' }, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got invalid\\)`));
   const current = { ...legacy, build_id: BUILD_ID };
   assert.deepEqual(parseWith(current, request, requestId).graphs, current.graphs);
   const noBuild = { ...legacy }; delete noBuild.build_id;
@@ -201,7 +205,9 @@ test('Blueprint node comments require capability, complete strings, and current 
     assert.throws(() => parseWith(invalid, request, requestId), /Blueprint node comment receipt invalid/);
   }
   const legacy = { ...base, build_id: 'legacy', capabilities: [], graphs: [{ nodes: [{}] }] };
-  assert.throws(() => parseWith(legacy, request, requestId), /receipt build mismatch/);
+  assert.throws(() => parseWith(legacy, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got legacy\\)`));
+  assert.throws(() => parseWith({ ...legacy, build_id: 'x'.repeat(129) }, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got invalid\\)`));
+  assert.throws(() => parseWith({ ...legacy, build_id: '旧版本' }, request, requestId), new RegExp(`receipt build mismatch \\(expected ${BUILD_ID}, got invalid\\)`));
   const current = { ...legacy, build_id: BUILD_ID };
   assert.deepEqual(parseWith(current, request, requestId).graphs, current.graphs);
   const noBuild = { ...legacy }; delete noBuild.build_id;

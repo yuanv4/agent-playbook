@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, access } from 'node:fs/promises';
 import { parseSkillMarkdown } from '../../skills/catalog.mjs';
-import { allSkills, manualSkills, skillFile, ueWorkflowSkills } from '../fixtures/bundled-skills.mjs';
+import { allSkills, manualSkills, skillFile, uePlaybooks } from '../fixtures/bundled-skills.mjs';
 
 const root = new URL('../../', import.meta.url);
 
 function validateMetadata(folder, text) {
-  assert.ok(text.length <= 8192, `${folder}: SKILL.md exceeds 8192 characters`);
+  assert.ok(Buffer.byteLength(text) <= 8192, `${folder}: SKILL.md exceeds 8192 bytes`);
   const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
   assert.ok(frontmatter, `${folder}: missing frontmatter`);
   const name = frontmatter.match(/^name: (.+)$/m)?.[1].trim();
@@ -30,15 +30,15 @@ function validateCases(cases, names) {
   const seen = new Set();
   for (const entry of cases) {
     assert.ok(entry && typeof entry === 'object');
-    assert.ok(names.has(entry.name), `unknown skill ${entry.name}`);
-    assert.ok(!seen.has(entry.name), `duplicate fixture ${entry.name}`);
-    seen.add(entry.name);
+    assert.ok(names.has(entry.playbook), `unknown playbook ${entry.playbook}`);
+    assert.ok(!seen.has(entry.playbook), `duplicate fixture ${entry.playbook}`);
+    seen.add(entry.playbook);
     assert.ok(Array.isArray(entry.trigger) && entry.trigger.length >= 2 && entry.trigger.length <= 3);
     assert.ok(entry.trigger.every(prompt => typeof prompt === 'string' && prompt.trim()));
     assert.ok(Array.isArray(entry.nearMiss) && entry.nearMiss.length >= 1 && entry.nearMiss.length <= 2);
     for (const example of entry.nearMiss) {
       assert.ok(example && typeof example.prompt === 'string' && example.prompt.trim());
-      assert.ok(names.has(example.expectedSkill) && example.expectedSkill !== entry.name);
+      assert.ok(names.has(example.expectedPlaybook) && example.expectedPlaybook !== entry.playbook);
     }
   }
   assert.deepEqual([...seen].sort(), [...names].sort());
@@ -67,7 +67,7 @@ function validateInventory(folder, directory, files, reachableHrefs) {
   for (const file of files) {
     if (file.startsWith('evals/')) continue;
     assert.ok(file === 'SKILL.md' || !file.endsWith('/SKILL.md'), `${folder}: nested SKILL.md ${file}`);
-    if (file === 'SKILL.md' || file.startsWith('agents/')) continue;
+    if (file === 'SKILL.md' || (folder !== 'ue427' && file.startsWith('agents/'))) continue;
     const resource = new URL(file, directory);
     assert.ok(reachableHrefs.has(resource.href), `${folder}: resource ${file} needs a relative link reachable from SKILL.md`);
   }
@@ -86,6 +86,9 @@ async function validateSkill(folder) {
       const resource = new URL(file, directory);
       const content = file === 'SKILL.md' ? text : await readFile(resource, 'utf8');
       assert.ok(content.length <= 8192, `${folder}: ${file} exceeds 8192 characters`);
+      if (folder === 'ue427' && /^(playbooks|procedures)\//.test(file)) {
+        assert.ok(Buffer.byteLength(content) <= 8192, file);
+      }
       mdMap.set(resource.href, { file, resource, content });
     }
   }
@@ -148,9 +151,10 @@ test('portable skills have discoverable metadata, self-contained references, and
   await Promise.all(allSkills.map(validateSkill));
 });
 
-test('trigger examples cover each UE workflow skill with valid contrasting targets', async () => {
+test('trigger examples cover each UE playbook with valid contrasting targets', async () => {
   const cases = JSON.parse(await readFile(new URL('tests/fixtures/skill-trigger-cases.json', root), 'utf8'));
-  validateCases(cases, new Set(ueWorkflowSkills));
+  assert.deepEqual((await readdir(new URL('skills/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md'));
+  validateCases(cases, new Set(uePlaybooks));
 });
 
 test('skill contract rejects invalid metadata, unlinked resources, and trigger examples', () => {
@@ -167,11 +171,11 @@ test('skill contract rejects invalid metadata, unlinked resources, and trigger e
   assert.throws(() => validateInventory('example', directory, ['SKILL.md', 'nested/SKILL.md'], reachable));
   const names = new Set(['example', 'other']);
   const valid = [
-    { name: 'example', trigger: ['one', 'two'], nearMiss: [{ prompt: 'other', expectedSkill: 'other' }] },
-    { name: 'other', trigger: ['one', 'two'], nearMiss: [{ prompt: 'example', expectedSkill: 'example' }] },
+    { playbook: 'example', trigger: ['one', 'two'], nearMiss: [{ prompt: 'other', expectedPlaybook: 'other' }] },
+    { playbook: 'other', trigger: ['one', 'two'], nearMiss: [{ prompt: 'example', expectedPlaybook: 'example' }] },
   ];
   assert.doesNotThrow(() => validateCases(valid, names));
   assert.throws(() => validateCases(valid.slice(0, 1), names));
   assert.throws(() => validateCases([{ ...valid[0], trigger: ['one'] }, valid[1]], names));
-  assert.throws(() => validateCases([{ ...valid[0], nearMiss: [{ prompt: 'other', expectedSkill: 'example' }] }, valid[1]], names));
+  assert.throws(() => validateCases([{ ...valid[0], nearMiss: [{ prompt: 'other', expectedPlaybook: 'example' }] }, valid[1]], names));
 });

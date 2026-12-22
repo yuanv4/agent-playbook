@@ -25,8 +25,10 @@ for (const build of oldBuilds) test('old bridge permits diagnostics only over tr
   const verify = await invoke('ue427_bridge', { action: 'verify' }, 'unavailable', options);
   assert.equal(verify.result.status, 'live_version_mismatch');
   assert.equal(verify.result.buildId, build);
+  assert.equal(verify.result.expectedBuildId, BUILD_ID);
   const preflight = await invoke('ue427_bridge', { action: 'preflight' }, 'unavailable', options);
   assert.equal(preflight.result.report.runtimePreflight.compatible, false);
+  assert.equal(preflight.result.report.runtimePreflight.expectedBuildId, BUILD_ID);
   await invoke('ue427_bridge', { action: 'status' }, 'unavailable', options);
   await invoke('ue427_search', { action: 'assets', session: 's', packagePath: '/Game' }, 'failed', options);
   await invoke('ue427_inspect_runtime', { action: 'state', session: 's' }, 'failed', options);

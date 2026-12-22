@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { loadSuite, prepare, score } from '../../skills/custom/skill-eval/scripts/eval.mjs';
+import { loadSuite, prepare, score } from '../../skills/skill-eval/scripts/eval.mjs';
 import { allSkills, skillFile } from '../fixtures/bundled-skills.mjs';
 
 function temp(t) {
@@ -18,11 +18,11 @@ test('all shipped eval suites have unique cases and readable fixtures', () => {
     const dir = dirname(skillFile(name));
     if (existsSync(join(dir, 'evals'))) checked.push(loadSuite(dir).skill_name);
   }
-  for (const name of ['doc-gardening', 'doc-ablation', 'skill-eval', 'experience-capture']) assert.ok(checked.includes(name));
+  for (const name of ['doc-gardening', 'doc-ablation', 'skill-eval', 'experience-capture', 'ue427']) assert.ok(checked.includes(name));
 });
 
 test('preparation isolates inputs, restores nested AGENTS and never includes the answer or executes setup', t => {
-  const dir = 'skills/custom/doc-ablation';
+  const dir = 'skills/doc-ablation';
   const run = join(temp(t), 'fresh');
   const { work, prompt, setup } = prepare(dir, 7, run);
   assert.equal(readFileSync(prompt, 'utf8'), '/doc-ablation full');
@@ -36,7 +36,7 @@ test('preparation isolates inputs, restores nested AGENTS and never includes the
 });
 
 test('file probes distinguish a bad outcome, pending review, success and critical loss', t => {
-  const dir = 'skills/custom/doc-gardening';
+  const dir = 'skills/doc-gardening';
   const run = join(temp(t), 'copy');
   const { work } = prepare(dir, 3, run);
   assert.equal(score(dir, 3, run).status, 'fail');

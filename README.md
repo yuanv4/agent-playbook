@@ -8,7 +8,7 @@
 
 | 目录 | 职责 |
 | --- | --- |
-| `skills/` | 可按目录独立同步的技能库，分为 `custom/`（通用自制）与 `ue427/`（UE4.27 专项） |
+| `skills/` | 扁平的 `skills/<name>/` 技能库，按目录独立订阅 |
 | `tools/ue427/` | UE4.27 工具栈：`mcp/`、`src/`、`native/`、`scripts/`（随包分发）与 `docs/` |
 | `scripts/` | 仓库构建、约束检查与测试调度（`scripts/ue427/` 为源码仓 UE 辅助脚本） |
 | `tests/` | 分组测试：`repo/`（仓级）、`ue427/`（含 Python 回归）、`package/` 与 `fixtures/` |
@@ -17,8 +17,8 @@
 
 从[技能索引](skills/README.md)挑选需要的技能，将 `SKILL.md` 所在的整个目录同步或安装到支持 Agent Skills 的宿主即可使用。
 
-- **个人自制技能（[`skills/custom/`](skills/README.md#custom个人自制技能)）**：覆盖文档维护与精简、技能评测、经验沉淀、工作区洁净、HarmonyOS 息屏适配与 Docker Compose 运维。技能评测方法与 `experience-capture` 的全局指令配置见[使用补充](skills/README.md#使用补充)。
-- **UE4.27 专项工作流（[`skills/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，配套下方 UE4.27 工具链使用。
+- **通用技能（[`skills/`](skills/README.md#通用技能)）**：覆盖文档维护与精简、技能评测、经验沉淀、工作区洁净、HarmonyOS 息屏适配与 Docker Compose 运维。技能评测方法与 `experience-capture` 的全局指令配置见[使用补充](skills/README.md#使用补充)。
+- **UE4.27 专项工作流（[`skills/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，通过单一入口按需加载剧本，支持[项目覆写](skills/README.md#项目覆写)。
 - **外部精选技能（[索引](skills/README.md#外部精选技能)）**：记录日常搭配的上游精选技能及适用场景，按需从上游引入。
 
 ## UE4.27 MCP 服务与工具（`tools/ue427/`）

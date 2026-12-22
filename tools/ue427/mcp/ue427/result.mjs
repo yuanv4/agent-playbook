@@ -1,7 +1,7 @@
 import { CODES } from '../../src/errors.mjs';
 
 const dependencies = new Set(['ENOENT', 'ENOTDIR', 'EACCES', 'editor_endpoint_unavailable', 'runtime_identity_unverified',
-  'runtime_mismatch', 'engine_not_found', 'invalid_engine', 'unsupported_engine', 'maintenance_required', 'live_version_mismatch',
+  'runtime_mismatch', 'engine_not_found', 'invalid_engine', 'unsupported_engine', 'maintenance_required', 'live_version_mismatch', 'server_build_mismatch',
   'query_artifact_unavailable', 'query_artifact_ambiguous', 'query_artifact_mismatch', 'query_runtime_mismatch', 'python_plugin_unavailable']);
 
 function categoryFor(code) {

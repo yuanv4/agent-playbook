@@ -149,12 +149,28 @@ for (const live of [{ build_id: 'old' }, { capabilities: [] }, { status: 'not-re
   const result = await run(request(), { allowMaintenance: true });
   assert.deepEqual(calls.map(call => call.operation ?? call), ['check', 'status']);
   assert.equal(result.report.maintenance.reason, 'explicit_maintenance_required');
+  assert.equal(result.report.maintenance.live.expectedBuildId, BUILD_ID);
+  if (live.build_id === 'old') assert.match(result.report.nextAction, /does not match the MCP server/);
   assert.equal(result.receiptPath, 'real-receipt');
   assert.equal(result.report.maintenance.receipt_role, 'status_handshake');
   const summary = JSON.parse(summarize(result));
   assert.equal(summary.receiptPath, 'real-receipt');
   assert.equal(summary.maintenance.receipt_role, 'status_handshake');
-});for (const result of [{ outcome: 'failed', errorCode: 'engine_not_found' }, { installed: 'current_unverified' }, null]) test(`check fails closed ${JSON.stringify(result)}`, async () => {
+});
+test('server_build_mismatch from check preserves restart nextAction', async () => {
+  const check = {
+    outcome: 'failed',
+    errorCode: 'server_build_mismatch',
+    error: 'stale MCP process',
+    nextAction: 'Restart or reconnect the ue427 MCP server in the host so the running JS service matches the on-disk bundle, then run check again.',
+  };
+  const { run, calls } = fixture({ manager: async () => check });
+  const result = await run(request());
+  assert.equal(result.report.maintenance.reason, 'check_failed');
+  assert.equal(result.report.nextAction, check.nextAction);
+  assert.deepEqual(calls, ['check']);
+});
+for (const result of [{ outcome: 'failed', errorCode: 'engine_not_found' }, { installed: 'current_unverified' }, null]) test(`check fails closed ${JSON.stringify(result)}`, async () => {
   const { run, calls } = fixture({ manager: async () => result });
   assert.equal((await run(request())).report.maintenance.reason, 'check_failed');
   assert.deepEqual(calls, ['check']);

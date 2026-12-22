@@ -13,6 +13,7 @@ export const CODES = Object.freeze({
   invalidArgs: 'invalid_args',
   operationFailed: 'operation_failed',
   // Native bridge maintenance
+  serverBuildMismatch: 'server_build_mismatch',
   unsafePath: 'unsafe_path',
   invalidPackage: 'invalid_package',
   buildIdMismatch: 'build_id_mismatch',

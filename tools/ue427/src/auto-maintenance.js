@@ -2,6 +2,7 @@ import { manageBridge as defaultManager } from './bridge-manager.js';
 import { editorRequest as defaultRequest } from './client.js';
 import { runtimePreflight } from './runtime-preflight.mjs';
 import { CODES } from './errors.mjs';
+import { BUILD_ID } from './contract/wire.mjs';
 import { withSession } from './request.mjs';
 
 const current = (value) => ['current_unverified', 'cache_verified'].includes(value);
@@ -29,7 +30,10 @@ export function createAutoMaintenance({ manageBridge = defaultManager, editorReq
     cancelled(signal);
     if (check?.outcome !== 'checked' || !['missing', 'outdated_or_incompatible', 'current_unverified', 'cache_verified'].includes(check.installed) ||
         typeof check.pluginEnabled !== 'boolean' || !Number.isSafeInteger(check.editorCount) || check.editorCount < 0) {
-      return wrap('check_failed', { check }, 'Resolve the maintenance diagnostic, then invoke the normal read again.');
+      const nextAction = check?.errorCode === CODES.serverBuildMismatch && typeof check.nextAction === 'string' && check.nextAction
+        ? check.nextAction
+        : 'Resolve the maintenance diagnostic, then invoke the normal read again.';
+      return wrap('check_failed', { check }, nextAction);
     }
     if (check.conflicts?.length) {
       return wrap('plugin_conflict', { check }, check.nextAction ?? 'Inspect conflicting copies manually before planning maintenance. No files were moved.');
@@ -66,8 +70,10 @@ export function createAutoMaintenance({ manageBridge = defaultManager, editorReq
           live: 'verified', buildId: live.build_id, runtimeIdentity } } };
       }
     }
-    return wrap('explicit_maintenance_required', { check, ...(receipt ? { live: { buildId: receipt.report.build_id, capabilities: receipt.report.capabilities, session: receipt.report.session } } : {}) },
-      receipt ? 'Check the requested capability, session and artifact against the live bridge. Continue independent work. No read was retried or upgrade started.'
-        : check.nextAction ?? 'Check that the current bridge is installed and enabled. Prepare a cache with approval if needed. Defer deployment until affected Editors exit.');
+    return wrap('explicit_maintenance_required', { check, ...(receipt ? { live: { buildId: receipt.report.build_id, expectedBuildId: BUILD_ID, capabilities: receipt.report.capabilities, session: receipt.report.session } } : {}) },
+      receipt && receipt.report.build_id !== BUILD_ID
+        ? `Running Editor bridge (${receipt.report.build_id ?? 'unknown'}) does not match the MCP server (${BUILD_ID}). Check whether the Editor needs a restart after plugin deployment or the host MCP server needs to be reconnected or restarted.`
+        : receipt ? 'Check the requested capability, session and artifact against the live bridge. Continue independent work. No read was retried or upgrade started.'
+          : check.nextAction ?? 'Check that the current bridge is installed and enabled. Prepare a cache with approval if needed. Defer deployment until affected Editors exit.');
   };
 }

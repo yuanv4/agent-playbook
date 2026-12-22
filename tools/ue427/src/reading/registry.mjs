@@ -86,8 +86,8 @@ export const readParameters = object({
   session: string,
 });
 export const queryGapGuidance = Object.freeze({
-  skill: 'ue427-develop',
-  guidance: 'For a reading capability gap, use ue427-develop. Preserve the task checkpoint, missing facts, source and authorization. Classify the gap and discover and reuse existing queries or recipes first. If needed, make the smallest new query or recipe within the original authorization, verify it, obtain the facts and resume the task. If the skill is unavailable, report a configuration gap. Compilation and deployment require separate authorization.',
+  kind: 'reading.capability_gap',
+  guidance: 'For a reading capability gap, preserve the task checkpoint, missing facts, source and original authorization. Classify the gap and discover and reuse existing queries or recipes first. If needed, make the smallest new query or recipe within the original authorization, verify it, obtain the facts and resume the task. If required capability or configuration is unavailable, report a configuration gap. Compilation and deployment require separate authorization.',
 });
 export const readToolDefinition = Object.freeze({
   name: 'ue427_read', effect: 'read',

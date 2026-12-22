@@ -897,6 +897,11 @@ function parseReceiptWithBuild(text, expected, expectedBuild, offline = false) {
   return validateReceiptValue(value, expected, expectedBuild, offline);
 }
 
+function buildMismatchError(expectedBuild, actualBuild) {
+  const actual = typeof actualBuild === 'string' && /^[\x20-\x7e]{1,128}$/.test(actualBuild) ? actualBuild : actualBuild === undefined ? 'missing' : 'invalid';
+  return new Error(`receipt build mismatch (expected ${expectedBuild}, got ${actual})`);
+}
+
 function validateReceiptValue(value, expected, expectedBuild, offline) {
   const { request, requestId } = expected;
   if (request.operation === 'query') {
@@ -930,7 +935,7 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
   const handshake = !offline && request.operation === 'status' && value.status === 'ready' && isText(value.build_id);
   const legacyBuildOptional = !offline && (value.status !== 'ok' || request.operation === 'status' ||
     (request.operation === 'inspect' && ['full', 'functions'].includes(request.view ?? 'full')));
-  if (offline && value.build_id !== expectedBuild) throw new Error('receipt build mismatch');
+  if (offline && value.build_id !== expectedBuild) throw buildMismatchError(expectedBuild, value.build_id);
   if ((offline || 'capabilities' in value) && (!Array.isArray(value.capabilities) || !value.capabilities.every(isText))) {
     throw new Error('receipt capabilities invalid');
   }
@@ -1060,6 +1065,6 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
        !Array.isArray(value.unmatched_member_names))) {
     throw new Error('当前Editor桥接不支持memberNames，请更新模块');
   }
-  if (!handshake && (!legacyBuildOptional || Object.hasOwn(value, 'build_id')) && value.build_id !== expectedBuild) throw new Error('receipt build mismatch');
+  if (!handshake && (!legacyBuildOptional || Object.hasOwn(value, 'build_id')) && value.build_id !== expectedBuild) throw buildMismatchError(expectedBuild, value.build_id);
   return value;
 }

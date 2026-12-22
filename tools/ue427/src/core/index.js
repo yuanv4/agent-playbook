@@ -14,7 +14,7 @@ import { snapshot } from '../edit-operations.mjs';
 import { editCapability, operationSchema } from '../edit-schemas.mjs';
 import { rejectLive, liveRefusal } from '../live-policy.mjs';
 import { CODES } from '../errors.mjs';
-import { OPERATION_CAPABILITIES } from '../contract/wire.mjs';
+import { BUILD_ID, OPERATION_CAPABILITIES } from '../contract/wire.mjs';
 import { PLAY_MUTATING_ACTIONS } from '../play-control.mjs';
 import { BUILD_READ_ACTIONS, parseBuildParams, resolveBuildEngineRoot, runBuildTool } from '../build/build-runner.mjs';
 import { batchEffects, blueprintBatchCapabilities } from '../blueprint/blueprint-batch.mjs';
@@ -91,7 +91,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       const result = await editorRequest(verifyRequest, { signal });
       const report = result.report;
       const compatible = isCompatibleBridge(report);
-      return { status: compatible ? 'live_verified' : 'live_version_mismatch', project: args.project, buildId: report.build_id, session: report.session,
+      return { status: compatible ? 'live_verified' : 'live_version_mismatch', project: args.project, buildId: report.build_id, expectedBuildId: BUILD_ID, session: report.session,
         receiptPath: result.receiptPath, installationCheck: 'not_performed', nextAction: compatible ? 'inspect' : 'check' };
     }
     return manageBridge(args, { signal, approve });
@@ -176,7 +176,7 @@ export function createUE427Service({ editorRequest = defaultEditorRequest, manag
       });
       const runtime = await runtimePreflight(request, { editorRequest, pluginPath: input.expectedPluginPath, signal });
       return { ...runtime.receipt, report: { ...runtime.receipt.report, runtimePreflight: {
-        compatible: runtime.compatible, identity: runtime.identity, installationCheck: 'not_performed',
+        compatible: runtime.compatible, expectedBuildId: BUILD_ID, identity: runtime.identity, installationCheck: 'not_performed',
         limitations: ['Compatibility and path agreement do not prove the absence of duplicate plugins, on-disk bytes, freshness beyond this handshake, or authorization for an asset operation. Blueprint structure reads use runtime identity and capability checks; legacy query, source and editor status retain disk checks.'],
       } } };
     }

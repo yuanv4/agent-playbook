@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { editors, encoded, psQuote, registryEngine, reopen } from './editor-process.mjs';
 import { CODES, fail } from './errors.mjs';
+import { BUILD_ID } from './contract/wire.mjs';
 import { assertNoPathLinks } from './path-safety.mjs';
 
 const NAME = 'UE427EditorBridge';
@@ -115,6 +116,12 @@ async function editorScope(processes, engineRoot, project, touchesProject) {
 }
 
 const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+function parseNativeIdentity(text) {
+  return {
+    pluginVersion: /PluginVersionLiteral\s*=\s*TEXT\("([^"]+)"\)/.exec(text)?.[1] ?? null,
+    buildId: /BuildIdLiteral\s*=\s*TEXT\("([^"]+)"\)/.exec(text)?.[1] ?? null,
+  };
+}
 function maintenancePlan(state) {
   if (state.conflicts.length) return { deployment: 'conflict', nextAction: 'When affected Editors have exited, manually back up and move conflicting copies outside Plugins, then recheck. No files were moved.' };
   if (state.pluginEnabled && ['current_unverified', 'cache_verified'].includes(state.installed)) {
@@ -173,6 +180,7 @@ async function validatePackage(root, engine, sourceFiles, sourceDescriptor, chec
 /** Test seams replace only OS/build operations. Filesystem safety checks remain real. */
 export function createBridgeManager(overrides = {}) {
   const ops = { ...defaults, ...overrides };
+  const expectedBuildId = Object.hasOwn(overrides, 'expectedBuildId') ? overrides.expectedBuildId : (overrides.sourceRoot === undefined ? BUILD_ID : null);
   return async function manageBridge(args = {}, { signal, approve } = {}) {
     const action = args.action ?? 'check';
     let state = { action, liveVerified: false, nextAction: 'Resolve the reported error and run check again.' };
@@ -213,6 +221,22 @@ export function createBridgeManager(overrides = {}) {
       const sourceRoot = await fs.realpath(ops.sourceRoot);
       const sourceFiles = await tree(sourceRoot);
       const sourceDescriptor = await json(path.join(sourceRoot, NAME + '.uplugin'));
+      if (expectedBuildId !== null) {
+        const contractPath = path.join(sourceRoot, 'Source', NAME, 'ViewContract.cpp');
+        let nativeIdentity;
+        try {
+          await safePath(contractPath);
+          nativeIdentity = parseNativeIdentity(await fs.readFile(contractPath, 'utf8'));
+        } catch (e) {
+          if (e.code === CODES.unsafePath) throw e;
+          nativeIdentity = { pluginVersion: null, buildId: null };
+        }
+        state = { ...state, expectedBuildId, nativeVersion: sourceDescriptor.VersionName ?? null, nativeBuildId: nativeIdentity.buildId };
+        if (typeof sourceDescriptor.VersionName !== 'string' || !sourceDescriptor.VersionName ||
+            nativeIdentity.pluginVersion !== sourceDescriptor.VersionName || nativeIdentity.buildId !== expectedBuildId) {
+          fail(CODES.serverBuildMismatch, `Running MCP server expects ${expectedBuildId}, but bundled native source on disk is ${nativeIdentity.buildId ?? 'unknown'} (plugin version ${sourceDescriptor.VersionName ?? 'unknown'}, ViewContract ${nativeIdentity.pluginVersion ?? 'unknown'}). Restart or reconnect the ue427 MCP server in the host before running check, prepare, or deploy.`);
+        }
+      }
       const fingerprint = hash(JSON.stringify({ sourceFiles, engineRoot, buildId, version }));
       const cacheRoot = await safePath(args.cacheRoot ?? path.join(path.parse(engineRoot).root, 'DSHBuilds/UE427BridgeCache'));
       const cache = path.join(cacheRoot, fingerprint);
@@ -415,6 +439,7 @@ export function createBridgeManager(overrides = {}) {
     } catch (error) {
       state = { ...state, outcome: error.code === CODES.cancelled ? 'cancelled' : 'failed', errorCode: error.code || CODES.operationFailed, error: String(error.message).slice(0, 1800),
         ...(error.code === CODES.editorBusy && state.editorScope ? maintenancePlan(state) :
+          error.code === CODES.serverBuildMismatch ? { nextAction: 'Restart or reconnect the ue427 MCP server in the host so the running JS service matches the on-disk bundle, then run check again.' } :
           { nextAction: 'Resolve the error and run check again; retained build logs/backups are diagnostic evidence.' }) };
       return state;
     } finally {

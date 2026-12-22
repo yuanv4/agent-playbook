@@ -729,3 +729,64 @@ test('accepts Windows 8.3 short-name aliases while rejecting same-parent junctio
   assert.equal(blocked.errorCode, 'unsafe_path');
   await assert.rejects(localPath(path.join(sameParentLink, 'Engine/Build/Build.version'), f.root), /redirected/);
 });
+
+test('default bundled source passes runtime and disk build parity check', async t => {
+  const f = await fixture(t);
+  const manage = createBridgeManager({ registryEngine: async () => f.engineRoot, editors: async () => [] });
+  const result = await manage(f.args);
+  assert.equal(result.outcome, 'checked', result.error);
+  assert.equal(result.expectedBuildId, BUILD_ID);
+  assert.equal(result.nativeBuildId, BUILD_ID);
+  assert.equal(typeof result.nativeVersion, 'string');
+  assert.ok(BUILD_ID.includes(result.nativeVersion));
+});
+
+test('server_build_mismatch fails closed when running MCP BUILD_ID disagrees with on-disk native source', async t => {
+  const f = await fixture(t);
+  const descriptor = path.join(f.sourceRoot, 'UE427EditorBridge.uplugin');
+  const contract = path.join(f.sourceRoot, 'Source', 'UE427EditorBridge', 'ViewContract.cpp');
+  await f.put(descriptor, { Version: 18, VersionName: '0.12.3', Installed: true, EnabledByDefault: true });
+  await f.put(contract, [
+    'const TCHAR* const PluginVersionLiteral = TEXT("0.12.3");',
+    'const TCHAR* const BuildIdLiteral = TEXT("UE427EditorBridge-0.12.3-cpp-query-v1");',
+  ].join('\n'));
+  const staleExpected = 'UE427EditorBridge-0.12.2-cpp-query-v1';
+  const staleManage = createBridgeManager({ ...f.ops, expectedBuildId: staleExpected });
+
+  for (const action of ['check', 'prepare', 'deploy']) {
+    const res = await staleManage({ ...f.args, action }, { approve: f.approve });
+    assert.equal(res.outcome, 'failed');
+    assert.equal(res.errorCode, 'server_build_mismatch');
+    assert.equal(res.expectedBuildId, staleExpected);
+    assert.equal(res.nativeBuildId, 'UE427EditorBridge-0.12.3-cpp-query-v1');
+    assert.equal(res.nativeVersion, '0.12.3');
+    assert.match(res.nextAction, /Restart or reconnect/i);
+  }
+  assert.equal(f.counters.builds, 0);
+  assert.equal(f.counters.approvals.length, 0);
+
+  const viaTool = await callTool('ue427_bridge', { action: 'check', project: f.project, cacheRoot: f.cacheRoot }, {
+    root: f.root,
+    manageBridge: staleManage,
+  });
+  assert.equal(viaTool.category, 'unavailable', viaTool.json);
+  const parsed = JSON.parse(viaTool.json);
+  assert.equal(parsed.code, 'server_build_mismatch');
+
+  // .uplugin vs ViewContract.cpp version mismatch also fails closed.
+  const currentManage = createBridgeManager({ ...f.ops, expectedBuildId: 'UE427EditorBridge-0.12.3-cpp-query-v1' });
+  await f.put(descriptor, { Version: 18, VersionName: '0.12.4', Installed: true, EnabledByDefault: true });
+  const versionDrift = await currentManage(f.args);
+  assert.equal(versionDrift.outcome, 'failed');
+  assert.equal(versionDrift.errorCode, 'server_build_mismatch');
+  assert.equal(versionDrift.nativeVersion, '0.12.4');
+  assert.equal(versionDrift.nativeBuildId, 'UE427EditorBridge-0.12.3-cpp-query-v1');
+
+  // Missing ViewContract.cpp also fails closed.
+  await f.put(descriptor, { Version: 18, VersionName: '0.12.3', Installed: true, EnabledByDefault: true });
+  await fs.rm(contract);
+  const missingContract = await currentManage(f.args);
+  assert.equal(missingContract.outcome, 'failed');
+  assert.equal(missingContract.errorCode, 'server_build_mismatch');
+  assert.equal(missingContract.nativeBuildId, null);
+});

@@ -23,9 +23,9 @@
 以下以仓库根为例，独立订阅后可替换脚本和目标目录的路径。Node.js 22+，仅用标准库。把 RUN 换成已存在的系统临时目录下的全新目录，避开用户仓库、父级工作区和全局规则。运行夹具命令前核对依赖、祖先工作区和脚本，避免自动安装或影响外部项目。每个调用只处理本地文件，不启动模型或运行夹具代码。
 
 ```text
-node skills/custom/skill-eval/scripts/eval.mjs check skills/custom/doc-gardening
-node skills/custom/skill-eval/scripts/eval.mjs prepare skills/custom/doc-gardening 3 RUN
-node skills/custom/skill-eval/scripts/eval.mjs score skills/custom/doc-gardening 3 RUN review.json
+node skills/skill-eval/scripts/eval.mjs check skills/doc-gardening
+node skills/skill-eval/scripts/eval.mjs prepare skills/doc-gardening 3 RUN
+node skills/skill-eval/scripts/eval.mjs score skills/doc-gardening 3 RUN review.json
 ```
 
 `prepare` 创建 `prompt.txt`、`work/` 和核对题目及原始夹具的摘要。执行者只在 `work/` 内工作。若题面要求复制夹具，告知复制和改名已完成。原始技能、期望与私有评审文件留在工作副本之外。摘要用于发现误用或变更，不能证明隔离。记录实际使用的技能版本或文本摘要。

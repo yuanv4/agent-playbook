@@ -1,6 +1,6 @@
 # Agent Skills
 
-按下表选择技能，安装或同步 `SKILL.md` 所在的整个目录。例如要巡检文档，引入 `skills/custom/doc-gardening/` 即可。同步时保留子目录，无需导出。
+技能平铺在 `skills/<name>/`，分组仅用于导航。按下表选择技能，安装或同步 `SKILL.md` 所在的整个目录。例如要巡检文档，引入 `skills/doc-gardening/` 即可。同步时保留子目录，无需导出。
 
 ## 目录约定
 
@@ -15,58 +15,92 @@
 
 使用 `ue427_*` 工具前，先[注册服务](../tools/ue427/docs/mcp.md#注册服务)并[离线自检](../tools/ue427/docs/mcp.md#离线使用)。
 
+只订阅 [ue427](ue427/SKILL.md) 整个目录。入口按需加载 playbooks/ 下的[开发](ue427/playbooks/develop.md)、[系统变更](ue427/playbooks/system-change.md)、[诊断](ue427/playbooks/diagnose.md)或[打包](ue427/playbooks/build-package.md)。procedures/ 收纳[桥维护](ue427/procedures/mcp-and-bridge.md)、读取恢复、原生动作和[跨阶段检查点](ue427/procedures/checkpoint-resume.md)，references/ 共享事实与工具说明。
+
+#### 项目覆写
+
+业务仓在 `<project-root>/.agents/playbooks/ue427/` 放可选的 `project.yaml` 和 Markdown 补丁。在技能目录运行 [校验器](ue427/scripts/check-playbooks.mjs)，无需安装依赖。
+
+```sh
+node scripts/check-playbooks.mjs
+node scripts/check-playbooks.mjs <project-root>
+node scripts/check-playbooks.mjs <project-root> --show
+```
+
+从其他目录调用时可加 `--skill-dir <技能目录>`。配置仅接受 version、project、engine_root、uproject、targets、modules、conventions、verification、performance_thresholds、restrictions。使用两空格缩进的映射、标量或简单标量列表，注释独占一行。例如 `targets: [Game, GameServer]`。不支持别名、标签、命令替换或空值。
+
+示例补丁 `hud.md` 直接继承内置剧本，id 唯一，id 和 when 均可省略。
+
+```markdown
+---
+id: hud
+extends: ue427.develop
+when: 修改 HUD
+---
+## Before: verify
+记录目标分辨率与 DPI。
+
+## After: verify
+对照验收清单复核按钮焦点。
+```
+
+同一锚点按文件名和文内顺序合并。仅非保护步骤允许一次 `## Replace: context`。受保护步骤只可 Before / After 补充或收紧。输出保留 when 条件供人工或代理判断，条件不匹配时忽略增量、替换回到 fallback 原文。校验器检查结构，执行前还须审查正文是否削弱安全边界。漂移、冲突或条件不明均停止报错。
+
+### 通用技能
+
 | 技能 | 说明 |
 | --- | --- |
-| [`ue427-mcp`](ue427/ue427-mcp/SKILL.md) | 注册、检查与排查本地 UE4.27 stdio MCP 服务 |
-| [`ue427-bridge`](ue427/ue427-bridge/SKILL.md) | 检查、预检、准备、部署与验证 Editor 原生桥 |
-| [`ue427-develop`](ue427/ue427-develop/SKILL.md) | UE4.27 资产搜索、读取、CAS 批量编辑与运行态验证闭环 |
-| [`ue427-system-change`](ue427/ue427-system-change/SKILL.md) | 拆分 Runtime 模块、迁移系统边界与网络/反射契约 |
-| [`ue427-diagnose`](ue427/ue427-diagnose/SKILL.md) | 定位运行态 Crash、异步回调异常与离线性能证据核验 |
-| [`ue427-build-package`](ue427/ue427-build-package/SKILL.md) | 定位 UHT/UBT/Cook/UAT/Gradle 首错与最小复验 |
-
-### `custom/`（个人自制技能）
-
-| 技能 | 说明 |
-| --- | --- |
-| [`doc-ablation`](custom/doc-ablation/SKILL.md) | 精简 Agent 指令、下沉规则、制定裁剪策略并选组。仅 full 实验需另订阅 `skill-eval` |
-| [`doc-gardening`](custom/doc-gardening/SKILL.md) | 巡检仓库 Markdown 文档、导航与断链修复 |
-| [`experience-capture`](custom/experience-capture/SKILL.md) | 完成任务后仅提示已验证且值得复用的新经验，按用户选择沉淀 |
-| [`file-hygiene`](custom/file-hygiene/SKILL.md) | 临时文件与工作区洁净规范 |
-| [`harmonyos-screen-events`](custom/harmonyos-screen-events/SKILL.md) | 为 Cocos2d-x Lua 游戏补齐 HarmonyOS 息屏/亮屏事件链 |
-| [`ops-compose`](custom/ops-compose/SKILL.md) | Synology NAS 与 cloud host（Dockhand）Docker Compose 个人服务运维 |
-| [`skill-eval`](custom/skill-eval/SKILL.md) | 复跑技能用例、评估触发与行为、隔离实验和盲评评分卡 |
+| [`doc-ablation`](doc-ablation/SKILL.md) | 精简 Agent 指令、下沉规则、制定裁剪策略并选组。仅 full 实验需另订阅 `skill-eval` |
+| [`doc-gardening`](doc-gardening/SKILL.md) | 巡检仓库 Markdown 文档、导航与断链修复 |
+| [`experience-capture`](experience-capture/SKILL.md) | 完成任务后仅提示已验证且值得复用的新经验，按用户选择沉淀 |
+| [`file-hygiene`](file-hygiene/SKILL.md) | 临时文件与工作区洁净规范 |
+| [`harmonyos-screen-events`](harmonyos-screen-events/SKILL.md) | 为 Cocos2d-x Lua 游戏补齐 HarmonyOS 息屏/亮屏事件链 |
+| [`ops-compose`](ops-compose/SKILL.md) | Synology NAS 与 cloud host（Dockhand）Docker Compose 个人服务运维 |
+| [`skill-eval`](skill-eval/SKILL.md) | 复跑技能用例、评估触发与行为、隔离实验和盲评评分卡 |
 
 ## 使用补充
 
 ### 复跑技能用例（`skill-eval`）
 
-用 [`skill-eval`](custom/skill-eval/SKILL.md) 复跑各技能的 `evals/evals.json`（例如 `/skill-eval doc-gardening 3` 在独立副本上验证文档修复），独立脚本用法见[用例与命令](custom/skill-eval/references/cases.md)。文档精简的分组、阈值与[选组计算](custom/doc-ablation/references/experiment.md)由 `doc-ablation` 维护，`skill-eval` 提供通用隔离实验与盲评方法；仓库 CI 校验用例、夹具和评分器，实际模型执行由宿主完成。
+用 [`skill-eval`](skill-eval/SKILL.md) 复跑各技能的 `evals/evals.json`（例如 `/skill-eval doc-gardening 3` 在独立副本上验证文档修复），独立脚本用法见[用例与命令](skill-eval/references/cases.md)。文档精简的分组、阈值与[选组计算](doc-ablation/references/experiment.md)由 `doc-ablation` 维护，`skill-eval` 提供通用隔离实验与盲评方法；仓库 CI 校验用例、夹具和评分器，实际模型执行由宿主完成。
 
 ### 启用经验提示（`experience-capture`）
 
-[`experience-capture`](custom/experience-capture/SKILL.md) 在任务完成时筛选新经验，默认只提示，用户选择后再沉淀。技能订阅本身不保证宿主在收尾时主动调用；如需主动提示，可在宿主中配置以下全局指令：
+[`experience-capture`](experience-capture/SKILL.md) 在任务完成时筛选新经验，默认只提示，用户选择后再沉淀。技能订阅本身不保证宿主在收尾时主动调用；如需主动提示，可在宿主中配置以下全局指令：
 
 > 完成有实质性发现的任务后，用 experience-capture 判断是否有已验证、可复用且尚未沉淀的经验。有则在交付结果后简短提示，无则省略。遵守用户指定的输出格式。
 
 ## 外部精选技能
 
-以下为日常高频复用的外部技能精选，源码保留在上游仓库按需引入，不直接复制到本仓；仅在需要长期私有改造或纳入本仓评测时再转入 `skills/custom/`。
+以下为日常高频复用的外部技能精选，源码保留在上游仓库按需引入，不直接复制到本仓；仅在需要长期私有改造或纳入本仓评测时再转入 `skills/`。
 
 ### [`backnotprop/pstack`](https://github.com/backnotprop/pstack)
 
-| 技能 | 选用场景 |
-| --- | --- |
-| `architect` | 编码前推演模块边界、类型签名与状态归属，比较方案后再落地 |
-| `how` | 追踪代码路径、调用链与层级归属，回答“某机制如何工作” |
-| `why` | 从提交历史与讨论记录追溯设计动机、权衡与回归引入点 |
-| `tdd` | 在测试路径清晰且成本低时，先写失败复现测试再修复验证 |
-| `benchmark-checklist` | 报告或依据性能数据前，核查瓶颈、可重复性与测试有效性 |
-| `typescript-best-practices` | 读写 TypeScript 时的类型收窄与安全实践（先遵循 `principle-type-system-discipline`） |
-| `correct` | 将反复被纠正的 Agent 失误固化为架构、类型、lint 或测试约束 |
-| `figure-it-out` | 面对无现成剧本的复杂或长周期任务，先设计分阶段假设验证工作流 |
-| `show-me-your-work` | 长周期或无人值守任务中维护单一 TSV 决策与证据轨迹 |
-| `principle-boundary-discipline` | 在系统边界集中做校验与解析，内部信任领域类型并保持核心逻辑纯函数化 |
-| `principle-type-system-discipline` | 用类型系统消除非法状态、区分语义原语并穷举分支 |
+配套依赖列区分上游硬依赖与独立可用项（可选互补仅供参考），本仓技能均可独立运行。
+
+| 技能 | 选用场景 | 配套依赖 |
+| --- | --- | --- |
+| `architect` | 编码前推演模块边界、类型签名与状态归属，比较方案后再落地 | `arena`（上游依赖）；可选互补：`statechart` |
+| `how` | 追踪代码路径、调用链与层级归属，回答“某机制如何工作” | 独立可用 |
+| `why` | 从提交历史与讨论记录追溯设计动机、权衡与回归引入点 | 独立可用 |
+| `tdd` | 在测试路径清晰且成本低时，先写失败复现测试再修复验证 | 独立可用 |
+| `benchmark-checklist` | 报告或依据性能数据前，核查瓶颈、可重复性与测试有效性 | 独立可用 |
+| `typescript-best-practices` | 读写 TypeScript 时的类型收窄与安全实践 | 建议先遵循 `principle-type-system-discipline` |
+| `correct` | 将反复被纠正的 Agent 失误固化为架构、类型、lint 或测试约束 | 独立可用（可选互补：`principle-encode-lessons-in-structure`） |
+| `figure-it-out` | 面对无现成剧本的复杂或长周期任务，先设计分阶段假设验证工作流 | 独立可用 |
+| `show-me-your-work` | 长周期或无人值守任务中维护单一 TSV 决策与证据轨迹 | 独立可用 |
+| `principle-boundary-discipline` | 在系统边界集中做校验与解析，内部信任领域类型并保持核心逻辑纯函数化 | 独立可用 |
+| `principle-type-system-discipline` | 用类型系统消除非法状态、区分语义原语并穷举分支 | 独立可用 |
+| `arena` | 对比候选设计与取舍 | 独立可用 |
+| `statechart` | 画出状态、事件和转换 | 独立可用 |
+| `blast-radius` | 核对改动波及的消费者 | `arena`、`how`、`why`、`unslop`（上游依赖） |
+| `create-verification-skill` | 建立可重复的验证流程 | `maintain-verification-skill`（上游配对）；可选互补：`principle-prove-it-works` |
+| `maintain-verification-skill` | 在行为变化后维护验证流程 | `create-verification-skill`（上游配对） |
+| `interrogate` | 对代码或方案做跨模型/子代理对抗式审查，仅保留带真实运行实锤的问题 | 独立可用 |
+| `unslop` | 清理冗余表达 | 独立可用 |
+| `in-your-own-words` | 用自己的话复述理解 | 独立可用 |
+| `principle-encode-lessons-in-structure` | 把经验转成结构约束 | 独立可用 |
+| `principle-prove-it-works` | 用可复验证据证明行为 | 独立可用 |
 
 ### [`mattpocock/skills`](https://github.com/mattpocock/skills)
 

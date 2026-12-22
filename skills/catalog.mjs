@@ -1,11 +1,9 @@
 export const workflowGroups = {
   ue427: {
-    directory: 'ue427',
     modelInvocable: true,
-    names: ['ue427-bridge', 'ue427-build-package', 'ue427-develop', 'ue427-diagnose', 'ue427-mcp', 'ue427-system-change'],
+    names: ['ue427'],
   },
-  custom: {
-    directory: 'custom',
+  general: {
     modelInvocable: true,
     names: ['doc-ablation', 'doc-gardening', 'experience-capture', 'file-hygiene', 'harmonyos-screen-events', 'ops-compose', 'skill-eval'],
   },
@@ -81,8 +79,9 @@ export function parseSkillMarkdown(text, fallbackName) {
 }
 
 export function groupSkillModelInvocable(group, name) {
+  if (group.manualNames?.includes(name)) return false;
   if (typeof group.modelInvocable === 'boolean') return group.modelInvocable;
-  return !group.manualNames?.includes(name);
+  return true;
 }
 
 // Custom skill directories may infer a name from the folder. Bundled workflows must declare it.

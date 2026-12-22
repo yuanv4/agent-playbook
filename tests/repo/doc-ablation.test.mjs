@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compare } from '../../skills/custom/doc-ablation/scripts/select.mjs';
+import { compare } from '../../skills/doc-ablation/scripts/select.mjs';
 
 test('document pruning respects the current winner, exclusions, sample count and critical regressions', () => {
   const one = { id: 'one', critical: false, C: [6, 5, 6], B: [8, 8, 6], A: [9, 10, 9] };
@@ -46,7 +46,7 @@ test('standalone selection distinguishes eligible scores, a blocked decision and
   function run(blinded, disqualified) {
     writeFileSync(scores, JSON.stringify({ blinded, disqualified, tasks: [task] }));
     return spawnSync(process.execPath, ['scripts/select.mjs', scores], {
-      cwd: 'skills/custom/doc-ablation', encoding: 'utf8', windowsHide: true,
+      cwd: 'skills/doc-ablation', encoding: 'utf8', windowsHide: true,
     });
   }
   const eligible = run(true, []);

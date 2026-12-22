@@ -239,13 +239,15 @@ test('projection validates before I/O and cannot change acquisition or paginate 
 
 function assertGap(recovery) {
   assert.equal(recovery.automaticRetry, false);
-  assert.equal(recovery.skill, 'ue427-develop');
+  assert.equal(recovery.kind, 'reading.capability_gap');
+  assert.equal(recovery.skill, undefined);
   for (const phrase of ['checkpoint', 'missing facts', 'source', 'authorization', 'Classify', 'reuse', 'verify', 'resume', 'configuration gap', 'Compilation and deployment']) assert.ok(recovery.guidance.includes(phrase), phrase);
 }
 
 test('reader description exposes the gap workflow and authorization boundary', () => {
   const description = toolDefinitions.find(tool => tool.name === 'ue427_read').description;
-  for (const phrase of ['ue427-develop', 'Classify', 'reuse', 'original authorization', 'configuration gap', 'Compilation and deployment']) assert.ok(description.includes(phrase), phrase);
+  assert.ok(!description.includes('ue427-develop'));
+  for (const phrase of ['reading capability gap', 'checkpoint', 'missing facts', 'source', 'verify', 'resume', 'Classify', 'reuse', 'original authorization', 'configuration gap', 'Compilation and deployment']) assert.ok(description.includes(phrase), phrase);
 });
 
 test('missing property preserves facts, source and discovery recovery without extra I/O', async () => {

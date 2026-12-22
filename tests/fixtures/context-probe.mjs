@@ -63,7 +63,7 @@ if (process.argv[2] === 'offline') {
   });
 } else if (process.argv[2] === 'skills') {
   const { parseWorkflow, parseSkillMarkdown: parse, workflowGroups: groups } = await import('../../skills/catalog.mjs');
-  const manualGroup = { directory: 'custom', manualNames: ['demo-manual'], names: ['demo-manual'] };
+  const manualGroup = { modelInvocable: true, manualNames: ['demo-manual'], names: ['demo-manual'] };
   const doc = (value, newline = '\n') => ['---', 'name: demo-manual', `description: ${value}`, 'disable-model-invocation: true', '---', '正文'].join(newline);
   const both = (value, expected, eol) => {
     const text = doc(value, eol);
@@ -86,7 +86,7 @@ if (process.argv[2] === 'offline') {
     const text = doc('value');
     assert.equal(parseWorkflow(text, 'demo-manual', manualGroup).frontmatter.modelInvocable, false);
     assert.equal(parseWorkflow(text, 'demo-manual', groups.ue427), undefined);
-    assert.equal(parseWorkflow(text, 'demo-manual', groups.custom), undefined);
+    assert.equal(parseWorkflow(text, 'demo-manual', groups.general), undefined);
     assert.equal(parseWorkflow(text.replace('true', 'false'), 'demo-manual', groups.ue427).frontmatter.modelInvocable, true);
     assert.equal(parse(text.replace('name: demo-manual\n', ''), 'demo-manual').frontmatter.name, 'demo-manual');
     assert.equal(parse(text.replace('name: demo-manual', 'name: demo-manual\nname: demo-manual')), undefined);
