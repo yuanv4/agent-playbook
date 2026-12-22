@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve, join } from 'node:path';
 import { createUE427Service } from '../../tools/ue427/src/core/index.js';
 import { publicRequest } from '../../tools/ue427/src/request.mjs';
-import { parseReceipt } from '../../tools/ue427/src/protocol.mjs';
+import { parseReceipt, parseOfflineReceipt } from '../../tools/ue427/src/protocol.mjs';
 import { BUILD_ID, RECEIPT_SCHEMA, OPERATION_CAPABILITIES } from '../../tools/ue427/src/contract/wire.mjs';
 import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import os, { tmpdir } from 'node:os';
@@ -202,12 +202,36 @@ test('a Blueprint window can use the last byte of its budget before optional rec
 test('WidgetTree receipts preserve edges and explicit incompleteness', () => {
   const request = planRead(args).request, parse = value => parseReceipt(JSON.stringify(value), { request, requestId: id });
   const tree = { scope: 'reachable_from_root', root: '/root', widgets: [{ name: 'Root', path: '/root', class: '/Script/UMG.CanvasPanel', is_variable: false }, { name: 'Child', path: '/child', class: '/Script/UMG.Button', is_variable: true }], edges: [{ parent: '/root', child: '/child', kind: 'panel', index: 0, slot_class: '/Script/UMG.CanvasPanelSlot' }], complete_for_scope: true, invalid: false, cycle: false, ownership_conflict: false, budget_exhausted: false, unsupported_named_host: false, shared_edges: 0 };
-  const value = { ...receipt, asset_kind: 'widget_blueprint', component_templates: undefined, widget_tree: tree };
+  const anims = { scope: 'authored_widget_animations', animations: [{ name: 'AnimFade', path: '/Game/BP.BP:AnimFade', movie_scene_available: true, movie_scene_path: '/Game/BP.BP:AnimFade.MovieScene', tick_resolution: { numerator: 60000, denominator: 1 }, display_rate: { numerator: 20, denominator: 1 }, playback_range_locked: false, read_only: false, playback_range: { lower: { type: 'inclusive', frame: -254 }, upper: { type: 'exclusive', frame: 120001 } }, keyframe_range: { min_frame: 0, max_frame: 60000 } }], complete_for_scope: true, invalid: false, budget_exhausted: false };
+  const value = { ...receipt, asset_kind: 'widget_blueprint', component_templates: undefined, widget_tree: tree, widget_animations: anims };
   assert.equal(parse(value).widget_tree.edges[0].child, '/child');
+  assert.equal(parse(value).widget_animations.animations[0].playback_range.lower.frame, -254);
+  assert.throws(() => parse({ ...value, widget_animations: undefined }));
+  assert.equal(parseOfflineReceipt(JSON.stringify({ ...value, build_id: 'UE427EditorBridge-0.12.3-cpp-query-v1', widget_animations: undefined }), { request: { operation: 'read_blueprint_structure', asset, project, session }, requestId: id, build: 'UE427EditorBridge-0.12.3-cpp-query-v1' }).asset_kind, 'widget_blueprint');
+  assert.throws(() => parse({ ...receipt, widget_animations: anims }));
+  assert.throws(() => parse({ ...value, widget_animations: { ...anims, animations: [{ ...anims.animations[0], keyframe_range: { min_frame: 10, max_frame: 5 } }] } }));
+  assert.throws(() => parse({ ...value, widget_animations: { ...anims, animations: [{ name: 'Empty', path: '/Game/BP.BP:Empty', movie_scene_available: false, playback_range_locked: false }] } }));
+  const animPartial = { ...value, complete_for_scope: false, widget_animations: { ...anims, complete_for_scope: false, invalid: true } };
+  assert.equal(parse(animPartial).complete_for_scope, false);
+  assert.throws(() => parse({ ...animPartial, complete_for_scope: true }));
   assert.throws(() => parse({ ...value, widget_tree: { ...tree, edges: [{ ...tree.edges[0], child: '/missing' }] } }));
   const partial = { ...value, complete_for_scope: false, widget_tree: { ...tree, complete_for_scope: false, budget_exhausted: true } };
   assert.equal(parse(partial).complete_for_scope, false);
   assert.throws(() => parse({ ...partial, complete_for_scope: true }));
+});
+
+test('widget_animations collection pointer projects cleanly from oversized blueprint.structure', async () => {
+  const nodes = Array.from({ length: 120 }, (_, i) => ({
+    name: `N_${i}`, guid: (i + 1).toString(16).padStart(32, '0'), class: '/Script/BlueprintGraph.K2Node_CallFunction', x: i * 150, y: 0,
+    pins: Array.from({ length: 4 }, (_, j) => ({ name: `P_${j}`, guid: (i * 4 + j + 1).toString(16).padStart(32, '0'), direction: 'output', category: 'exec', orphaned: false, links: [] })),
+  }));
+  const tree = { scope: 'reachable_from_root', root: '/root', widgets: [{ name: 'Root', path: '/root', class: '/Script/UMG.CanvasPanel', is_variable: false }], edges: [], complete_for_scope: true, invalid: false, cycle: false, ownership_conflict: false, budget_exhausted: false, unsupported_named_host: false, shared_edges: 0 };
+  const anims = { scope: 'authored_widget_animations', animations: [{ name: 'AnimFade', path: '/Game/BP.BP:AnimFade', movie_scene_available: true, movie_scene_path: '/Game/BP.BP:AnimFade.MovieScene', tick_resolution: { numerator: 60000, denominator: 1 }, display_rate: { numerator: 20, denominator: 1 }, playback_range_locked: false, read_only: false, playback_range: { lower: { type: 'inclusive', frame: 0 }, upper: { type: 'exclusive', frame: 9000 } } }], complete_for_scope: true, invalid: false, budget_exhausted: false };
+  const report = { ...receipt, asset_kind: 'widget_blueprint', component_templates: undefined, widget_tree: tree, widget_animations: anims, graphs: [{ name: 'EventGraph', guid: '1'.repeat(32), function: false, nodes }] };
+  const first = await executeRead(planRead({ ...args, maxOutputBytes: 4096 }), { acquire: async () => ({ report, receiptPath: resolve('anim-structure.json') }) });
+  assert.equal(first.recovery.collections['/widget_animations/animations'], 1);
+  const page = await executeRead(planRead({ source: first.source, projection: { pointer: '/widget_animations/animations', offset: 0, limit: 1 } }), { readReceipt: async () => JSON.stringify(report) });
+  assert.deepEqual(page.facts[args.content].value, anims.animations);
 });
 
 test('failed structure load retains truthful attempt facts', async () => {

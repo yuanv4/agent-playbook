@@ -335,11 +335,11 @@ function blueprintStructure(args, report, source, historical) {
   const { project, asset, session, build, requestId, receiptPath } = source;
   const { scope, asset_kind, blueprint_object_path, parent_class, dirty, target_was_resident, target_load_attempted,
     target_loaded_by_request, dependency_load_side_effects_possible, saved, truncated, complete_for_scope,
-    variables, graphs, widget_tree, component_templates } = report;
+    variables, graphs, widget_tree, widget_animations, component_templates } = report;
   const identity = { project, asset, session, build, requestId };
   const summary = { scope, asset_kind, blueprint_object_path, parent_class, dirty, target_was_resident,
     target_load_attempted, target_loaded_by_request, dependency_load_side_effects_possible, saved, truncated, complete_for_scope };
-  const payload = { ...summary, variables, graphs, widget_tree, component_templates };
+  const payload = { ...summary, variables, graphs, widget_tree, widget_animations, component_templates };
   const result = { content: args.content, status: 'ok', freshness: historical ? 'historical' : 'live', identity, source, receiptPath,
     ...(historical && { limitations: [TRUST] }), facts: { [args.content]: payload },
     coverage: { completeForScope: complete_for_scope, omissions: report.omissions },
@@ -355,13 +355,14 @@ function blueprintStructure(args, report, source, historical) {
 
   // A graph can exceed the largest allowed response. Keep paths to its nodes and pins reachable.
   result.output.complete = false;
-  result.output.omissions.push({ state: 'omitted', reason: 'output_budget', fields: ['graphs', 'variables', 'widget_tree', 'component_templates'] });
+  result.output.omissions.push({ state: 'omitted', reason: 'output_budget', fields: ['graphs', 'variables', 'widget_tree', 'widget_animations', 'component_templates'] });
   result.facts[args.content] = summary;
   const collections = { '/variables': variables.length, '/graphs': graphs.length };
   if (widget_tree) {
     collections['/widget_tree/widgets'] = widget_tree.widgets.length;
     collections['/widget_tree/edges'] = widget_tree.edges.length;
   }
+  if (widget_animations) collections['/widget_animations/animations'] = widget_animations.animations.length;
   if (component_templates) collections['/component_templates/nodes'] = component_templates.nodes.length;
   result.recovery = { automaticRetry: false, nextAction: 'Pass source unchanged with projection {pointer,offset,limit}. Use an array path below, or append /0/pins to a nodes path for one node. Reduce limit for large records.', collections };
   result.graphIndex = graphs.map(({ name, guid, nodes }, i) => ({ name, guid, count: nodes.length, pointer: `/graphs/${i}/nodes` }));

@@ -1,6 +1,15 @@
 import { validBlueprintPinType } from './blueprint-pin-type-receipt.mjs';
+import { BUILD_ID } from '../contract/wire.mjs';
 const guid = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value);
 const text = value => typeof value === 'string';
+const int32 = value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
+const frameRate = value => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && int32(value.numerator) && int32(value.denominator);
+const frameBound = value => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (value.type === 'open') return Object.keys(value).length === 1;
+  return ['inclusive', 'exclusive'].includes(value.type) && Object.keys(value).length === 2 && int32(value.frame);
+};
+const frameRange = value => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && frameBound(value.lower) && frameBound(value.upper);
 function componentScalar(value) {
   if (!value || typeof value !== 'object') return false;
   if (value.type === 'bool') return typeof value.value === 'boolean';
@@ -23,6 +32,7 @@ export function assertBlueprintStructureReceipt(value, request) {
     if (!text(value.blueprint_object_path) || !value.blueprint_object_path.startsWith('/')) throw new Error('invalid LevelScriptBlueprint object path');
   } else if (value.blueprint_object_path !== undefined) throw new Error('unexpected blueprint_object_path');
   let widgetComplete = true;
+  let animationsComplete = true;
   if (value.asset_kind === 'widget_blueprint') {
     const tree = value.widget_tree, flags = ['invalid', 'cycle', 'ownership_conflict', 'budget_exhausted', 'unsupported_named_host'];
     if (!tree || tree.scope !== 'reachable_from_root' || !text(tree.root) || !flags.every(key => typeof tree[key] === 'boolean') || tree.complete_for_scope !== !flags.some(key => tree[key]) || !Number.isInteger(tree.shared_edges) || tree.shared_edges < 0 || tree.shared_edges > 2048 || !Array.isArray(tree.widgets) || tree.widgets.length > 1024 || !Array.isArray(tree.edges) || tree.edges.length > 2048) throw new Error('invalid WidgetTree inventory');
@@ -41,7 +51,25 @@ export function assertBlueprintStructureReceipt(value, request) {
     }
     if (tree.complete_for_scope && (tree.root ? !paths.has(tree.root) : paths.size !== 0)) throw new Error('invalid WidgetTree root');
     widgetComplete = tree.complete_for_scope;
-  } else if (value.widget_tree !== undefined) throw new Error('unexpected WidgetTree inventory');
+    const anims = value.widget_animations;
+    if (anims === undefined) {
+      if (value.build_id === BUILD_ID) throw new Error('missing WidgetAnimation inventory');
+    } else {
+      const animFlags = ['invalid', 'budget_exhausted'];
+      if (!anims || typeof anims !== 'object' || Array.isArray(anims) || anims.scope !== 'authored_widget_animations' || !animFlags.every(key => typeof anims[key] === 'boolean') || anims.complete_for_scope !== !animFlags.some(key => anims[key]) || !Array.isArray(anims.animations) || anims.animations.length > 256) throw new Error('invalid WidgetAnimation inventory');
+      const animPaths = new Set();
+      const sceneKeys = ['movie_scene_path', 'tick_resolution', 'display_rate', 'playback_range_locked', 'read_only', 'playback_range', 'keyframe_range'];
+      for (const item of anims.animations) {
+        if (!item || typeof item !== 'object' || Array.isArray(item) || !text(item.name) || !item.name || !text(item.path) || !item.path || typeof item.movie_scene_available !== 'boolean' || animPaths.has(item.path)) throw new Error('invalid WidgetAnimation entry');
+        animPaths.add(item.path);
+        if (item.movie_scene_available) {
+          if (!text(item.movie_scene_path) || !item.movie_scene_path || !frameRate(item.tick_resolution) || !frameRate(item.display_rate) || typeof item.playback_range_locked !== 'boolean' || typeof item.read_only !== 'boolean' || !frameRange(item.playback_range)) throw new Error('invalid WidgetAnimation MovieScene');
+          if (item.keyframe_range !== undefined && (!item.keyframe_range || typeof item.keyframe_range !== 'object' || Array.isArray(item.keyframe_range) || Object.keys(item.keyframe_range).length !== 2 || !int32(item.keyframe_range.min_frame) || !int32(item.keyframe_range.max_frame) || item.keyframe_range.min_frame > item.keyframe_range.max_frame)) throw new Error('invalid WidgetAnimation keyframe_range');
+        } else if (sceneKeys.some(key => item[key] !== undefined)) throw new Error('unexpected WidgetAnimation MovieScene fields');
+      }
+      animationsComplete = anims.complete_for_scope;
+    }
+  } else if (value.widget_tree !== undefined || value.widget_animations !== undefined) throw new Error('unexpected WidgetTree inventory');
   let componentsComplete = true;
   if (value.asset_kind === 'blueprint') {
     const templates = value.component_templates, flags = ['invalid', 'cycle', 'budget_exhausted'];
@@ -55,7 +83,7 @@ export function assertBlueprintStructureReceipt(value, request) {
     }
     componentsComplete = templates.complete_for_scope;
   } else if (value.component_templates !== undefined) throw new Error('unexpected component template inventory');
-  const complete = !value.truncated && !o.graph_cycle && !o.graph_budget && !o.invalid_graphs && !o.invalid_nodes && !o.invalid_pins && !o.invalid_links && widgetComplete && componentsComplete;
+  const complete = !value.truncated && !o.graph_cycle && !o.graph_budget && !o.invalid_graphs && !o.invalid_nodes && !o.invalid_pins && !o.invalid_links && widgetComplete && animationsComplete && componentsComplete;
   if ((value.parent_class !== undefined && !text(value.parent_class)) || value.scope !== 'authored_blueprint_structure' || typeof value.dirty !== 'boolean' || typeof value.truncated !== 'boolean' || value.complete_for_scope !== complete || !Array.isArray(value.variables) || value.variables.length > 128 || !Array.isArray(value.graphs) || value.graphs.length > 64) throw new Error('invalid Blueprint structure receipt');
   for (const item of value.variables) {
     const t = item?.type;
