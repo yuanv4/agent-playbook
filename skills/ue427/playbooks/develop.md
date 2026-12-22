@@ -24,3 +24,5 @@ protected_steps:
 ## 完成标准
 
 同一开发目标完成“最新观察 → 最小编辑 → 日志/诊断/PIE 或 Automation 行为验证”，且回执无未解释失败、无遗留桥接自有 PIE，方可声明完成。
+
+若同级存在技能 `tdd`、`interrogate` 或 `principle-prove-it-works`（按 `SKILL.md` 同级路径读取）可按需配合，缺失时按本剧本独立完成。

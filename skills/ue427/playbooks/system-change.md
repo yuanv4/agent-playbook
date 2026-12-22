@@ -32,3 +32,5 @@ protected_steps:
 ## 相邻反例
 
 “Android Shipping 报 UnrealEd 依赖错误”先由 [build-package](build-package.md) 确认首错和目标；已经定位为依赖泄漏后才接力到这里。局部资产/蓝图调整交 [develop](develop.md)。
+
+若同级存在技能 `architect`、`blast-radius`、`interrogate`、`principle-boundary-discipline` 或 `principle-migrate-callers-then-delete-legacy-apis`（按 `SKILL.md` 同级路径读取）可按需配合，缺失时按本剧本独立完成。

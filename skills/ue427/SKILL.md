@@ -4,17 +4,17 @@ description: UE4.27 项目开发、资产与蓝图编辑、UMG、PIE 验证、Ru
 disable-model-invocation: true
 ---
 
-# UE4.27 工作入口
+# UE4.27 工作模式
 
-## 模式启动纪律
+## 不可妥协红线
 
-- 启动 `/ue427` 后先复述目标与验收条件，从下表匹配唯一主剧本。
-- 将选定剧本（含条件匹配的项目补丁）的步骤写入任务清单（todolist）后再逐步推进。
-- 仅联动本目录内的 `playbooks/`、`procedures/`、`references/` 与 `scripts/`，不依赖外部技能；交付时附真实观察、回执路径或运行/构建实测证据，未验证项明确标为未验证。
+- 首轮先复述用户目标、验收条件与最小改动范围，从下表匹配唯一主剧本，把合并后的步骤写入 todolist 再推进。
+- 派发任何子代理时，kickoff 首行必须写 `先读取 <path>/worker.md`（`<path>` 为本技能目录绝对路径，详见 [worker.md](worker.md)）；因 `/ue427` 禁用自动触发，子代理默认看不到本技能。
+- 离线优先，离线能力不依赖 Editor 或子进程；实时访问须显式设置 `UE427_IPC=1`。所有宿主经同一 MCP 服务调用 16 个按风险拆分的工具，并依据 `ToolAnnotations` 在调用前审批（不要求 `elicitation/create`）。
+- 编辑（`ue427_edit`）与保存（`ue427_save`）分离；禁止静默 Hot Reload；审批拒绝、取消或超时即停，不换渠道重试（只读参数或选择器错误可修正重查）。
+- 结果不明时保留 `project`、`session`、`requestId`、`receiptPath` 与 `recovery`，用 `ue427_lookup` 回查，禁止自动重放。
 
-## 安全与覆写边界
-
-离线优先，离线能力不依赖 Editor 或子进程。所有宿主通过同一 MCP 服务调用 16 个按风险拆分的工具，并依据 `ToolAnnotations` 在调用前审批（不要求 `elicitation/create`）。实时访问须显式设置 `UE427_IPC=1`；编辑（`ue427_edit`）与保存（`ue427_save`）分离。禁止静默 Hot Reload。审批拒绝、取消或超时即停，不换渠道重试；只读参数或选择器错误可修正参数后重查。结果不明时保留项目、会话、requestId、receiptPath 和 recovery，用 `ue427_lookup` 回查，禁止自动重放。
+## 项目覆写
 
 执行前检查目标项目 `.agents/playbooks/ue427/`。若存在，从本技能目录运行 [scripts/check-playbooks.mjs](scripts/check-playbooks.mjs)，命令为 `node scripts/check-playbooks.mjs <project-root> --show`。显式读取 `project.yaml`（若有）与对应剧本的 `*.md` 补丁，按文件名和文内顺序仅应用条件匹配项。`when` 只供判断，绝不执行。条件不匹配的 Replace 使用 fallback 原文。补丁只能补充或收紧，不能覆盖受保护步骤或扩大权限。无法解析、条件不明、违反安全规则或冲突时停止并报错。
 
@@ -28,6 +28,27 @@ disable-model-invocation: true
 | [构建打包](playbooks/build-package.md) | UHT、UBT、Live Coding、UAT、Gradle | 包后闪退转诊断，依赖泄漏转系统变更 |
 
 纯 MCP 注册排查、工具缺失、通信失败或桥维护直达 [MCP 与桥](procedures/mcp-and-bridge.md)。切换阶段前保存[检查点](procedures/checkpoint-resume.md)，专项结束返回原阶段核对验收。
+
+## 同级技能按需联动（可选）
+
+若本技能同级目录存在 `../<name>/SKILL.md`，命中下方场景时先读取其全文再执行；单独订阅 `skills/ue427/` 且同级目录不存在时自动降级，仅凭本目录独立完成。
+
+| 触发场景 | 同级技能 |
+| --- | --- |
+| 代码路径与历史动机 | `how`、`why` |
+| 跨边界设计与影响面 | `architect`、`blast-radius` |
+| 复杂缺陷排查与性能数据核验 | `diagnosing-bugs`、`benchmark-checklist` |
+| 低成本回归测试与对抗式审查 | `tdd`、`interrogate` |
+| 核心验收与根因原则 | `principle-prove-it-works`、`principle-fix-root-causes`、`principle-boundary-discipline`、`principle-sequence-verifiable-units` |
+
+## 子代理分工
+
+- 主会话拥有主剧本、todolist 与所有子代理派发；大回执筛选、只读代码/日志追踪与独立只读审查优先委托子代理以保护主上下文。
+- kickoff 除首行 `worker.md` 路径外，只传目标、范围、文件路径与验收条件；默认起新子代理，仅在必须复用未提交改动或运行中进程时续接。主会话对 diff 与回执负总责。
+
+## 回复与验收
+
+- 结论先行，短句陈述；每条断言附真实观察、回执路径或运行/构建实测证据，未验证项明确标出；不把本可自行运行的检查推给用户。
 
 ## 工具分工（16 个）
 

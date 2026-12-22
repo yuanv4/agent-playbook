@@ -16,6 +16,7 @@ description: 安全清理当前 Git worktree 及其本地分支。当用户完�
 ## 2. 安全检查
 - 运行 `git status --porcelain`：如果输出非空（存在未提交修改或未跟踪文件），**立即中止**，列出变动文件并询问用户如何处理。
 - 检查远端同步状态：运行 `git status -sb` 或 `git log @{u}..HEAD --oneline`。如果存在未推送到远端的 commit，先暂停并向用户确认是否要先 push 或放弃。
+- 若当前分支未配置上游（`@{u}` 报错）或处于 detached HEAD，改用 `git log <主分支>..HEAD --oneline` 检查未合并提交；只要存在未推送或未合并的 commit，同样先暂停并向用户确认，再进入第 3 步。
 
 ## 3. 执行清理（关键：先切出目录）
 在 Windows 下，如果终端当前工作目录仍在 `WT_PATH` 内，删除会因目录占用而失败。必须先切到主仓库再执行清理：
