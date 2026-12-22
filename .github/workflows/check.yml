@@ -9,12 +9,44 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
-    runs-on: windows-latest
+  check-repo:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile
+      - name: Run zero-UE repository checks
+        shell: bash
+        run: |
+          unset PLAYBOOK_BUILD_ROOT
+          npm run check:repo
+      - name: Check whitespace in submitted changes
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE" ] || [[ "$BASE" =~ ^0+$ ]]; then
+            git show --check --format= HEAD
+          else
+            git diff --check "$BASE" HEAD
+          fi
+
+  check-ue427:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -25,21 +57,9 @@ jobs:
         with:
           version: 10
       - run: pnpm install --frozen-lockfile
-      - run: npm run check
-      - run: npm run check:package
-      - run: python -B -m unittest discover -s tests/ue427/audio
-      - run: python -B -m unittest discover -s tests/ue427/platform
-      - name: Check whitespace in submitted changes
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if (!$env:BASE -or $env:BASE -match '^0+$') {
-            git show --check --format= HEAD
-          } else {
-            git diff --check $env:BASE HEAD
-          }
+      - run: npm run check:ue427
 
-  smoke-release:
+  build-and-smoke:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,127 +75,38 @@ jobs:
         with:
           version: 10
       - run: pnpm install --frozen-lockfile
-      - name: Build and smoke-test #release selection and cache update
+      - name: Build unified plugin once and run out-of-tree smoke test
         shell: bash
         run: |
           set -euo pipefail
-          BUILD_ROOT=$(mktemp -d)
-          SMOKE_BARE=$(mktemp -d)
-          SMOKE_MAIN=$(mktemp -d)
-          SMOKE_SRC=$(mktemp -d)
-          SMOKE_CACHE=$(mktemp -d)
-          SMOKE_UPSTREAM_1=$(mktemp -d)
-          SMOKE_UPSTREAM_2=$(mktemp -d)
-          SMOKE_UP1_WORK=$(mktemp -d)
-          SMOKE_UP2_WORK=$(mktemp -d)
-          SMOKE_LOCK="$BUILD_ROOT/smoke-upstream-skills.json"
-          trap 'rm -rf "$BUILD_ROOT" "$SMOKE_BARE" "$SMOKE_MAIN" "$SMOKE_SRC" "$SMOKE_CACHE" "$SMOKE_UPSTREAM_1" "$SMOKE_UPSTREAM_2" "$SMOKE_UP1_WORK" "$SMOKE_UP2_WORK"' EXIT
+          WORK=$(mktemp -d)
+          OUT="$WORK/release-tree"
+          ARTIFACT_DIR="$RUNNER_TEMP/agent-playbook-artifact"
+          trap 'rm -rf "$WORK"' EXIT
+          mkdir -p "$ARTIFACT_DIR"
 
-          PLAYBOOK_BUILD_ROOT="$BUILD_ROOT" node scripts/build.mjs
+          npm run build:plugin -- --output "$OUT"
+          test -f "$OUT/.agents/plugins/marketplace.json"
+          test -x "$OUT/plugins/agent-playbook/tools/ue427/bin/server.mjs"
+          node tools/ue427/dev/verify-mcp-release.mjs "$OUT"
 
-          # Create two tiny local upstream bare repos to smoke-test release skills assembly offline.
-          git init --bare "$SMOKE_UPSTREAM_1"
-          git -C "$SMOKE_UPSTREAM_1" symbolic-ref HEAD refs/heads/main
-          git init -b main "$SMOKE_UP1_WORK"
-          printf 'MIT License\n' > "$SMOKE_UP1_WORK/LICENSE"
-          mkdir -p "$SMOKE_UP1_WORK/skills/architect/scripts"
-          printf -- '---\nname: architect\ndescription: Smoke architect skill\n---\n\n# Architect\n' > "$SMOKE_UP1_WORK/skills/architect/SKILL.md"
-          printf '#!/bin/sh\necho ok\n' > "$SMOKE_UP1_WORK/skills/architect/scripts/helper.sh"
-          chmod 755 "$SMOKE_UP1_WORK/skills/architect/scripts/helper.sh"
-          git -C "$SMOKE_UP1_WORK" add -A
-          git -C "$SMOKE_UP1_WORK" -c user.name="ci" -c user.email="ci@example.com" commit -m "upstream 1"
-          UP1_SHA=$(git -C "$SMOKE_UP1_WORK" rev-parse HEAD)
-          git -C "$SMOKE_UP1_WORK" push "$SMOKE_UPSTREAM_1" refs/heads/main:refs/heads/main
-
-          git init --bare "$SMOKE_UPSTREAM_2"
-          git -C "$SMOKE_UPSTREAM_2" symbolic-ref HEAD refs/heads/main
-          git init -b main "$SMOKE_UP2_WORK"
-          printf 'MIT License\n' > "$SMOKE_UP2_WORK/LICENSE"
-          mkdir -p "$SMOKE_UP2_WORK/skills/productivity/grill-me"
-          printf -- '---\nname: grill-me\ndescription: Smoke grill-me skill\n---\n\n# Grill Me\n' > "$SMOKE_UP2_WORK/skills/productivity/grill-me/SKILL.md"
-          git -C "$SMOKE_UP2_WORK" add -A
-          git -C "$SMOKE_UP2_WORK" -c user.name="ci" -c user.email="ci@example.com" commit -m "upstream 2"
-          UP2_SHA=$(git -C "$SMOKE_UP2_WORK" rev-parse HEAD)
-          git -C "$SMOKE_UP2_WORK" push "$SMOKE_UPSTREAM_2" refs/heads/main:refs/heads/main
-
-          cat > "$SMOKE_LOCK" <<EOF
-          {
-            "version": 1,
-            "sources": [
-              {
-                "id": "pstack",
-                "repo": "backnotprop/pstack",
-                "branch": "main",
-                "commit": "$UP1_SHA",
-                "license": "LICENSE",
-                "skills": [{ "name": "architect", "path": "skills/architect" }]
-              },
-              {
-                "id": "mattpocock-skills",
-                "repo": "mattpocock/skills",
-                "branch": "main",
-                "commit": "$UP2_SHA",
-                "license": "LICENSE",
-                "skills": [{ "name": "grill-me", "path": "skills/productivity/grill-me" }]
-              }
-            ]
-          }
-          EOF
-
-          node scripts/assemble-release-skills.mjs \
-            --output "$BUILD_ROOT/dist/release-skills" \
-            --lock "$SMOKE_LOCK" \
-            --source-url "pstack=file://$SMOKE_UPSTREAM_1" \
-            --source-url "mattpocock-skills=file://$SMOKE_UPSTREAM_2"
-
-          git init --bare "$SMOKE_BARE"
-          git -C "$SMOKE_BARE" symbolic-ref HEAD refs/heads/main
-
-          # Default branch intentionally has no MCP package to prove #release is actually selected.
-          git init -b main "$SMOKE_MAIN"
-          printf 'placeholder\n' > "$SMOKE_MAIN/README.md"
-          git -C "$SMOKE_MAIN" add README.md
-          git -C "$SMOKE_MAIN" -c user.name="ci" -c user.email="ci@example.com" commit -m "main placeholder"
-          git -C "$SMOKE_MAIN" push "$SMOKE_BARE" refs/heads/main:refs/heads/main
-
-          git init -b release "$SMOKE_SRC"
-          cp -R "$BUILD_ROOT/dist/mcp/." "$SMOKE_SRC/"
-          cp -R "$BUILD_ROOT/dist/release-skills/." "$SMOKE_SRC/"
-          cp .gitattributes "$SMOKE_SRC/.gitattributes"
-          git -C "$SMOKE_SRC" add -A
-          git -C "$SMOKE_SRC" ls-files -s bin/server.mjs | grep -q '^100755 '
-          git -C "$SMOKE_SRC" ls-files -s skills/architect/scripts/helper.sh | grep -q '^100755 '
-          test -f "$SMOKE_SRC/skills/ue427/SKILL.md"
-          test -f "$SMOKE_SRC/skills/architect/SKILL.md"
-          test -f "$SMOKE_SRC/skills/grill-me/SKILL.md"
-          test -f "$SMOKE_SRC/skills/manifest.json"
-          test -f "$SMOKE_SRC/skills/THIRD-PARTY-LICENSES.txt"
-          git -C "$SMOKE_SRC" -c user.name="ci" -c user.email="ci@example.com" commit -m "smoke rev 1"
-          git -C "$SMOKE_SRC" push "$SMOKE_BARE" refs/heads/release:refs/heads/release
-          node scripts/ue427/verify-mcp-release.mjs "git+file://$SMOKE_BARE#release" --cache "$SMOKE_CACHE"
-          find "$SMOKE_CACHE/_npx" -path '*/node_modules/playbook-ue427-mcp/package.json' -print -quit | grep -q .
-          if find "$SMOKE_CACHE/_npx" -path '*/node_modules/playbook-ue427-mcp/skills' -print -quit | grep -q .; then
-            echo "MCP package installed from #release unexpectedly includes skills/." >&2
-            exit 1
-          fi
-
-          # Publish a second commit on #release and confirm the warm npx cache picks it up.
-          printf '\n<!-- smoke rev 2 -->\n' >> "$SMOKE_SRC/README.md"
-          git -C "$SMOKE_SRC" add README.md
-          git -C "$SMOKE_SRC" -c user.name="ci" -c user.email="ci@example.com" commit -m "smoke rev 2"
-          REV2_SHA=$(git -C "$SMOKE_SRC" rev-parse HEAD)
-          git -C "$SMOKE_SRC" push "$SMOKE_BARE" refs/heads/release:refs/heads/release
-          node scripts/ue427/verify-mcp-release.mjs "git+file://$SMOKE_BARE#release" --cache "$SMOKE_CACHE"
-          grep -Rq "$REV2_SHA" "$SMOKE_CACHE/_npx"
+          tar -cf "$ARTIFACT_DIR/agent-playbook-release.tar" -C "$OUT" .
+          (cd "$ARTIFACT_DIR" && sha256sum agent-playbook-release.tar > agent-playbook-release.tar.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-playbook-release
+          path: ${{ runner.temp }}/agent-playbook-artifact
+          if-no-files-found: error
+          retention-days: 7
 
   release:
-    needs: [verify, smoke-release]
-    if: false # Temporarily disabled during refactor/altair-mode-plugin until Stage 4
+    needs: [check-repo, check-ue427, build-and-smoke]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: release-mcp
+      group: release-agent-playbook
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -185,11 +116,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: pnpm/action-setup@v4
+      - uses: actions/download-artifact@v4
         with:
-          version: 10
-      - run: pnpm install --frozen-lockfile
-      - name: Build and publish release branch
+          name: agent-playbook-release
+          path: ${{ runner.temp }}/agent-playbook-artifact
+      - name: Verify artifact and publish release branch
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -197,6 +128,16 @@ jobs:
           set -euo pipefail
           SOURCE_SHA=$(git rev-parse HEAD)
           SOURCE_SHORT=$(git rev-parse --short HEAD)
+          ARTIFACT_DIR="$RUNNER_TEMP/agent-playbook-artifact"
+          BUILT_DIR=$(mktemp -d)
+          WORKTREE=$(mktemp -d)
+          trap 'git worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true; rm -rf "$BUILT_DIR" "$WORKTREE"' EXIT
+
+          (cd "$ARTIFACT_DIR" && sha256sum -c agent-playbook-release.tar.sha256)
+          tar -xf "$ARTIFACT_DIR/agent-playbook-release.tar" -C "$BUILT_DIR"
+          test -f "$BUILT_DIR/.agents/plugins/marketplace.json"
+          test -x "$BUILT_DIR/plugins/agent-playbook/tools/ue427/bin/server.mjs"
+
           AUTH_B64=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
           git_origin() {
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" "$@"
@@ -213,19 +154,12 @@ jobs:
           TAG_STATUS=$?
           set -e
           if [ "$TAG_STATUS" -eq 0 ]; then
-            echo "Refusing to publish: conflicting tag refs/tags/release shadows #release in npx." >&2
+            echo "Refusing to publish: conflicting tag refs/tags/release exists." >&2
             exit 1
           elif [ "$TAG_STATUS" -ne 2 ]; then
             echo "Failed to check refs/tags/release (git ls-remote exited $TAG_STATUS)." >&2
             exit "$TAG_STATUS"
           fi
-
-          BUILD_ROOT=$(mktemp -d)
-          WORKTREE=$(mktemp -d)
-          trap 'rm -rf "$BUILD_ROOT" "$WORKTREE"' EXIT
-
-          PLAYBOOK_BUILD_ROOT="$BUILD_ROOT" node scripts/build.mjs
-          node scripts/assemble-release-skills.mjs --output "$BUILD_ROOT/dist/release-skills"
 
           set +e
           git_origin ls-remote --exit-code --heads origin refs/heads/release >/dev/null
@@ -235,7 +169,6 @@ jobs:
           if [ "$LS_STATUS" -eq 0 ]; then
             git_origin fetch origin +refs/heads/release:refs/remotes/origin/release
             git worktree add -B release "$WORKTREE" refs/remotes/origin/release
-            git -C "$WORKTREE" rm -rf --ignore-unmatch .
           elif [ "$LS_STATUS" -eq 2 ]; then
             git worktree add --orphan -b release "$WORKTREE"
           else
@@ -243,23 +176,40 @@ jobs:
             exit "$LS_STATUS"
           fi
 
-          cp -R "$BUILD_ROOT/dist/mcp/." "$WORKTREE/"
-          cp -R "$BUILD_ROOT/dist/release-skills/." "$WORKTREE/"
-          cp .gitattributes "$WORKTREE/.gitattributes"
-          git -C "$WORKTREE" add -A
-          git -C "$WORKTREE" ls-files -s bin/server.mjs | grep -q '^100755 '
-          test -f "$WORKTREE/skills/ue427/SKILL.md"
-          test -f "$WORKTREE/skills/manifest.json"
+          set +e
+          GATE_JSON=$(node scripts/check-release-version.mjs --built-dir "$BUILT_DIR" --release-dir "$WORKTREE" --json)
+          GATE_STATUS=$?
+          set -e
+          printf '%s\n' "$GATE_JSON"
+          if [ "$GATE_STATUS" -ne 0 ]; then
+            exit "$GATE_STATUS"
+          fi
 
-          if git -C "$WORKTREE" diff --cached --quiet; then
-            echo "release contents unchanged; skipping release push."
+          DECISION=$(node -e "console.log(JSON.parse(process.argv[1]).decision)" "$GATE_JSON")
+          VERSION=$(node -e "console.log(JSON.parse(process.argv[1]).builtVersion)" "$GATE_JSON")
+          if [ "$DECISION" = "skip" ]; then
+            echo "release v${VERSION} unchanged; skipping release push."
             exit 0
           fi
+          if [ "$DECISION" != "publish" ]; then
+            echo "Unexpected release gate decision: ${DECISION}" >&2
+            exit 1
+          fi
+
+          if [ "$LS_STATUS" -eq 0 ]; then
+            git -C "$WORKTREE" rm -rf --ignore-unmatch .
+          fi
+          cp -a "$BUILT_DIR/." "$WORKTREE/"
+          cp .gitattributes "$WORKTREE/.gitattributes"
+          git -C "$WORKTREE" add -A
+          git -C "$WORKTREE" ls-files -s plugins/agent-playbook/tools/ue427/bin/server.mjs | grep -q '^100755 '
+          test -f "$WORKTREE/.agents/plugins/marketplace.json"
+          test -f "$WORKTREE/plugins/agent-playbook/plugin.json"
 
           git -C "$WORKTREE" \
             -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "release: publish mcp and skills from $SOURCE_SHORT" -m "Source commit: $SOURCE_SHA"
+            commit -m "release: publish agent-playbook v${VERSION} from ${SOURCE_SHORT}" -m "Source commit: ${SOURCE_SHA}"
 
           MAIN_SHA=$(git_origin ls-remote --exit-code origin refs/heads/main | cut -f1)
           if [ "$SOURCE_SHA" != "$MAIN_SHA" ]; then

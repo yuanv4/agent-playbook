@@ -10,6 +10,8 @@
   agy plugin install https://github.com/yuanv4/agent-playbook/tree/release/plugins/agent-playbook
   ```
 
+  > Antigravity 直接安装 `plugins/agent-playbook`（`.agents/plugins/marketplace.json` 为 Codex 本地市场索引）；加载插件内 `mcp.json` 需宿主启用 Agent Plugins 1.0.0 支持（`enable-agent-plugins-spec`）。
+
 - **Codex**：
 
   ```bash

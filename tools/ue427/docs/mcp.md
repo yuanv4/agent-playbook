@@ -6,30 +6,29 @@
 
 ## 注册服务
 
-需要 Node.js 22.19+（22 系列）或 24+、npm/npx 与 Git（启动时需能访问 GitHub）。`release` 分支由 `main` 通过 CI 自动构建并发布，已打包全部 JavaScript 依赖（无需安装仓库依赖或手动构建）；启动后的离线能力不依赖 Editor。将可选的 `UE427_ROOT` 替换为本机 UE4.27 安装目录的绝对路径：
+需要 Node.js 22.19+（22 系列）或 24+。推荐直接安装 `release` 分支上的唯一整体插件 `agent-playbook`（符合 Agent Plugins 1.0.0 规范）：插件内 `mcp.json` 通过 `node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs` 启动已打包全部 JavaScript 依赖的本地 stdio 服务（零 `node_modules`，无需 `npx` 或构建仓库），且默认不开启 `UE427_IPC`：
+
+- **Antigravity**：
+
+  ```bash
+  agy plugin install https://github.com/yuanv4/agent-playbook/tree/release/plugins/agent-playbook
+  ```
+
+- **Codex**：
+
+  ```bash
+  codex plugin marketplace add yuanv4/agent-playbook --ref release
+  codex plugin add agent-playbook@agent-playbook
+  ```
+
+如需独立注册 stdio MCP 或在宿主配置中显式传入 `UE427_ROOT` / `UE427_IPC`，可将 `command` 指向 `node` 并引用已安装插件内的 `tools/ue427/bin/server.mjs`：
 
 ```json
 {
   "mcpServers": {
     "ue427": {
-      "command": "npx",
-      "args": ["-y", "github:yuanv4/agent-playbook#release"],
-      "env": {
-        "UE427_ROOT": "C:/UE_4.27"
-      }
-    }
-  }
-}
-```
-
-Windows 下若宿主直接以无 shell 方式启动进程导致找不到 `npx` 或报 `EINVAL`，改用 `cmd.exe` 启动：
-
-```json
-{
-  "mcpServers": {
-    "ue427": {
-      "command": "cmd.exe",
-      "args": ["/d", "/s", "/c", "npx", "-y", "github:yuanv4/agent-playbook#release"],
+      "command": "node",
+      "args": ["<plugin-root>/tools/ue427/bin/server.mjs"],
       "env": {
         "UE427_ROOT": "C:/UE_4.27"
       }
