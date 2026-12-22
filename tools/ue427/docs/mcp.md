@@ -60,8 +60,8 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 | `ue427_build` | `true/false/true/false` | Allow | 只读 `plan`、`check`、`diagnose_log` |
 | `ue427_lookup` | `true/false/true/false` | Allow | 用 `project`、`session`、`requestId` 回查原请求状态和回执 |
 | `ue427_performance` | `true/false/true/false` | Allow | 离线性能证据 `verify` 或帧耗 CSV `summarize` |
-| `ue427_load` | `false/false/false/false` | 按习惯 | 固定结构加载读（`blueprint.structure`、`data.structure`、`material.structure`）与蓝图 `graph` 发现 |
-| `ue427_screenshot` | `false/false/false/false` | 按习惯 | 截图落盘（项目内绝对 PNG 路径，显式 `overwrite`） |
+| `ue427_load` | `false/false/false/false` | Ask | 固定结构加载读（`blueprint.structure`、`data.structure`、`material.structure`）与蓝图 `graph` 发现 |
+| `ue427_screenshot` | `false/false/false/false` | Ask | 截图落盘（项目内绝对 PNG 路径，显式 `overwrite`） |
 | `ue427_edit` | `false/true/false/false` | Ask | 创建蓝图及四类内存批次（`batch`/`data_batch`/`material_batch`/`actor_batch`），不落盘 |
 | `ue427_save` | `false/true/false/false` | Ask | 显式 `packages[]` 持久化保存，禁 PIE |
 | `ue427_play` | `false/true/false/true` | Ask | PIE 启停与 Automation 执行/停止 |
@@ -116,17 +116,17 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 遇到 `query_artifact_unavailable`，先核对 `recovery.preparation` 的配方和摘要。源码仓库提供以下命令，独立 MCP 包能验证、暂存和调用已编译的候选，不包含构建器。默认只打印计划，不需要 Editor、引擎或项目文件。
 
 ```powershell
-npm run prepare:query -- --recipe widget.tree
-npm run prepare:query -- --request ./ue427-read.json
+node tools/ue427/dev/prepare-query.mjs --recipe widget.tree
+node tools/ue427/dev/prepare-query.mjs --request ./ue427-read.json
 ```
 
 `--request` 接收原始读取参数 JSON。受限的 `cpp.query` 必须使用这种方式。核对计划的 `queryHash` 和 `bridge`，确认要构建后，在有已编译 UE4.27 Editor 和 VS2019 的 Win64 机器上运行以下命令。受限纹理查询要求 4.27.2。
 
 ```powershell
-npm run prepare:query -- --recipe widget.tree --build --engine-root C:/UE_4.27
+node tools/ue427/dev/prepare-query.mjs --recipe widget.tree --build --engine-root C:/UE_4.27
 ```
 
-UBT 在 `dist/queries/q-*/` 下新建的空项目中使用预编译引擎，只构建指定模块。该项目禁用默认引擎插件和已安装的桥，构建参数禁用 Hot Reload 和引擎产物变更。失败时查看该目录的 `BuildQuery.log`。成功后清理本次构建的中间文件，`query-candidate.json` 记录源码与 DLL 摘要、工具链、引擎 BuildId、导出入口和实际导入列表。命令不启动或关闭 Editor，不部署、不加载 DLL，也不修改批准清单。
+UBT 在 `tools/ue427/dist/queries/q-*/` 下新建的空项目中使用预编译引擎，只构建指定模块。该项目禁用默认引擎插件和已安装的桥，构建参数禁用 Hot Reload 和引擎产物变更。失败时查看该目录的 `BuildQuery.log`。成功后清理本次构建的中间文件，`query-candidate.json` 记录源码与 DLL 摘要、工具链、引擎 BuildId、导出入口和实际导入列表。命令不启动或关闭 Editor，不部署、不加载 DLL，也不修改批准清单。
 
 ### 在当前编辑器会话授权查询
 
@@ -142,7 +142,7 @@ UBT 在 `dist/queries/q-*/` 下新建的空项目中使用预编译引擎，只�
   "session": "替换为本次握手返回的会话 GUID",
   "content": "widget.tree",
   "target": "/Game/UI/WBP_Main",
-  "queryCandidate": "C:/Playbook/dist/queries/q-示例/query-candidate.json"
+  "queryCandidate": "C:/Playbook/tools/ue427/dist/queries/q-示例/query-candidate.json"
 }
 ```
 
@@ -168,7 +168,7 @@ MCP 服务向 `%LOCALAPPDATA%/UE427EditorBridge/QueryApprovals/<session>/` 写�
 在源码仓库用本地 Win64 UE4.27 和 VS2019 构建。省略 `--build` 可只看计划和代码摘要。MCP 不接收 C++ 源码，也不会自动编译。独立 MCP 包可直接使用已有构建证据。
 
 ```powershell
-npm run prepare:action -- --slot write.note --file tools/ue427/native/ActionExamples/WriteNote.inl --build --engine-root C:/UE_4.27
+node tools/ue427/dev/prepare-action.mjs --slot write.note --file tools/ue427/native/ActionExamples/WriteNote.inl --build --engine-root C:/UE_4.27
 ```
 
 将输出中的 `evidence` 绝对路径填入 `actionCandidate`。下例传给 `ue427_native`，会实际创建文件。
@@ -181,7 +181,7 @@ npm run prepare:action -- --slot write.note --file tools/ue427/native/ActionExam
   "slot": "write.note",
   "target": "Saved/ActionNote.txt",
   "params": { "text": "Demo" },
-  "actionCandidate": "C:/Playbook/dist/actions/a-示例/action-candidate.json"
+  "actionCandidate": "C:/Playbook/tools/ue427/dist/actions/a-示例/action-candidate.json"
 }
 ```
 

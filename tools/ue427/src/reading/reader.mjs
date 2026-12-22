@@ -382,7 +382,7 @@ function recovery(args, error, queryPlan) {
   const structure = artifactIssue && ['blueprint', 'blueprint.functions', 'blueprint.defaults', 'widget.tree', 'widget.animations'].includes(args.content);
   const preparation = error.code === 'query_artifact_unavailable' && queryPlan && {
     recipeId: queryPlan.recipeId, queryHash: queryPlan.queryHash,
-    repositoryPreview: queryPlan.spec ? 'npm run prepare:query -- --request <ue427-read.json>' : 'npm run prepare:query -- --recipe ' + queryPlan.recipeId,
+    repositoryPreview: queryPlan.spec ? 'node tools/ue427/dev/prepare-query.mjs --request <ue427-read.json>' : 'node tools/ue427/dev/prepare-query.mjs --recipe ' + queryPlan.recipeId,
     requiresBuildApproval: true, requiresSeparateTrust: true,
   };
   const nextAction = artifactIssue

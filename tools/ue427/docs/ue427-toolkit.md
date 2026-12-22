@@ -21,8 +21,8 @@
 在源码仓库根目录运行 Python 离线回归。
 
 ```powershell
-python -B -m unittest discover -s tests/ue427/audio
-python -B -m unittest discover -s tests/ue427/platform
+python -B -m unittest discover -s tools/ue427/tests/audio
+python -B -m unittest discover -s tools/ue427/tests/platform
 ```
 
 为签名与对齐回归指定 `UE427_TEST_ANDROID_TOOLS`（例如 `build-tools/36.0.0`）和 `UE427_TEST_ANDROID_PLATFORM`（例如 `platforms/android-36`）的实际 SDK 路径。

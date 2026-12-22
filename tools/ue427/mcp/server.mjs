@@ -6,7 +6,10 @@ import { stat } from 'node:fs/promises';
 import { isStrictAbsolute, localPath } from './ue427/files.mjs';
 import { callTool, toolDefinitions } from './ue427/run.mjs';
 import { batchSchemas } from '../src/edit-catalog.mjs';
-import manifest from './package.json' with { type: 'json' };
+
+const SERVER_VERSION = typeof __PLAYBOOK_RELEASE_VERSION__ === 'string' && __PLAYBOOK_RELEASE_VERSION__
+  ? __PLAYBOOK_RELEASE_VERSION__
+  : '0.0.0-dev';
 
 const { UE427_ROOT, UE427_IPC, UE427_MANIFEST, UE427_ARTIFACT_ROOT } = process.env;
 let engineRoot;
@@ -21,7 +24,7 @@ if (UE427_ROOT !== undefined && UE427_ROOT !== '') {
   // Keep the raw validated path so runtime symlink/junction swaps are caught on subsequent calls.
   engineRoot = UE427_ROOT;
 }
-const server = new Server({ name: 'ue427', version: manifest.version }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'ue427', version: SERVER_VERSION }, { capabilities: { tools: {} } });
 const tools = toolDefinitions.map(({ name, description, parameters, annotations }) => ({ name, description, inputSchema: parameters, annotations }));
 const ajv = new Ajv({ strict: false, ownProperties: true, discriminator: true });
 const validators = new Map(tools.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));

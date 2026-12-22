@@ -9,4 +9,5 @@ tools/ue427/native/**/Saved/
 .vs/
 *.log
 /dist/
+tools/ue427/dist/
 .pnpm-store/

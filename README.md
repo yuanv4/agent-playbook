@@ -11,7 +11,7 @@
 | `workflows/` | 基于 pstack playbooks 架构的自研工作流（如 `workflows/ue427/`） |
 | `skills/` | 可独立复用的散技能、`catalog.mjs` 与 `upstream-skills.json` |
 | `tools/ue427/` | UE4.27 工具栈：`mcp/`、`src/`、`native/`、`scripts/`（随包分发）与 `docs/` |
-| `scripts/` | 仓库构建、约束检查与测试调度（`scripts/ue427/` 为源码仓 UE 辅助脚本） |
+| `scripts/` | 仓库级检查、技能发现与插件构建脚本 |
 | `tests/` | 分组测试：`repo/`（仓级）、`ue427/`（含 Python 回归）、`package/` 与 `fixtures/` |
 
 ## 技能库与工作流（`skills/`、`workflows/`）
@@ -55,8 +55,8 @@
 | --- | --- |
 | 修改 Agent 工作流程与剧本 | `workflows/ue427/` |
 | 修改 MCP 与原生/Python 工具实现 | `tools/ue427/` |
-| 增加回归测试 | `tests/ue427/` |
-| 修改构建、检查与开发辅助脚本 | `scripts/ue427/` |
+| 增加回归测试 | `tools/ue427/tests/` |
+| 修改构建、检查与开发辅助脚本 | `tools/ue427/dev/` |
 
 ### 检查命令
 
@@ -64,9 +64,9 @@
 
 | 检查范围 | 命令 | 说明 |
 | --- | --- | --- |
-| 约束、读取覆盖与单元测试 | `npm run check` | 串行执行 `lint:invariants`、`check:read`、`test:unit` |
-| MCP 打包与 stdio 集成 | `npm run check:package` | 在临时目录构建、打包、解包并验证独立包 stdio 调用 |
-| 音频与平台 Python 回归 | `python -B -m unittest discover -s tests/ue427/audio`<br>`python -B -m unittest discover -s tests/ue427/platform` | Android SDK 环境变量见[源码仓库回归](tools/ue427/docs/ue427-toolkit.md#源码仓库回归) |
-| 离线性能基准（可选） | `npm run bench:ue` | 测量内存回执与目录查询（不含 Editor）；`npm run bench:ue -- C:/baseline` 对比基线 |
+| 约束、读取覆盖与单元测试 | `npm run check` | 串行执行 `check:repo` 与 `check:ue427` |
+| UE4.27 全套检查与插件运行时测试 | `npm run check:ue427` | 执行 UE 不变量、读取覆盖、JS 单测、插件运行时测试及 Python 回归 |
+| 音频与平台 Python 回归 | `python -B -m unittest discover -s tools/ue427/tests/audio`<br>`python -B -m unittest discover -s tools/ue427/tests/platform` | Android SDK 环境变量见[源码仓库回归](tools/ue427/docs/ue427-toolkit.md#源码仓库回归) |
+| 离线性能基准（可选） | `npm --prefix tools/ue427 run bench` | 测量内存回执与目录查询（不含 Editor）；`npm --prefix tools/ue427 run bench -- C:/baseline` 对比基线 |
 
 其他开发辅助脚本（查询/动作预构建等）见 [package.json](package.json)。

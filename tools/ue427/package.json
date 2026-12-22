@@ -1,0 +1,36 @@
+{
+  "name": "agent-playbook-ue427",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "UE4.27 engineering toolchain and stdio MCP server workspace",
+  "engines": {
+    "node": "^22.19.0 || >=24"
+  },
+  "scripts": {
+    "lint:invariants": "node dev/check-invariants.mjs",
+    "check:read": "node dev/check-read-coverage.mjs",
+    "check:query": "node dev/check-cpp-query.mjs",
+    "check:analysis-recipes": "node dev/check-analysis-recipes.mjs --test",
+    "prepare:query": "node dev/prepare-query.mjs",
+    "prepare:action": "node dev/prepare-action.mjs",
+    "stage:query": "node dev/stage-query.mjs",
+    "bench": "node dev/benchmark-ue427.mjs",
+    "test:unit": "node --test --test-isolation=none tests/unit/*.test.mjs",
+    "test:package": "node --test --test-isolation=none tests/package/*.test.mjs",
+    "test:performance": "node --test --test-isolation=none tests/unit/performance-evidence.test.mjs",
+    "test:python:audio": "python -B -m unittest discover -s tests/audio",
+    "test:python:platform": "python -B -m unittest discover -s tests/platform",
+    "check": "npm run lint:invariants && npm run check:read && npm run test:unit && npm run test:package && npm run test:python:audio && npm run test:python:platform"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "^8.17.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.7",
+    "typescript": "^6.0.3"
+  }
+}

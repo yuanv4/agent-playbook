@@ -26,22 +26,22 @@ test('skill metadata and discovery policy pass the context audit probes in a fre
   for (const [name, passed, reason] of checks) assert.equal(passed, 1, `${name}: ${reason}`);
 });
 
-test('build-paths and scripts/build.mjs refuse missing, relative, device, aliased, in-repo, and existing outputs', t => {
+test('build-paths and scripts/build-plugin.mjs refuse missing, relative, device, aliased, in-repo, and existing outputs', t => {
   const temp = mkdtempSync(join(tmpdir(), 'build-guard-'));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
   const linkToRepo = join(temp, 'repo-link');
   symlinkSync(root, linkToRepo, linkType);
-  const outerWithLinkedDist = join(temp, 'outer');
-  mkdirSync(outerWithLinkedDist);
-  symlinkSync(root, join(outerWithLinkedDist, 'dist'), linkType);
+  const outerWithLinkedOut = join(temp, 'outer');
+  mkdirSync(outerWithLinkedOut);
+  symlinkSync(root, join(outerWithLinkedOut, 'out'), linkType);
   const probeInRepo = join(root, '.build-guard-probe');
   const existingOut = join(temp, 'existing');
-  mkdirSync(join(existingOut, 'dist', 'mcp'), { recursive: true });
+  mkdirSync(existingOut, { recursive: true });
 
   assert.equal(isInside(canonicalize(root), canonicalize(probeInRepo)), true);
   assert.equal(isInside(canonicalize(root), canonicalize(join(temp, 'outside'))), false);
-  for (const bad of [undefined, '', 'dist', root, probeInRepo, linkToRepo, join(outerWithLinkedDist, 'dist', 'sub'), ...(process.platform === 'win32' ? [`\\\\?\\${root}`] : [])]) {
+  for (const bad of [undefined, '', 'dist', root, probeInRepo, linkToRepo, join(outerWithLinkedOut, 'out', 'sub'), ...(process.platform === 'win32' ? [`\\\\?\\${root}`] : [])]) {
     assert.throws(() => assertOutsideRepo(bad, 'output'), `assertOutsideRepo should reject ${String(bad)}`);
   }
   assert.throws(() => assertFreshOutputDir(existingOut, 'output'), /Refusing to overwrite/);
@@ -56,18 +56,18 @@ test('build-paths and scripts/build.mjs refuse missing, relative, device, aliase
     probeInRepo,
     ...(process.platform === 'win32' ? [`\\\\?\\${root}`] : []),
     linkToRepo,
-    outerWithLinkedDist,
+    join(outerWithLinkedOut, 'out', 'sub'),
     existingOut,
   ];
-  for (const buildRoot of cases) {
+  for (const outDir of cases) {
     const env = { ...process.env };
-    if (buildRoot === undefined) delete env.PLAYBOOK_BUILD_ROOT;
-    else env.PLAYBOOK_BUILD_ROOT = buildRoot;
-    const result = runNode(['scripts/build.mjs'], { cwd: root, env, timeout: 15_000 });
-    assert.notEqual(result.status, 0, `expected failure for PLAYBOOK_BUILD_ROOT=${String(buildRoot)}`);
-    assert.match(result.stderr, /PLAYBOOK_BUILD_ROOT/);
+    delete env.PLAYBOOK_BUILD_ROOT;
+    const args = outDir === undefined ? ['scripts/build-plugin.mjs'] : ['scripts/build-plugin.mjs', '--output', outDir];
+    const result = runNode(args, { cwd: root, env, timeout: 15_000 });
+    assert.notEqual(result.status, 0, `expected failure for --output=${String(outDir)}`);
+    assert.match(result.stderr, /--output|outside the repository|Refusing to overwrite/);
   }
-  assert.equal(existsSync(probeInRepo), false, 'scripts/build.mjs must not create paths inside the repo');
+  assert.equal(existsSync(probeInRepo), false, 'scripts/build-plugin.mjs must not create paths inside the repo');
 });
 
 test('skill-discovery validates skill directories strictly and rejects duplicates across roots', t => {
