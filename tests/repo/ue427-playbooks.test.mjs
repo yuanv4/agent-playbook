@@ -5,9 +5,9 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runNode } from '../fixtures/subprocess.mjs';
 import { uePlaybooks } from '../fixtures/bundled-skills.mjs';
-import { validateBuiltinPlaybooks, checkProjectPlaybooks } from '../../skills/ue427/scripts/check-playbooks.mjs';
+import { validateBuiltinPlaybooks, checkProjectPlaybooks } from '../../workflows/ue427/scripts/check-playbooks.mjs';
 
-const skill = resolve('skills/ue427');
+const skill = resolve('workflows/ue427');
 const cli = join(skill, 'scripts/check-playbooks.mjs');
 const patch = (body, fields = '') => '---\nextends: ue427.develop\n' + fields + '---\n' + body;
 

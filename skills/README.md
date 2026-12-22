@@ -1,10 +1,10 @@
 # Agent Skills
 
-技能平铺在 `skills/<name>/`，分组仅用于导航。按下表选择技能，安装或同步 `SKILL.md` 所在的整个目录。例如要巡检文档，引入 `skills/doc-gardening/` 即可。同步时保留子目录，无需导出。
+`main` 分支中，散技能存放在 `skills/<name>/`，基于 pstack playbooks 架构的自研工作流存放在 `workflows/<name>/`；CI 会将两者与锁定清单中的外部精选技能统一平铺发布到 `release` 分支的 `skills/` 目录供下游订阅。按下表选择技能或工作流，安装或同步 `SKILL.md` 所在的整个目录，保留子目录即可。
 
 ## 目录约定
 
-- 新增或改名时，同步更新 [catalog.mjs](catalog.mjs) 和下方索引。
+- 新增、迁移或改名时，同步更新 [catalog.mjs](catalog.mjs) 和下方索引。
 - `SKILL.md` 和 `references/` 的相对链接只指向本技能目录内的文件，确保单独同步后仍可用。
 - 手动触发技能（`disable-model-invocation: true`）在源码中静态维护 `agents/openai.yaml`（`allow_implicit_invocation: false`），供支持的宿主直接识别。
 - 评测夹具放在技能目录的 `evals/` 子目录中，不影响运行时加载。
@@ -15,11 +15,11 @@
 
 使用 `ue427_*` 工具前，先[注册服务](../tools/ue427/docs/mcp.md#注册服务)并[离线自检](../tools/ue427/docs/mcp.md#离线使用)。
 
-只订阅 [ue427](ue427/SKILL.md) 整个目录。`/ue427` 为手动触发模式入口（`disable-model-invocation: true`，附静态 `agents/openai.yaml` 与子代理接力规则 `worker.md`），目录内保持自包含，按需加载 playbooks/ 下的[开发](ue427/playbooks/develop.md)、[系统变更](ue427/playbooks/system-change.md)、[诊断](ue427/playbooks/diagnose.md)或[打包](ue427/playbooks/build-package.md)，并在同级存在 `../<name>/SKILL.md` 时可选联动通用技能与原则（单独订阅时自动降级独立完成）。procedures/ 收纳[桥维护](ue427/procedures/mcp-and-bridge.md)、读取恢复、原生动作和[跨阶段检查点](ue427/procedures/checkpoint-resume.md)，references/ 共享事实与工具说明。
+只订阅 [ue427](../workflows/ue427/SKILL.md) 整个目录。`/ue427` 为手动触发模式入口（`disable-model-invocation: true`，附静态 `agents/openai.yaml` 与子代理接力规则 `worker.md`），目录内保持自包含，按需加载 playbooks/ 下的[开发](../workflows/ue427/playbooks/develop.md)、[系统变更](../workflows/ue427/playbooks/system-change.md)、[诊断](../workflows/ue427/playbooks/diagnose.md)或[打包](../workflows/ue427/playbooks/build-package.md)，并在同级存在 `../<name>/SKILL.md` 时可选联动通用技能与原则（单独订阅时自动降级独立完成）。procedures/ 收纳[桥维护](../workflows/ue427/procedures/mcp-and-bridge.md)、读取恢复、原生动作和[跨阶段检查点](../workflows/ue427/procedures/checkpoint-resume.md)，references/ 共享事实与工具说明。
 
 #### 项目覆写
 
-业务仓在 `<project-root>/.agents/playbooks/ue427/` 放可选的 `project.yaml` 和 Markdown 补丁。在技能目录运行 [校验器](ue427/scripts/check-playbooks.mjs)，无需安装依赖。
+业务仓在 `<project-root>/.agents/playbooks/ue427/` 放可选的 `project.yaml` 和 Markdown 补丁。在技能目录运行 [校验器](../workflows/ue427/scripts/check-playbooks.mjs)，无需安装依赖。
 
 ```sh
 node scripts/check-playbooks.mjs

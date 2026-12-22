@@ -8,18 +8,19 @@
 
 | 目录 | 职责 |
 | --- | --- |
-| `skills/` | 扁平的 `skills/<name>/` 技能库，按目录独立订阅 |
+| `workflows/` | 基于 pstack playbooks 架构的自研工作流（如 `workflows/ue427/`） |
+| `skills/` | 可独立复用的散技能、`catalog.mjs` 与 `upstream-skills.json` |
 | `tools/ue427/` | UE4.27 工具栈：`mcp/`、`src/`、`native/`、`scripts/`（随包分发）与 `docs/` |
 | `scripts/` | 仓库构建、约束检查与测试调度（`scripts/ue427/` 为源码仓 UE 辅助脚本） |
 | `tests/` | 分组测试：`repo/`（仓级）、`ue427/`（含 Python 回归）、`package/` 与 `fixtures/` |
 
-## 技能库（`skills/`）
+## 技能库与工作流（`skills/`、`workflows/`）
 
-从[技能索引](skills/README.md)挑选需要的技能，将 `SKILL.md` 所在的整个目录同步或安装到支持 Agent Skills 的宿主即可使用。
+从[技能索引](skills/README.md)挑选需要的技能或工作流。`release` 分支的 `skills/` 目录是正式订阅入口（由 CI 将 `workflows/`、`skills/` 与外部精选技能统一平铺聚合发布）；开发期也可以从 `main` 单独同步某一个 `SKILL.md` 所在目录使用。
 
 - **通用技能（[`skills/`](skills/README.md#通用技能)）**：覆盖文档维护与精简、技能评测、经验沉淀、工作区洁净、Git worktree 清理与 Docker Compose 运维。技能评测方法与 `experience-capture` 的全局指令配置见[使用补充](skills/README.md#使用补充)。
-- **UE4.27 专项工作流（[`skills/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，作为手动触发（`/ue427`）的模式入口（含 `worker.md` 子代理接力）按需加载内部剧本，支持可选联动同级技能与[项目覆写](skills/README.md#项目覆写)。
-- **外部精选技能（[索引](skills/README.md#外部精选技能)）**：`main` 仅维护锁定清单 [skills/upstream-skills.json](skills/upstream-skills.json)，由[每日同步工作流](.github/workflows/sync-upstream-skills.yml)检测上游变化并自动提/更新滚动 PR；合入 `main` 后由 CI 将自研与精选外部技能平铺聚合发布到 `release` 分支的 `skills/` 目录。
+- **UE4.27 专项工作流（[`workflows/ue427/`](skills/README.md#ue427ue427-专项工作流配套独立-mcp-服务)）**：覆盖 MCP 配置、原生桥维护、资产开发、系统变更、运行态诊断与构建打包，作为手动触发（`/ue427`）的模式入口（含 `worker.md` 子代理接力）按需加载内部剧本，支持可选联动同级技能与[项目覆写](skills/README.md#项目覆写)。
+- **外部精选技能（[索引](skills/README.md#外部精选技能)）**：`main` 仅维护锁定清单 [skills/upstream-skills.json](skills/upstream-skills.json)，由[每日同步工作流](.github/workflows/sync-upstream-skills.yml)检测上游变化并自动提/更新滚动 PR；合入 `main` 后由 CI 将自研技能、工作流与精选外部技能平铺聚合发布到 `release` 分支的 `skills/` 目录。
 
 ## UE4.27 MCP 服务与工具（`tools/ue427/`）
 
@@ -44,9 +45,18 @@
 
 ### 维护指引
 
-- **技能维护**：增删或改名自研技能时同步更新 [skills/catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)；增删外部精选技能时同步更新 [skills/upstream-skills.json](skills/upstream-skills.json) 与 [skills/README.md](skills/README.md)。
+- **技能与工作流维护**：增删、迁移或改名 `skills/`、`workflows/` 中的自研项时同步更新 [skills/catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)；增删外部精选技能时同步更新 [skills/upstream-skills.json](skills/upstream-skills.json) 与 [skills/README.md](skills/README.md)。
 - **MCP 排查路径**：[服务入口](tools/ue427/mcp/server.mjs) → [工具执行器](tools/ue427/mcp/ue427/) → [核心模块](tools/ue427/src/) → [原生桥](tools/ue427/native/UE427EditorBridge/)。
 - **规则与边界**：仓库级约定与 fail-closed 约束见 [AGENTS.md](AGENTS.md)。
+
+**UE4.27 开发导航**
+
+| 我要做什么 | 去哪里 |
+| --- | --- |
+| 修改 Agent 工作流程与剧本 | `workflows/ue427/` |
+| 修改 MCP 与原生/Python 工具实现 | `tools/ue427/` |
+| 增加回归测试 | `tests/ue427/` |
+| 修改构建、检查与开发辅助脚本 | `scripts/ue427/` |
 
 ### 检查命令
 

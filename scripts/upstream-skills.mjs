@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isSkillName, workflowGroups } from '../skills/catalog.mjs';
+import { getFirstPartySkills, isSkillName } from '../skills/catalog.mjs';
 
 export const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 export const DEFAULT_LOCK_PATH = join(repoRoot, 'skills', 'upstream-skills.json');
@@ -19,7 +19,7 @@ const SHA_RE = /^[0-9a-f]{40}$/;
 const REGULAR_BLOB_MODES = new Set(['100644', '100755']);
 
 export function getFirstPartySkillNames() {
-  return Object.values(workflowGroups).flatMap(group => group.names).sort();
+  return getFirstPartySkills().map(skill => skill.name);
 }
 
 export function canonicalize(target) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, access } from 'node:fs/promises';
 import { parseSkillMarkdown } from '../../skills/catalog.mjs';
-import { allSkills, manualSkills, skillFile, uePlaybooks } from '../fixtures/bundled-skills.mjs';
+import { allSkills, manualSkills, skillFile, skillRoot, uePlaybooks } from '../fixtures/bundled-skills.mjs';
 
 const root = new URL('../../', import.meta.url);
 
@@ -86,7 +86,7 @@ async function validateSkill(folder) {
       const resource = new URL(file, directory);
       const content = file === 'SKILL.md' ? text : await readFile(resource, 'utf8');
       assert.ok(content.length <= 8192, `${folder}: ${file} exceeds 8192 characters`);
-      if (folder === 'ue427' && /^(playbooks|procedures)\//.test(file)) {
+      if (skillRoot(folder) === 'workflows' && /^(playbooks|procedures)\//.test(file)) {
         assert.ok(Buffer.byteLength(content) <= 8192, file);
       }
       mdMap.set(resource.href, { file, resource, content });
@@ -145,7 +145,7 @@ test('parseSkillMarkdown handles frontmatter flags and rejects invalid metadata'
 });
 
 test('portable skills have discoverable metadata, self-contained references, and static openai.yaml', async () => {
-  const files = await filesUnder(root, 'skills/');
+  const files = [...await filesUnder(root, 'skills/'), ...await filesUnder(root, 'workflows/')];
   const entries = files.filter(file => !file.includes('/evals/') && file.endsWith('/SKILL.md'));
   assert.deepEqual(entries.sort(), allSkills.map(skillFile).sort());
   await Promise.all(allSkills.map(validateSkill));
@@ -153,7 +153,7 @@ test('portable skills have discoverable metadata, self-contained references, and
 
 test('trigger examples cover each UE playbook with valid contrasting targets', async () => {
   const cases = JSON.parse(await readFile(new URL('tests/fixtures/skill-trigger-cases.json', root), 'utf8'));
-  assert.deepEqual((await readdir(new URL('skills/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md'));
+  assert.deepEqual((await readdir(new URL('workflows/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md'));
   validateCases(cases, new Set(uePlaybooks));
 });
 

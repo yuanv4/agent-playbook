@@ -1,9 +1,9 @@
-import { validateBuiltinPlaybooks } from '../skills/ue427/scripts/check-playbooks.mjs';
+import { validateBuiltinPlaybooks } from '../workflows/ue427/scripts/check-playbooks.mjs';
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModuleBoundaries } from './module-boundaries.mjs';
-import { groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
+import { getFirstPartySkills, groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../skills/catalog.mjs';
 import { toolDefinitions } from '../tools/ue427/src/core/index.js';
 import { toolDefinitions as mcpToolDefinitions } from '../tools/ue427/mcp/ue427/run.mjs';
 import { contents, recipes, readCatalog } from '../tools/ue427/src/reading/registry.mjs';
@@ -144,8 +144,8 @@ for (const mdFile of mdFiles) {
   const rel = relative(root, mdFile).replace(/\\/g, '/');
   const text = readFileSync(mdFile, 'utf8');
   const withoutCodeBlocks = text.replace(/```[\s\S]*?```/g, '');
-  const skillMatch = /^skills\/([^/]+)\//.exec(rel);
-  const skillDir = skillMatch ? resolve(root, 'skills', skillMatch[1]) : null;
+  const skillMatch = /^(skills|workflows)\/([^/]+)\//.exec(rel);
+  const skillDir = skillMatch ? resolve(root, skillMatch[1], skillMatch[2]) : null;
   for (const [, rawTarget] of withoutCodeBlocks.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
     const target = rawTarget.trim().replace(/^<|>$/g, '').split('#')[0].trim();
     if (!target || /^(?:https?:|mailto:)/i.test(target)) continue;
@@ -165,23 +165,35 @@ for (const mdFile of mdFiles) {
 const perfSrc = readFileSync(join(root, 'tools/ue427/src/performance-evidence.mjs'), 'utf8');
 check(/Number\.isFinite\s*\(\s*duration\s*\)/.test(perfSrc), 'src/performance-evidence.mjs: missing Number.isFinite(duration) overflow guard');
 
-// 9. Independent subscriptions, playbook integrity and invocation policy.
+// 9. Independent subscriptions, dual-root parity, playbook integrity and invocation policy.
 const skillFiles = mdFiles.filter(p => p.endsWith('SKILL.md'));
-const actual = readdirSync(join(root, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
-const expected = Object.values(workflowGroups).flatMap(group => group.names).sort();
-check(JSON.stringify(actual) === JSON.stringify(expected), `skills/: expected ${expected}, got ${actual}`);
-for (const name of expected) check(existsSync(join(root, 'skills', name, 'SKILL.md')), 'missing skill: ' + name);
-try { validateBuiltinPlaybooks(join(root, 'skills/ue427')); }
+const firstParty = getFirstPartySkills();
+const expected = firstParty.map(s => s.name);
+const seenFirstParty = new Set();
+for (const entry of firstParty) {
+  check(!seenFirstParty.has(entry.name), `duplicate first-party skill name: ${entry.name}`);
+  seenFirstParty.add(entry.name);
+  check(existsSync(join(root, entry.skillFile)), 'missing skill: ' + entry.skillFile);
+}
+for (const sourceRoot of ['skills', 'workflows']) {
+  const actualInRoot = readdirSync(join(root, sourceRoot), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
+  const expectedInRoot = firstParty.filter(s => s.root === sourceRoot).map(s => s.name).sort();
+  check(JSON.stringify(actualInRoot) === JSON.stringify(expectedInRoot), `${sourceRoot}/: expected ${expectedInRoot}, got ${actualInRoot}`);
+}
+try { validateBuiltinPlaybooks(join(root, 'workflows/ue427')); }
 catch (error) { errors.push(error.message); }
-for (const dir of ['skills', 'tools']) {
+for (const dir of ['skills', 'workflows', 'tools']) {
   for (const path of walk(join(root, dir), () => true)) {
     const rel = relative(root, path).replaceAll('\\', '/');
-    if (/^skills\/ue427\/(playbooks|procedures)\/.*\.md$/.test(rel)) {
+    if (/^workflows\/[^/]+\/(playbooks|procedures)\/.*\.md$/.test(rel)) {
       check(statSync(path).size <= 8192, rel + ': exceeds 8192 bytes');
     }
     // The published package name playbook-ue427-mcp is a separate identifier.
     const legacy = /\bue427-(mcp|bridge|develop|system-change|diagnose|build-package)\b/;
     const source = readFileSync(path, 'utf8');
+    if (/^workflows\/[^/]+\/playbooks\/.*\.md$/.test(rel)) {
+      check(!/`\.\.\/[a-z0-9-]+\/SKILL\.md`/.test(source), rel + ': playbook must not hardcode one-level ../<name>/SKILL.md sibling path');
+    }
     const content = rel === 'tools/ue427/mcp/package.json' ? source.replace('"name": "playbook-ue427-mcp"', '') : source;
     check(!legacy.test(rel) && !legacy.test(content), rel + ': legacy UE skill name');
   }
@@ -193,10 +205,11 @@ for (const skillFile of skillFiles) {
   const text = readFileSync(skillFile, 'utf8');
   const parts = rel.split('/');
   const name = parts.at(-2);
-  const group = parts.length === 3 && parts[0] === 'skills'
-    ? Object.values(workflowGroups).find(g => g.names.includes(name))
+  const inSourceRoot = parts.length === 3 && (parts[0] === 'skills' || parts[0] === 'workflows');
+  const group = inSourceRoot
+    ? Object.values(workflowGroups).find(g => g.root === parts[0] && g.names.includes(name))
     : undefined;
-  const parsed = rel.startsWith('skills/') ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
+  const parsed = inSourceRoot ? group && parseWorkflow(text, name, group) : parseSkillMarkdown(text);
   check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);
   if (parsed) {
     check(parsed.frontmatter.description.length <= 500, `${rel}: description exceeds 500 chars`);

@@ -1,13 +1,37 @@
 export const workflowGroups = {
-  ue427: {
+  workflows: {
+    root: 'workflows',
     modelInvocable: false,
     names: ['ue427'],
   },
   general: {
+    root: 'skills',
     modelInvocable: true,
     names: ['doc-ablation', 'doc-gardening', 'experience-capture', 'file-hygiene', 'ops-compose', 'skill-eval', 'worktree-cleanup'],
   },
 };
+
+export function getFirstPartySkills(groups = workflowGroups) {
+  const seen = new Set();
+  const entries = [];
+  for (const [groupKey, group] of Object.entries(groups)) {
+    for (const name of group.names) {
+      if (seen.has(name)) {
+        throw new Error(`Duplicate first-party skill name: ${name}`);
+      }
+      seen.add(name);
+      entries.push({
+        name,
+        group: groupKey,
+        root: group.root,
+        sourceDir: `${group.root}/${name}`,
+        skillFile: `${group.root}/${name}/SKILL.md`,
+        modelInvocable: groupSkillModelInvocable(group, name),
+      });
+    }
+  }
+  return entries.sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export function isSkillName(name) {
   return typeof name === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);

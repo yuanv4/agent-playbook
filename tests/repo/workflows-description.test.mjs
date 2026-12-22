@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../../skills/catalog.mjs';
+import { getFirstPartySkills, groupSkillModelInvocable, parseSkillMarkdown, parseWorkflow, workflowGroups } from '../../skills/catalog.mjs';
 
 const manualGroup = { modelInvocable: true, manualNames: ['demo-manual'], names: ['demo-manual', 'doc-ablation'] };
 
@@ -50,4 +50,26 @@ test('manualNames takes precedence over automatic group invocation', () => {
   assert.equal(groupSkillModelInvocable(manualGroup, 'demo-manual'), false);
   assert.equal(groupSkillModelInvocable(manualGroup, 'doc-ablation'), true);
   assert.equal(groupSkillModelInvocable({ modelInvocable: false }, 'doc-ablation'), false);
+});
+
+test('getFirstPartySkills returns sorted dual-root entries and rejects duplicate names across roots', () => {
+  const entries = getFirstPartySkills();
+  const names = entries.map(entry => entry.name);
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+  const ue = entries.find(entry => entry.name === 'ue427');
+  assert.deepEqual(ue, {
+    name: 'ue427',
+    group: 'workflows',
+    root: 'workflows',
+    sourceDir: 'workflows/ue427',
+    skillFile: 'workflows/ue427/SKILL.md',
+    modelInvocable: false,
+  });
+  assert.throws(
+    () => getFirstPartySkills({
+      workflows: { root: 'workflows', modelInvocable: false, names: ['shared'] },
+      general: { root: 'skills', modelInvocable: true, names: ['shared'] },
+    }),
+    /Duplicate first-party skill name: shared/
+  );
 });

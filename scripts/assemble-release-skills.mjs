@@ -2,12 +2,12 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, r
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
+import { getFirstPartySkills } from '../skills/catalog.mjs';
 import {
   assertOutsideRepo,
   checkoutCommitPaths,
   DEFAULT_LOCK_PATH,
   fetchCommit,
-  getFirstPartySkillNames,
   initTempGitRepo,
   inspectCommitPaths,
   loadUpstreamSkillsLock,
@@ -53,7 +53,8 @@ export function assembleReleaseSkills({ outputDir, lockPath = DEFAULT_LOCK_PATH,
     throw new Error(`Refusing to overwrite existing ${target}; use a fresh output directory`);
   }
 
-  const firstPartyNames = getFirstPartySkillNames();
+  const firstPartySkills = getFirstPartySkills();
+  const firstPartyNames = firstPartySkills.map(skill => skill.name);
   const lock = loadUpstreamSkillsLock(lockPath, firstPartyNames);
 
   const parent = dirname(target);
@@ -65,12 +66,15 @@ export function assembleReleaseSkills({ outputDir, lockPath = DEFAULT_LOCK_PATH,
     const skillsOut = join(staging, 'skills');
     mkdirSync(skillsOut, { recursive: true });
 
-    for (const name of firstPartyNames) {
-      const src = join(repoRoot, 'skills', name);
-      const dest = join(skillsOut, name);
-      validateSkillDirectory(src, name, { external: false });
+    for (const skill of firstPartySkills) {
+      const src = join(repoRoot, skill.sourceDir);
+      const dest = join(skillsOut, skill.name);
+      if (existsSync(dest)) {
+        throw new Error(`Duplicate skill output directory: ${skill.name}`);
+      }
+      validateSkillDirectory(src, skill.name, { external: false });
       cpSync(src, dest, { recursive: true });
-      validateSkillDirectory(dest, name, { external: false });
+      validateSkillDirectory(dest, skill.name, { external: false });
     }
 
     const externalManifest = [];
