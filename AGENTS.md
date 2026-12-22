@@ -12,5 +12,5 @@
 
 ## 维护与验证
 
-- 增删或改名技能同步更新 [catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)；构建独立 MCP 包运行 `npm run build`。
+- 增删或改名技能同步更新 [catalog.mjs](skills/catalog.mjs) 与 [skills/README.md](skills/README.md)；独立 UE4.27 MCP 产物仅在 CI 与测试期间构建于临时目录并自动发布到 `release` 分支（不写入仓库内）。
 - 变更后按影响范围运行：`npm run check`、`npm run check:package`、Python 回归（`python -B -m unittest discover -s tests/ue427/audio` / `tests/ue427/platform`）与 `git diff --check`。

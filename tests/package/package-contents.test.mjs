@@ -13,6 +13,8 @@ test('MCP archive includes bundled server, bridge sources, and standalone script
   const root = join(buildRoot, 'dist/mcp');
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.equal(manifest.main, 'bin/server.mjs');
+  assert.deepEqual(manifest.bin, { [manifest.name]: 'bin/server.mjs' });
+  assert.ok(readFileSync(join(root, 'bin/server.mjs'), 'utf8').startsWith('#!/usr/bin/env node\n'));
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.peerDependencies, undefined);
   const output = mkdtempSync(join(tmpdir(), 'ue427-mcp-package-check-'));

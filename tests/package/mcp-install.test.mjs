@@ -53,6 +53,9 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   assert.deepEqual(readdirSync(modules).filter(name => !['.bin', '.package-lock.json'].includes(name)), [manifest.name]);
   assert.equal(existsSync(join(installed, 'node_modules')), false);
 
+  const binShim = join(modules, '.bin', process.platform === 'win32' ? `${manifest.name}.cmd` : manifest.name);
+  assert.ok(existsSync(binShim), `missing bin shim: ${binShim}`);
+
   const notices = readFileSync(join(installed, 'THIRD-PARTY-LICENSES.txt'), 'utf8');
   for (const author of ['Anthropic, PBC', 'Evgeny Poberezkin', 'Colin McDonnell']) assert.ok(notices.includes(author), author);
   assert.equal(existsSync(join(installed, 'skills')), false);
@@ -191,15 +194,18 @@ test('the standalone MCP archive serves tools over stdio offline and against a s
   await client.ping();
   assert.deepEqual(operations, ['status', 'status', 'exec_python']);
 
-  // Server also starts cleanly when UE427_ROOT is omitted.
+  // Installed bin shim also starts cleanly when UE427_ROOT is omitted.
+  const noRootErrors = [];
   const noRootClient = new Client({ name: 'no-root', version: '1' });
-  const noRootTransport = new StdioClientTransport({ command: process.execPath, args: [join(installed, manifest.main)], cwd,
+  noRootClient.onerror = error => noRootErrors.push(error);
+  const noRootTransport = new StdioClientTransport({ command: binShim, args: [], cwd,
     env: { ...env, NODE_OPTIONS: '--no-global-search-paths' } });
   try {
     await noRootClient.connect(noRootTransport, { timeout: 10000 });
     const noRootOffline = await noRootClient.callTool({ name: 'ue427_read', arguments: { action: 'discover' } });
     assert.equal(noRootOffline.isError, false);
     assert.equal(JSON.parse(noRootOffline.content[0].text).result.freshness, 'offline_catalog');
+    assert.deepEqual(noRootErrors, []);
   } finally {
     await noRootTransport.close();
   }

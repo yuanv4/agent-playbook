@@ -1,11 +1,11 @@
 # UE4.27 MCP 配置与边界参考
 
-所有支持 stdio MCP 的宿主共用同一个本地服务。
+各支持 stdio MCP 的宿主均通过 `npx` 启动 UE4.27 服务，单个服务实例可跨多个 UE 项目复用。
 
 ## 启动与环境变量
 
-- 运行时：Node.js `22.19+`（22 系列）或 `24+`。
-- 入口：源码仓库执行 `npm run build` 后使用 `dist/mcp/bin/server.mjs` 的绝对路径；解包后的独立 MCP 包使用 `bin/server.mjs`。
+- 运行时：Node.js `22.19+`（22 系列）或 `24+`、npm/npx 与 Git（启动时需能访问 GitHub；服务已打包全部 JS 依赖，启动后离线能力不依赖 Editor）。
+- 入口：通过 `npx -y github:yuanv4/agent-playbook#release` 启动（由 `main` 通过 CI 自动发布到 `release` 分支；Windows 无 shell 宿主改用 `cmd.exe /d /s /c npx -y github:yuanv4/agent-playbook#release`）。
 - 环境变量：
   - `UE427_ROOT`（可选）：已存在的本机 UE4.27 引擎安装绝对目录（不可为 UNC、符号链接或目录联接），作为 `ue427_bridge`（`check`/`prepare`/`deploy`）、`ue427_build`（`plan`/`compile`）及实时读取自动预检（`autoMaintenance`）的默认 `engineRoot`；调用参数显式传 `engineRoot` 时可覆盖，未设置时按 `.uproject` 的 `EngineAssociation` 查注册表。
   - `UE427_IPC`（可选）：仅设为 `1` 时允许访问运行中的 Editor；未设置时仅离线功能可用。

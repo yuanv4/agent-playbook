@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ue427StandaloneFiles } from './ue427/ue427-package-files.mjs'
 
@@ -17,29 +17,30 @@ function assemble(source, output, entries, overrides = {}) {
   writeFileSync(`${output}/package.json`, JSON.stringify({ ...manifest, ...overrides }, null, 2) + '\n')
 }
 
-function publish(source, destination) {
-  mkdirSync(dirname(destination), { recursive: true })
-  const previous = `${source}-previous`
-  let saved = false
-  try {
-    renameSync(destination, previous)
-    saved = true
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error
-  }
-  try {
-    renameSync(source, destination)
-  } catch (error) {
-    if (saved) {
-      try {
-        renameSync(previous, destination)
-      } catch (restoreError) {
-        keepStaging = true
-        throw new AggregateError([error, restoreError], `Cannot publish or restore ${destination}. Previous build: ${previous}`)
-      }
+function canonicalize(target) {
+  let cursor = resolve(target)
+  const trailing = []
+  for (;;) {
+    try {
+      const real = realpathSync.native(cursor)
+      return trailing.length ? join(real, ...trailing) : real
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      const parent = dirname(cursor)
+      if (parent === cursor) return resolve(target)
+      trailing.unshift(basename(cursor))
+      cursor = parent
     }
-    throw error
   }
+}
+
+const normalizeForCompare = p => process.platform === 'win32'
+  ? p.replace(/^\\\\\?\\/, '').toLowerCase()
+  : p
+
+function isInside(parent, child) {
+  const rel = relative(normalizeForCompare(parent), normalizeForCompare(child))
+  return rel === '' || (!rel.startsWith('..' + sep) && rel !== '..' && !isAbsolute(rel))
 }
 
 function writeDependencyLicenses(metaFile, output) {
@@ -62,9 +63,9 @@ function writeDependencyLicenses(metaFile, output) {
   writeFileSync(join(output, 'THIRD-PARTY-LICENSES.txt'), notices.sort().join('\n\n') + '\n')
 }
 
-function bundleMcp(output) {
-  // Keep intermediate esbuild files under node_modules so restricted Windows sandboxes can write them.
-  const intermediate = mkdtempSync(resolve('node_modules/.playbook-esbuild-'))
+function bundleMcp(output, staging) {
+  // Keep intermediate esbuild files inside the external staging directory so nothing is written into the repo.
+  const intermediate = mkdtempSync(join(staging, '.esbuild-'))
   try {
     const esbuild = fileURLToPath(import.meta.resolve('esbuild/bin/esbuild'))
     const bundle = join(intermediate, 'service.mjs')
@@ -81,25 +82,42 @@ function bundleMcp(output) {
     mkdirSync(bin)
     cpSync(bundle, join(bin, 'service.mjs'))
     // Offline recipes compare import.meta.url with argv[1] for standalone execution.
-    writeFileSync(join(bin, 'server.mjs'), "import './service.mjs'\n")
+    const serverEntry = join(bin, 'server.mjs')
+    writeFileSync(serverEntry, "#!/usr/bin/env node\nimport './service.mjs'\n")
+    chmodSync(serverEntry, 0o755)
   } finally {
     rmSync(intermediate, { recursive: true, force: true })
   }
 }
 
 if (process.argv.length > 2) throw new Error(`Unknown build target: ${process.argv.slice(2).join(' ')}`)
-const root = process.env.PLAYBOOK_BUILD_ROOT ?? process.cwd()
-if (!isAbsolute(root)) throw new Error('PLAYBOOK_BUILD_ROOT must be absolute')
+const repoReal = canonicalize(fileURLToPath(new URL('../', import.meta.url)))
+const root = process.env.PLAYBOOK_BUILD_ROOT
+if (!root || !isAbsolute(root) || /^\\\\[?.]\\/.test(root)) {
+  throw new Error('Set PLAYBOOK_BUILD_ROOT to an absolute directory outside the repository')
+}
+for (const candidate of [root, join(root, 'dist'), join(root, 'dist', 'mcp')]) {
+  if (isInside(repoReal, canonicalize(candidate))) {
+    throw new Error('PLAYBOOK_BUILD_ROOT must be outside the repository')
+  }
+}
 const dist = join(root, 'dist')
+const destination = join(dist, 'mcp')
+if (existsSync(destination)) {
+  throw new Error(`Refusing to overwrite existing ${destination}; use a fresh PLAYBOOK_BUILD_ROOT`)
+}
 mkdirSync(dist, { recursive: true })
 const staging = mkdtempSync(join(dist, '.playbook-build-'))
-let keepStaging = false
 try {
   const mcpOutput = join(staging, 'mcp')
-  assemble('tools/ue427/mcp', mcpOutput, [...bridge, 'docs/mcp.md', ...ue427StandaloneFiles], { main: 'bin/server.mjs', dependencies: undefined })
-  bundleMcp(mcpOutput)
-  publish(mcpOutput, join(dist, 'mcp'))
-  console.log('Built dist/mcp')
+  assemble('tools/ue427/mcp', mcpOutput, [...bridge, 'docs/mcp.md', ...ue427StandaloneFiles], {
+    main: 'bin/server.mjs',
+    bin: { 'playbook-ue427-mcp': 'bin/server.mjs' },
+    dependencies: undefined,
+  })
+  bundleMcp(mcpOutput, staging)
+  renameSync(mcpOutput, destination)
+  console.log(`Built ${destination}`)
 } finally {
-  if (!keepStaging) rmSync(staging, { recursive: true, force: true })
+  rmSync(staging, { recursive: true, force: true })
 }

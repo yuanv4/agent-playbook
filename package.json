@@ -28,7 +28,6 @@
     "stage:query": "node scripts/ue427/stage-query.mjs",
     "check:analysis-recipes": "node scripts/ue427/check-analysis-recipes.mjs --test",
     "lint:invariants": "node scripts/lint-invariants.mjs",
-    "build": "node scripts/build.mjs",
     "test:unit": "node scripts/test-runtime.mjs unit",
     "check": "npm run lint:invariants && npm run check:read && npm test",
     "check:package": "npm run test:pack"

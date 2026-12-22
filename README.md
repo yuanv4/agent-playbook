@@ -2,7 +2,7 @@
 
 跨项目、跨宿主复用的工作方法与工程工具库：将沉淀的工作流封装为可独立订阅的 **Agent Skills**（`skills/`），将高频、强边界操作封装为独立分发的 **UE4.27 MCP 服务与工具链**（`tools/ue427/`）。
 
-> 仅使用技能无需安装依赖或构建仓库；需要 UE4.27 MCP 服务或修改仓库代码时再执行构建与检查。
+> 使用技能或 UE4.27 MCP 服务（`npx`）均无需克隆或构建本仓库；仅在修改仓库代码时再安装依赖并运行检查。
 
 ## 目录结构
 
@@ -23,19 +23,14 @@
 
 ## UE4.27 MCP 服务与工具（`tools/ue427/`）
 
-### 构建与注册
+### 注册与使用
 
-环境要求：Node.js 22.19+（22 系列）或 24+、pnpm 10。在仓库根目录执行：
+环境要求：Node.js 22.19+（22 系列）或 24+、npm/npx、Git（启动时需能访问 GitHub；服务已打包全部 JS 依赖，启动后离线功能不依赖 Editor）。
 
-```powershell
-pnpm install --frozen-lockfile
-npm run build
-```
-
-1. **注册服务**：按[注册指南](tools/ue427/docs/mcp.md#注册服务)在宿主 stdio MCP 配置中指向 `dist/mcp/bin/server.mjs` 的绝对路径。
+1. **注册服务**：按[注册指南](tools/ue427/docs/mcp.md#注册服务)在宿主 stdio MCP 配置中使用 `npx -y github:yuanv4/agent-playbook#release`（由 `main` 自动发布到 `release` 分支）。
 2. **离线验证**：先用[离线发现](tools/ue427/docs/mcp.md#离线使用)确认服务可用（不依赖 Editor）。
 3. **连接 Editor**：实时访问需显式开启 `UE427_IPC=1`；资产加载、编辑、保存、构建、桥维护及会话级动态[原生查询](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询) / [原生动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作)均需宿主[逐步确认](tools/ue427/docs/mcp.md#连接-editor-与确认操作)。
-4. **独立分发（可选）**：运行 `npm pack ./dist/mcp --ignore-scripts` 打包独立 MCP 包（随包说明见 [tools/ue427/mcp/README.md](tools/ue427/mcp/README.md)）。
+4. **自动发布**：推送到 `main` 且检查通过后，[CI 与发布工作流](.github/workflows/check.yml)会自动在临时目录构建并将已打包全部 JS 依赖的独立 MCP 包发布到 `release` 分支（随包说明见 [tools/ue427/mcp/README.md](tools/ue427/mcp/README.md)）。
 
 ### 相关文档
 
@@ -55,12 +50,12 @@ npm run build
 
 ### 检查命令
 
-在仓库根目录按变更影响范围运行（[Windows CI](.github/workflows/check.yml) 自动执行前 3 项及空白符检查）：
+修改仓库代码时先在根目录运行 `pnpm install --frozen-lockfile`（需 Node.js 22.19+/24+、pnpm 10），再按变更影响范围运行以下检查（[Windows CI 与发布工作流](.github/workflows/check.yml)自动执行前 3 项及空白符检查，并在 `main` 通过后发布 `release` 分支）：
 
 | 检查范围 | 命令 | 说明 |
 | --- | --- | --- |
 | 约束、读取覆盖与单元测试 | `npm run check` | 串行执行 `lint:invariants`、`check:read`、`test:unit` |
-| MCP 打包与 stdio 集成 | `npm run check:package` | 打包、解包并验证独立包 stdio 调用 |
+| MCP 打包与 stdio 集成 | `npm run check:package` | 在临时目录构建、打包、解包并验证独立包 stdio 调用 |
 | 音频与平台 Python 回归 | `python -B -m unittest discover -s tests/ue427/audio`<br>`python -B -m unittest discover -s tests/ue427/platform` | Android SDK 环境变量见[源码仓库回归](tools/ue427/docs/ue427-toolkit.md#源码仓库回归) |
 | 离线性能基准（可选） | `npm run bench:ue` | 测量内存回执与目录查询（不含 Editor）；`npm run bench:ue -- C:/baseline` 对比基线 |
 

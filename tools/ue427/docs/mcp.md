@@ -1,19 +1,35 @@
 # UE4.27 MCP 使用指南
 
-所有支持 stdio MCP 的宿主均共用同一个本地服务，按需在宿主配置中注册即可。
+各支持 stdio MCP 的宿主均通过同一发布入口按需启动 UE4.27 stdio 服务，单个服务实例可跨多个 UE 项目复用。
 
 [工具清单](#工具与参数) · [离线发现](#离线使用) · [保持编辑器会话](#保持编辑器会话) · [查询预检](#预检独立查询) · [动态动作](#动态加载编辑写入和运行控制动作) · [编辑预检](#查编辑参数和预检请求) · [蓝图续读](#分段读取大型蓝图) · [连接 Editor](#连接-editor-与确认操作) · [删除节点](#删除事件图节点) · [绑定 UnLua](#绑定-unlua-模块) · [结果不明时的处理](#执行边界与恢复) · [独立脚本](ue427-toolkit.md)
 
 ## 注册服务
 
-使用 Node.js 22.19+（22 系列）或 24+。从仓库根运行 `npm run build`，入口为 `dist/mcp/bin/server.mjs`（独立 MCP 包解压后为 `bin/server.mjs`）。单个 MCP 实例可跨多个 UE 项目复用；在宿主的 MCP 配置中按如下标准 stdio 方式注册，将入口与可选的 `UE427_ROOT` 替换为实际绝对路径（若宿主在 `PATH` 中找不到 `node`，将 `command` 改为 `node` 的绝对路径）：
+需要 Node.js 22.19+（22 系列）或 24+、npm/npx 与 Git（宿主 `PATH` 须包含 `git`），启动时需能访问 GitHub。`release` 分支由 `main` 通过 CI 自动构建并发布，已打包全部 JavaScript 依赖（无需安装仓库依赖或手动构建）；启动后的离线能力不依赖 Editor。将可选的 `UE427_ROOT` 替换为本机 UE4.27 安装目录的绝对路径：
 
 ```json
 {
   "mcpServers": {
     "ue427": {
-      "command": "node",
-      "args": ["C:/Playbook/dist/mcp/bin/server.mjs"],
+      "command": "npx",
+      "args": ["-y", "github:yuanv4/agent-playbook#release"],
+      "env": {
+        "UE427_ROOT": "C:/UE_4.27"
+      }
+    }
+  }
+}
+```
+
+Windows 下若宿主直接以无 shell 方式启动进程导致找不到 `npx` 或报 `EINVAL`，改用 `cmd.exe` 启动：
+
+```json
+{
+  "mcpServers": {
+    "ue427": {
+      "command": "cmd.exe",
+      "args": ["/d", "/s", "/c", "npx", "-y", "github:yuanv4/agent-playbook#release"],
       "env": {
         "UE427_ROOT": "C:/UE_4.27"
       }
