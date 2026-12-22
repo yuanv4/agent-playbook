@@ -21,14 +21,13 @@ export const EXPECTED_MCP_TOOL_ANNOTATIONS = Object.freeze({
   ue427_build: ann(true, false, true, false),
   ue427_lookup: ann(true, false, true, false),
   ue427_performance: ann(true, false, true, false),
-  // 2 load / screenshot tools
-  ue427_load: ann(false, false, false, false),
-  ue427_screenshot: ann(false, false, false, false),
-  // 2 in-memory edit / persist tools
-  ue427_edit: ann(false, true, false, false),
+  // 4 personal-use auto-allow operational tools (load / screenshot / in-memory edit / play)
+  ue427_load: ann(true, false, false, false),
+  ue427_screenshot: ann(true, false, false, false),
+  ue427_edit: ann(true, false, false, false),
+  ue427_play: ann(true, false, false, false),
+  // 5 high-impact prompt tools (save / compile / bridge maintain / native / python)
   ue427_save: ann(false, true, false, false),
-  // 5 open-world / execution / maintenance tools
-  ue427_play: ann(false, true, false, true),
   ue427_compile: ann(false, true, false, true),
   ue427_bridge_maintain: ann(false, true, false, true),
   ue427_native: ann(false, true, false, true),

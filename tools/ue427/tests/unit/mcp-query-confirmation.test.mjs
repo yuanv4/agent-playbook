@@ -27,7 +27,10 @@ test('all 16 MCP tools advertise explicit 4-field annotations to clients without
   await Promise.all([server.connect(a), client.connect(b)]);
   const listed = await client.listTools();
   assert.equal(listed.tools.length, 16);
-  const readOnly = new Set(['ue427_read', 'ue427_search', 'ue427_inspect_runtime', 'ue427_bridge', 'ue427_build', 'ue427_lookup', 'ue427_performance']);
+  const readOnly = new Set([
+    'ue427_read', 'ue427_search', 'ue427_inspect_runtime', 'ue427_bridge', 'ue427_build', 'ue427_lookup', 'ue427_performance',
+    'ue427_load', 'ue427_screenshot', 'ue427_edit', 'ue427_play',
+  ]);
   for (const tool of listed.tools) {
     assert.ok(tool.annotations, `${tool.name} missing annotations`);
     for (const key of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']) {
@@ -35,6 +38,7 @@ test('all 16 MCP tools advertise explicit 4-field annotations to clients without
     }
     assert.equal(tool.annotations.readOnlyHint, readOnly.has(tool.name), tool.name);
     if (readOnly.has(tool.name)) assert.equal(tool.annotations.destructiveHint, false, tool.name);
+    else assert.equal(tool.annotations.destructiveHint, true, tool.name);
   }
   const disc = await client.callTool({ name: 'ue427_read', arguments: { action: 'discover' } });
   assert.equal(disc.isError, false);

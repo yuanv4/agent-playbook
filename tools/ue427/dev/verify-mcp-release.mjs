@@ -53,9 +53,9 @@ export async function verifyBuiltPluginRuntime(target, { expectedVersion } = {})
     TMP: work,
     TMPDIR: work,
     NODE_OPTIONS: '--no-global-search-paths',
+    UE427_IPC: '0',
   };
   delete env.NODE_PATH;
-  delete env.UE427_IPC;
   delete env.UE427_ROOT;
 
   const protocolErrors = [];
@@ -99,7 +99,7 @@ export async function verifyBuiltPluginRuntime(target, { expectedVersion } = {})
       name: 'ue427_bridge',
       arguments: { action: 'status', project: projectPath },
     });
-    assert.equal(ipcRefused.isError, true, 'ue427_bridge status must fail closed when UE427_IPC is unset');
+    assert.equal(ipcRefused.isError, true, 'ue427_bridge status must fail closed when UE427_IPC=0');
     assert.match(ipcRefused.content[0].text, /IPC|UE427_IPC/i);
 
     assert.deepEqual(

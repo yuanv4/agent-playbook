@@ -44,7 +44,7 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) =
     if (!validateBatch(edit.batch)) return result(`Invalid ${edit.action}. ${ajv.errorsText(validateBatch.errors?.slice(0, 4))}. Use ue427_read with action=discover and editAction=${edit.action}.`, true);
   }
   const { json, category } = await callTool(params.name, args, {
-    engineRoot, signal, ipc: UE427_IPC === '1', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
+    engineRoot, signal, ipc: UE427_IPC !== '0', manifest: UE427_MANIFEST, artifactRoot: UE427_ARTIFACT_ROOT,
   });
   return result(json, category !== 'ok');
 });

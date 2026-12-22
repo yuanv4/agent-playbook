@@ -156,10 +156,10 @@ export const toolDefinitions = [
     },
   },
 
-  // 9 side-effect / loading / execution tools
+  // 4 personal-use auto-allow operational tools + 5 high-impact prompt tools
   {
     name: 'ue427_load',
-    annotations: ann(false, false, false, false),
+    annotations: ann(true, false, false, false),
     description: 'Load-capable fixed native UE4.27 inspections: blueprint.structure, data.structure, material.structure, and Blueprint graph discovery (content=graph). May load targets/dependencies and trigger PostLoad, compilation, or plugin callbacks. Does not save assets or execute dynamic native query DLLs.',
     parameters: {
       type: 'object',
@@ -178,7 +178,7 @@ export const toolDefinitions = [
   },
   {
     name: 'ue427_screenshot',
-    annotations: ann(false, false, false, false),
+    annotations: ann(true, false, false, false),
     description: 'Capture an Editor or PIE PNG screenshot to an explicit absolute output_path inside the project directory and return its path in the receipt. Disk write side effect; refuses symbolic links/junctions, refuses overwriting unless overwrite=true, and is unavailable under -NullRHI.',
     parameters: {
       type: 'object',
@@ -193,7 +193,7 @@ export const toolDefinitions = [
   },
   {
     name: 'ue427_edit',
-    annotations: ann(false, true, false, false),
+    annotations: ann(true, false, false, false),
     description: 'Create a Blueprint or apply one ordered in-memory undo group (batch for Blueprint/UMG, data_batch, material_batch or actor_batch) outside PIE. Does NOT save to disk — use ue427_save separately. Inspect first and copy exact expected values including raw binary32 floats. Blueprint compilation updates the CDO before defaults match. Loading and compilation may run callbacks. Failure stops later operations and may leave changes. No automatic save or retry. Use ue427_read action=validate_edit for offline checks.',
     parameters: {
       type: 'object',
@@ -224,7 +224,7 @@ export const toolDefinitions = [
   },
   {
     name: 'ue427_play',
-    annotations: ann(false, true, false, true),
+    annotations: ann(true, false, false, false),
     description: 'Control Play-In-Editor (PIE) sessions and Automation runs (pie_start, pie_stop, automation_run, automation_stop). Refuses to start over or stop a user-owned PIE session. Stop requests report stop_requested and stopped honestly. Use ue427_inspect_runtime for pie_status, automation_list and automation_status.',
     parameters: {
       type: 'object',

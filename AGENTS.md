@@ -16,7 +16,7 @@
 ## UE4.27 安全边界
 
 - 仅公开 [ue427](skills/ue427/SKILL.md) 领域快捷模式（`/altair-mode` 遇 UE 域任务经检查点切入，禁互相递归），工具用语义化恢复契约；业务差异留在项目 `.agents/playbooks/ue427/`，按[项目覆写](skills/README.md#项目覆写)校验，禁止放宽保护步骤。
-- 离线能力不依赖 Editor/子进程；实时访问须显式启用 `UE427_IPC=1`。加载、副作用操作及动态原生代码执行由宿主前置审批，MCP 服务通过工具拆分、参数约束和 `ToolAnnotations` 声明执行范围；保留原生模块信任/grant 校验，编辑与保存分离，结果不明时禁止自动重放。
+- 离线能力不依赖 Editor/子进程；实时访问默认启用（设 `UE427_IPC=0` 可强制离线）。MCP 服务按个人自用分级声明 11 个自动放行工具（7 个只读/离线 + `ue427_load`/`ue427_screenshot`/`ue427_edit`/`ue427_play`）与 5 个前置审批高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）；保留原生模块信任/grant 校验，编辑与保存分离，结果不明时禁止自动重放。
 
 ## 维护与验证
 

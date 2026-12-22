@@ -30,7 +30,7 @@
 
 1. **安装插件与注册服务**：按 [release 安装模板](config/plugin/README.md) 或[注册指南](tools/ue427/docs/mcp.md#注册服务)在 Antigravity / Codex 中安装 `agent-playbook` 插件（`mcp.json` 自动拉起 `${PLUGIN_ROOT}/tools/ue427/bin/server.mjs`）。
 2. **离线验证**：先用[离线发现](tools/ue427/docs/mcp.md#离线使用)确认服务可用（不依赖 Editor）。
-3. **连接 Editor**：实时访问需显式开启 `UE427_IPC=1`；服务按风险拆分 16 个工具并声明 MCP `ToolAnnotations`（7 个只读/离线，9 个加载/副作用/代码执行），加载、编辑、保存、构建、桥维护及会话级动态[原生查询](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询) / [原生动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作)由[宿主前置审批](tools/ue427/docs/mcp.md#连接-editor-与确认操作)。
+3. **连接 Editor**：实时访问默认启用（设 `UE427_IPC=0` 可强制离线）；服务按风险拆分 16 个工具并声明 MCP `ToolAnnotations`（11 个自动放行：7 个只读/离线 + `ue427_load`/`ue427_screenshot`/`ue427_edit`/`ue427_play`；5 个高影响前置审批：`ue427_save`、`ue427_compile`、`ue427_bridge_maintain` 及会话级动态[原生查询](tools/ue427/docs/mcp.md#在当前编辑器会话授权查询) / [原生动作](tools/ue427/docs/mcp.md#动态加载编辑写入和运行控制动作) `ue427_native` 与 `ue427_python`，详见[连接与审批说明](tools/ue427/docs/mcp.md#连接-editor-与确认操作)）。
 4. **手动定版与单遍发布**：插件版本号由 [config/plugin/plugin.json](config/plugin/plugin.json) 手动维护；推送到 `main` 且检查通过后，[CI 与发布工作流](.github/workflows/check.yml)执行一次离线构建并经 [check-release-version.mjs](scripts/check-release-version.mjs) 校验（同版本内容变更拒绝发布并要求升版），通过 `.tar` + SHA-256 传递同一份已冒烟产物发布至 `release` 分支（MCP 随包说明见 [tools/ue427/mcp/README.md](tools/ue427/mcp/README.md)）。
 
 ### 相关文档

@@ -45,6 +45,7 @@ test('built plugin runtime passes isolated out-of-tree G3/G5 smoke and live simu
     TMPDIR: cwd,
   };
   delete env.NODE_PATH;
+  delete env.UE427_IPC;
 
   const filter = 'native/UE427EditorBridge/Config/FilterPlugin.ini';
   assert.deepEqual(readFileSync(join(ue427Root, filter)), readFileSync(new URL('../../' + filter, import.meta.url)));
@@ -80,7 +81,7 @@ test('built plugin runtime passes isolated out-of-tree G3/G5 smoke and live simu
     command: process.execPath,
     args: [serverEntry],
     cwd,
-    env: { ...env, UE427_ROOT: engineRoot, UE427_IPC: '1', NODE_OPTIONS: '--no-global-search-paths' },
+    env: { ...env, UE427_ROOT: engineRoot, NODE_OPTIONS: '--no-global-search-paths' },
   });
   await client.connect(transport, { timeout: 10000 });
   assert.equal(client.getServerVersion()?.version, configPlugin.version);

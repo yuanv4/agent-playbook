@@ -68,7 +68,7 @@ export function validateMcpConfig(mcpConfig, configDir = DEFAULT_CONFIG_DIR) {
     errors.push(`mcp.json: ue427.args must be ${JSON.stringify(EXPECTED_MCP_ARGS)}, got ${JSON.stringify(ue.args)}`);
   }
   if (Object.hasOwn(ue, 'env')) {
-    errors.push('mcp.json: ue427 must not declare env (do not enable UE427_IPC by default)');
+    errors.push('mcp.json: ue427 must not declare env');
   }
   if (Object.hasOwn(ue, 'cwd')) {
     errors.push('mcp.json: ue427 must not declare cwd');
