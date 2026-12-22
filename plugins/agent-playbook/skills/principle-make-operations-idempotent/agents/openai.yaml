@@ -1,0 +1,5 @@
+interface:
+  display_name: "幂等与无共享并发"
+  short_description: "可重试步骤收敛终态并拆分并发写入；严禁重放不明 UE 副作用"
+policy:
+  allow_implicit_invocation: false

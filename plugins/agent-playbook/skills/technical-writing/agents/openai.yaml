@@ -1,0 +1,5 @@
+interface:
+  display_name: "技术写作与去 AI 腔"
+  short_description: "Diátaxis 分层技术写作、精炼指令与 unslop 去冗余规范"
+policy:
+  allow_implicit_invocation: false

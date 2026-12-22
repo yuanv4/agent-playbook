@@ -1,0 +1,5 @@
+interface:
+  display_name: "TDD 缺陷修复"
+  short_description: "低成本路径下先写失败复现测试再最小修复并复验"
+policy:
+  allow_implicit_invocation: false

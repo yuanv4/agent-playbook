@@ -1,0 +1,5 @@
+interface:
+  display_name: "建模与第一性原理"
+  short_description: "先定核心数据结构与状态模型，重塑而非叠补丁"
+policy:
+  allow_implicit_invocation: false

@@ -1,7 +1,0 @@
-{
-  "name": "mini-repo",
-  "private": true,
-  "scripts": {
-    "build-check": "node src/cli.js --check"
-  }
-}

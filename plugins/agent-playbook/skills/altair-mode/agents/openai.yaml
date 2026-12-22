@@ -1,0 +1,5 @@
+interface:
+  display_name: "Altair 工程总模式"
+  short_description: "跨宿主通用工程总工作流模式（8 本剧本、检查点接力与子代理规范）"
+policy:
+  allow_implicit_invocation: false

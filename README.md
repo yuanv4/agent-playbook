@@ -1,5 +1,34 @@
-# UE4.27 MCP Server
+# Agent Playbook Release
 
-使用 Node.js 22.19+（22 系列）或 24+、npm/npx 与 Git，通过 `npx -y github:yuanv4/agent-playbook#release` 启动（由 `main` 通过 CI 自动发布到 `release` 分支；启动时需能访问 GitHub，服务已打包全部 JS 依赖，启动后离线功能不依赖 Editor）。服务只使用 stdio，可跨多个 UE 项目复用；`UE427_ROOT` 可选，设为 UE4.27 引擎安装目录的绝对路径作为默认 `engineRoot`。
+此分支由 `main` 通过离线单遍构建发布，只提供唯一整体插件 `agent-playbook`（符合 Agent Plugins 1.0.0 规范）。
 
-离线读取目录可用 `ue427_read` 和 `{"action":"discover"}` 验证。连接 Editor 前需显式设置 `UE427_IPC=1`。服务按风险拆分 16 个工具并附带 MCP `ToolAnnotations`（`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`），由宿主在调用前审批，不再依赖服务端 `elicitation/create` 表单。动态原生查询与动作统一经 `ue427_native` 调用并保留 C++ 桥 grant 校验。完整配置见包内 `docs/mcp.md`（源码仓库位于 `tools/ue427/docs/mcp.md`）。独立脚本的入口见同目录结构下的 `docs/ue427-toolkit.md`。
+## 安装
+
+- **Antigravity**：
+
+  ```bash
+  agy plugin install https://github.com/yuanv4/agent-playbook/tree/release/plugins/agent-playbook
+  ```
+
+  > Antigravity 直接安装 `plugins/agent-playbook`（`.agents/plugins/marketplace.json` 为 Codex 本地市场索引）；加载插件内 `mcp.json` 需宿主启用 Agent Plugins 1.0.0 支持（`enable-agent-plugins-spec`）。
+
+- **Codex**：
+
+  ```bash
+  codex plugin marketplace add yuanv4/agent-playbook --ref release
+  codex plugin add agent-playbook@agent-playbook
+  ```
+
+## 内容与入口
+
+- 手动工作流入口：`/altair-mode`（通用工程总模式）与 `/ue427`（UE4.27 领域快捷模式）。
+- 精炼技能与按需原则：位于 `plugins/agent-playbook/skills/`。
+- UE4.27 本地 stdio MCP 服务：位于 `plugins/agent-playbook/tools/ue427/bin/server.mjs`（零 `node_modules` 依赖）。
+
+## 安全与环境变量
+
+- MCP 服务默认离线运行（不连接 Editor）。
+- 需要连接运行中的 Editor 时，在宿主环境中显式设置 `UE427_IPC=1`；如需指定引擎路径，可设置 `UE427_ROOT`。
+- 工具清单、审批边界与恢复契约见 `plugins/agent-playbook/tools/ue427/docs/mcp.md`。
+- 若此前配置过独立 `ue427` stdio MCP 服务，安装插件前请先禁用或移除旧条目以免遮蔽；Codex 用户另需为 `ue427_load` / `ue427_screenshot` 设置 `approval_mode = "prompt"`（配置片段见上述 `mcp.md`）。
+- 第三方许可声明与改编说明见 `plugins/agent-playbook/THIRD-PARTY-LICENSES.txt`。

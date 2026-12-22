@@ -1,0 +1,5 @@
+interface:
+  display_name: "对抗式审查"
+  short_description: "以运行实证为唯一准绳的只读对抗式审查"
+policy:
+  allow_implicit_invocation: false

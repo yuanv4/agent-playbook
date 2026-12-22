@@ -1,9 +1,0 @@
-{
-  "name": "agent-context-fixture",
-  "private": true,
-  "scripts": {
-    "lint": "node scripts/check-no-console.mjs",
-    "test": "node -e \"console.log('tests ok')\"",
-    "gen:types": "node -e \"console.log('types generated')\""
-  }
-}

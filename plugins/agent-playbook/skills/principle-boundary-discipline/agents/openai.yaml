@@ -1,0 +1,5 @@
+interface:
+  display_name: "边界与类型纪律"
+  short_description: "入口集中校验并收紧类型，内部信任领域模型"
+policy:
+  allow_implicit_invocation: false
