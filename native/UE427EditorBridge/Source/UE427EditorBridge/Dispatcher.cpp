@@ -266,6 +266,10 @@ void DispatchRequest(const FValidatedRequest& Request, FReceiptBuilder& Receipt)
         if (bIncludesUnLuaBind) Capabilities.Add(TEXT("blueprint_unlua_bind_v1"));
         if (Request.EditBatch.IsValid() && Request.EditBatch->Operations.ContainsByPredicate(
             [](const FBatchOperation& Op) { return Op.Data.IsType<FBatchDeleteNodes>(); })) Capabilities.Add(TEXT("blueprint_delete_nodes_v1"));
+        if (Request.EditBatch.IsValid() && Request.EditBatch->Operations.ContainsByPredicate(
+            [](const FBatchOperation& Op) { return Op.Data.IsType<FBatchWidgetSetVariable>(); })) Capabilities.Add(TEXT("widget_set_variable_v1"));
+        if (Request.EditBatch.IsValid() && Request.EditBatch->Operations.ContainsByPredicate(
+            [](const FBatchOperation& Op) { return Op.Data.IsType<FBatchWidgetAnimationPlaybackRange>(); })) Capabilities.Add(TEXT("widget_animation_playback_range_v1"));
         WriteCapabilities(Out, Capabilities);
         FString Error;
         if (!Request.EditBatch.IsValid() || !ExecuteBlueprintBatch(Request.Asset, *Request.EditBatch, Out, Error)) { Receipt.Fail(Error.IsEmpty() ? TEXT("invalid_edit_batch") : Error); return; }

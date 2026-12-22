@@ -12,6 +12,12 @@
 #include "Engine/SCS_Node.h"
 #include "Components/ActorComponent.h"
 #include "WidgetBlueprint.h"
+#include "Animation/WidgetAnimation.h"
+#include "MovieScene.h"
+#include "MovieSceneTrack.h"
+#include "MovieSceneSection.h"
+#include "Channels/MovieSceneChannel.h"
+#include "Channels/MovieSceneChannelProxy.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Widget.h"
 #include "EdGraph/EdGraph.h"
@@ -103,6 +109,7 @@ bool ReadBlueprintStructure(const FString& AssetPath, const TSharedRef<FJsonObje
     Out->SetStringField(TEXT("asset_kind"), WidgetBP ? TEXT("widget_blueprint") : bLevelScriptBlueprint ? TEXT("level_script_blueprint") : TEXT("blueprint"));
     if (bLevelScriptBlueprint) Out->SetStringField(TEXT("blueprint_object_path"), BP->GetPathName());
     bool bWidgetComplete = true;
+    bool bAnimationsComplete = true;
     if (WidgetBP)
     {
         UWidgetTree* Tree = WidgetBP->WidgetTree; const FWidgetTreeInventory Inventory = CollectWidgetTree(Tree);
@@ -131,6 +138,105 @@ bool ReadBlueprintStructure(const FString& AssetPath, const TSharedRef<FJsonObje
         bWidgetComplete = Inventory.bComplete && !bSerializationInvalid;
         WidgetTree->SetArrayField(TEXT("widgets"), Widgets); WidgetTree->SetArrayField(TEXT("edges"), Edges); WidgetTree->SetBoolField(TEXT("complete_for_scope"), bWidgetComplete); WidgetTree->SetBoolField(TEXT("invalid"), Inventory.bInvalid || bSerializationInvalid); WidgetTree->SetBoolField(TEXT("cycle"), Inventory.bCycle); WidgetTree->SetBoolField(TEXT("ownership_conflict"), Inventory.bOwnershipConflict); WidgetTree->SetBoolField(TEXT("budget_exhausted"), Inventory.bBudgetExhausted); WidgetTree->SetBoolField(TEXT("unsupported_named_host"), Inventory.bUnsupportedNamedHost); WidgetTree->SetNumberField(TEXT("shared_edges"), Inventory.SharedEdges);
         Out->SetObjectField(TEXT("widget_tree"), WidgetTree);
+        auto BoundJson = [](const TRangeBound<FFrameNumber>& Bound) {
+            auto Obj = MakeShared<FJsonObject>();
+            Obj->SetStringField(TEXT("type"), Bound.IsOpen() ? TEXT("open") : Bound.IsInclusive() ? TEXT("inclusive") : TEXT("exclusive"));
+            if (!Bound.IsOpen()) Obj->SetNumberField(TEXT("frame"), Bound.GetValue().Value);
+            return Obj;
+        };
+        auto RateJson = [](FFrameRate Rate) {
+            auto Obj = MakeShared<FJsonObject>();
+            Obj->SetNumberField(TEXT("numerator"), Rate.Numerator);
+            Obj->SetNumberField(TEXT("denominator"), Rate.Denominator);
+            return Obj;
+        };
+        auto WidgetAnimations = MakeShared<FJsonObject>();
+        TArray<TSharedPtr<FJsonValue>> Animations;
+        TSet<FString> AnimPaths;
+        bool bAnimInvalid = false;
+        bool bAnimBudgetExhausted = WidgetBP->Animations.Num() > 256;
+        int32 ChannelWork = 0;
+        const int32 AnimLimit = FMath::Min(WidgetBP->Animations.Num(), 256);
+        for (int32 I = 0; I < AnimLimit; ++I)
+        {
+            UWidgetAnimation* Anim = WidgetBP->Animations[I];
+            if (!IsValid(Anim) || Anim->GetOuter() != WidgetBP) { bAnimInvalid = true; continue; }
+            const FString AnimPath = Anim->GetPathName();
+            if (AnimPaths.Contains(AnimPath)) { bAnimInvalid = true; continue; }
+            AnimPaths.Add(AnimPath);
+            auto Item = MakeShared<FJsonObject>();
+            Item->SetStringField(TEXT("name"), Anim->GetName());
+            Item->SetStringField(TEXT("path"), AnimPath);
+            UMovieScene* Scene = Anim->GetMovieScene();
+            const bool bHasScene = IsValid(Scene) && Scene->GetOuter() == Anim;
+            Item->SetBoolField(TEXT("movie_scene_available"), bHasScene);
+            if (bHasScene)
+            {
+                Item->SetStringField(TEXT("movie_scene_path"), Scene->GetPathName());
+                Item->SetObjectField(TEXT("tick_resolution"), RateJson(Scene->GetTickResolution()));
+                Item->SetObjectField(TEXT("display_rate"), RateJson(Scene->GetDisplayRate()));
+                Item->SetBoolField(TEXT("playback_range_locked"), Scene->IsPlaybackRangeLocked());
+                Item->SetBoolField(TEXT("read_only"), Scene->IsReadOnly());
+                const TRange<FFrameNumber> Range = Scene->GetPlaybackRange();
+                auto RangeObj = MakeShared<FJsonObject>();
+                RangeObj->SetObjectField(TEXT("lower"), BoundJson(Range.GetLowerBound()));
+                RangeObj->SetObjectField(TEXT("upper"), BoundJson(Range.GetUpperBound()));
+                Item->SetObjectField(TEXT("playback_range"), RangeObj);
+                bool bHasKeyFrame = false;
+                bool bAnimKeyBudgetHit = false;
+                int32 MinKey = 0, MaxKey = 0;
+                auto ScanTrack = [&](UMovieSceneTrack* Track)
+                {
+                    if (bAnimKeyBudgetHit) return;
+                    if (!IsValid(Track)) { bAnimInvalid = true; return; }
+                    for (UMovieSceneSection* Section : Track->GetAllSections())
+                    {
+                        if (bAnimKeyBudgetHit) return;
+                        if (!IsValid(Section)) { bAnimInvalid = true; continue; }
+                        for (const FMovieSceneChannelEntry& Entry : Section->GetChannelProxy().GetAllEntries())
+                        {
+                            for (FMovieSceneChannel* Channel : Entry.GetChannels())
+                            {
+                                if (++ChannelWork > 4096) { bAnimBudgetExhausted = true; bAnimKeyBudgetHit = true; return; }
+                                if (!Channel) continue;
+                                const TRange<FFrameNumber> Effective = Channel->ComputeEffectiveRange();
+                                if (Effective.IsEmpty() || !Effective.HasLowerBound() || !Effective.HasUpperBound()) continue;
+                                const int64 Lo64 = Effective.GetLowerBound().IsInclusive()
+                                    ? int64(Effective.GetLowerBoundValue().Value)
+                                    : int64(Effective.GetLowerBoundValue().Value) + 1;
+                                const int64 Hi64 = Effective.GetUpperBound().IsInclusive()
+                                    ? int64(Effective.GetUpperBoundValue().Value)
+                                    : int64(Effective.GetUpperBoundValue().Value) - 1;
+                                if (Lo64 > Hi64 || Lo64 < MIN_int32 || Hi64 > MAX_int32) continue;
+                                const int32 Lo = static_cast<int32>(Lo64);
+                                const int32 Hi = static_cast<int32>(Hi64);
+                                if (!bHasKeyFrame) { MinKey = Lo; MaxKey = Hi; bHasKeyFrame = true; }
+                                else { MinKey = FMath::Min(MinKey, Lo); MaxKey = FMath::Max(MaxKey, Hi); }
+                            }
+                        }
+                    }
+                };
+                for (UMovieSceneTrack* Track : Scene->GetMasterTracks()) ScanTrack(Track);
+                if (UMovieSceneTrack* CamTrack = Scene->GetCameraCutTrack()) ScanTrack(CamTrack);
+                for (const FMovieSceneBinding& Binding : Scene->GetBindings())
+                    for (UMovieSceneTrack* Track : Binding.GetTracks()) ScanTrack(Track);
+                if (bHasKeyFrame && !bAnimKeyBudgetHit)
+                {
+                    auto KeyRange = MakeShared<FJsonObject>();
+                    KeyRange->SetNumberField(TEXT("min_frame"), MinKey);
+                    KeyRange->SetNumberField(TEXT("max_frame"), MaxKey);
+                    Item->SetObjectField(TEXT("keyframe_range"), KeyRange);
+                }
+            }
+            Animations.Add(MakeShared<FJsonValueObject>(Item));
+        }
+        bAnimationsComplete = !bAnimInvalid && !bAnimBudgetExhausted;
+        WidgetAnimations->SetStringField(TEXT("scope"), TEXT("authored_widget_animations"));
+        WidgetAnimations->SetArrayField(TEXT("animations"), Animations);
+        WidgetAnimations->SetBoolField(TEXT("complete_for_scope"), bAnimationsComplete);
+        WidgetAnimations->SetBoolField(TEXT("invalid"), bAnimInvalid);
+        WidgetAnimations->SetBoolField(TEXT("budget_exhausted"), bAnimBudgetExhausted);
+        Out->SetObjectField(TEXT("widget_animations"), WidgetAnimations);
     }
     bool bComponentsComplete = true;
     if (!WidgetBP && !bLevelScriptBlueprint)
@@ -181,6 +287,6 @@ bool ReadBlueprintStructure(const FString& AssetPath, const TSharedRef<FJsonObje
         G->SetArrayField(TEXT("nodes"), Nodes); Graphs.Add(MakeShared<FJsonValueObject>(G));
     }
     auto Omissions = MakeShared<FJsonObject>(); Omissions->SetNumberField(TEXT("invalid_graphs"), Inventory.Invalid); Omissions->SetBoolField(TEXT("graph_cycle"), Inventory.bCycle); Omissions->SetBoolField(TEXT("graph_budget"), Inventory.bBudgetExhausted); Omissions->SetNumberField(TEXT("invalid_nodes"), InvalidNodes); Omissions->SetNumberField(TEXT("invalid_pins"), InvalidPins); Omissions->SetNumberField(TEXT("invalid_links"), InvalidLinks);
-    Out->SetObjectField(TEXT("omissions"), Omissions); Out->SetArrayField(TEXT("variables"), Variables); Out->SetArrayField(TEXT("graphs"), Graphs); Out->SetBoolField(TEXT("truncated"), Truncated); Out->SetBoolField(TEXT("complete_for_scope"), !Truncated && Inventory.bComplete && !InvalidNodes && !InvalidPins && !InvalidLinks && bWidgetComplete && bComponentsComplete);
+    Out->SetObjectField(TEXT("omissions"), Omissions); Out->SetArrayField(TEXT("variables"), Variables); Out->SetArrayField(TEXT("graphs"), Graphs); Out->SetBoolField(TEXT("truncated"), Truncated); Out->SetBoolField(TEXT("complete_for_scope"), !Truncated && Inventory.bComplete && !InvalidNodes && !InvalidPins && !InvalidLinks && bWidgetComplete && bAnimationsComplete && bComponentsComplete);
     return true;
 }

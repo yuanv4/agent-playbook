@@ -5,6 +5,8 @@
 #include "WidgetTreeInventory.h"
 #include "WidgetSlotPadding.h"
 #include "WidgetBlueprint.h"
+#include "Animation/WidgetAnimation.h"
+#include "MovieScene.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Widget.h"
@@ -202,11 +204,11 @@ void BuildBlueprintEndProjection(const FBatchContext& Context, const TArray<FBat
 {
     OutIndices.Reset();
     TArray<FString> Keys;
-    auto PushKey = [&](int32 OpIndex, const FString& Key, const FString& ExtraDropKey = FString())
+    auto PushKey = [&](int32 OpIndex, const FString& Key, const FString& ExtraDropKey = FString(), const FString& ExtraDropKey2 = FString())
     {
         for (int32 J = Keys.Num() - 1; J >= 0; --J)
         {
-            if (Keys[J] == Key || (!ExtraDropKey.IsEmpty() && Keys[J] == ExtraDropKey))
+            if (Keys[J] == Key || (!ExtraDropKey.IsEmpty() && Keys[J] == ExtraDropKey) || (!ExtraDropKey2.IsEmpty() && Keys[J] == ExtraDropKey2))
             {
                 Keys.RemoveAt(J);
                 OutIndices.RemoveAt(J);
@@ -255,7 +257,7 @@ void BuildBlueprintEndProjection(const FBatchContext& Context, const TArray<FBat
         {
             const auto& D = Op.Data.Get<FBatchWidgetDetach>();
             const FString WKey = SelectorKey(D.Widget, TEXT("widget"), Context);
-            PushKey(I, TEXT("widget|") + WKey, TEXT("widget_padding|") + WKey);
+            PushKey(I, TEXT("widget|") + WKey, TEXT("widget_padding|") + WKey, TEXT("widget_variable|") + WKey);
         }
         else if (Op.Data.IsType<FBatchWidgetMove>())
         {
@@ -276,6 +278,16 @@ void BuildBlueprintEndProjection(const FBatchContext& Context, const TArray<FBat
         {
             const auto& D = Op.Data.Get<FBatchWidgetPadding>();
             PushKey(I, TEXT("widget_padding|") + SelectorKey(D.Widget, TEXT("widget"), Context));
+        }
+        else if (Op.Data.IsType<FBatchWidgetSetVariable>())
+        {
+            const auto& D = Op.Data.Get<FBatchWidgetSetVariable>();
+            PushKey(I, TEXT("widget_variable|") + SelectorKey(D.Widget, TEXT("widget"), Context));
+        }
+        else if (Op.Data.IsType<FBatchWidgetAnimationPlaybackRange>())
+        {
+            const auto& D = Op.Data.Get<FBatchWidgetAnimationPlaybackRange>();
+            PushKey(I, TEXT("widget_animation_playback_range|") + SelectorKey(D.Animation, TEXT("widget_animation"), Context));
         }
         else if (Op.Data.IsType<FBatchComponentAdd>())
         {
@@ -455,6 +467,56 @@ TSharedPtr<FJsonObject> ObserveBlueprintEndOperation(const FBatchContext& Contex
         Out->SetNumberField(TEXT("top"), Margin.Top);
         Out->SetNumberField(TEXT("right"), Margin.Right);
         Out->SetNumberField(TEXT("bottom"), Margin.Bottom);
+        return Out;
+    }
+    if (Op.Data.IsType<FBatchWidgetSetVariable>())
+    {
+        const auto& D = Op.Data.Get<FBatchWidgetSetVariable>();
+        UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(BP);
+        UWidgetTree* Tree = WBP ? WBP->WidgetTree : nullptr;
+        if (!IsValid(Tree)) return nullptr;
+        const FWidgetTreeInventory Inventory = CollectWidgetTree(Tree);
+        if (!Inventory.bComplete) return nullptr;
+        UWidget* Widget = SelectWidgetFromInventory(Context, Tree, Inventory, D.Widget);
+        if (!Widget) return nullptr;
+        auto Out = MakeShared<FJsonObject>();
+        Out->SetStringField(TEXT("kind"), TEXT("widget_variable"));
+        Out->SetStringField(TEXT("path"), Widget->GetPathName());
+        Out->SetBoolField(TEXT("is_variable"), bool(Widget->bIsVariable));
+        return Out;
+    }
+    if (Op.Data.IsType<FBatchWidgetAnimationPlaybackRange>())
+    {
+        const auto& D = Op.Data.Get<FBatchWidgetAnimationPlaybackRange>();
+        UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(BP);
+        if (!WBP || (D.Animation.Kind != FBatchSelector::EKind::Name && D.Animation.Kind != FBatchSelector::EKind::Path)) return nullptr;
+        const bool bPath = D.Animation.Kind == FBatchSelector::EKind::Path;
+        UWidgetAnimation* Found = nullptr;
+        for (UWidgetAnimation* Anim : WBP->Animations)
+        {
+            if (!IsValid(Anim) || Anim->GetOuter() != WBP) return nullptr;
+            if ((bPath ? Anim->GetPathName() : Anim->GetName()) == D.Animation.Value)
+            {
+                if (Found) return nullptr;
+                Found = Anim;
+            }
+        }
+        UMovieScene* Scene = Found ? Found->GetMovieScene() : nullptr;
+        if (!Found || !IsValid(Scene) || Scene->GetOuter() != Found) return nullptr;
+        auto BoundJson = [](const TRangeBound<FFrameNumber>& Bound) {
+            auto Obj = MakeShared<FJsonObject>();
+            Obj->SetStringField(TEXT("type"), Bound.IsOpen() ? TEXT("open") : Bound.IsInclusive() ? TEXT("inclusive") : TEXT("exclusive"));
+            if (!Bound.IsOpen()) Obj->SetNumberField(TEXT("frame"), Bound.GetValue().Value);
+            return Obj;
+        };
+        const TRange<FFrameNumber> Range = Scene->GetPlaybackRange();
+        auto RangeObj = MakeShared<FJsonObject>();
+        RangeObj->SetObjectField(TEXT("lower"), BoundJson(Range.GetLowerBound()));
+        RangeObj->SetObjectField(TEXT("upper"), BoundJson(Range.GetUpperBound()));
+        auto Out = MakeShared<FJsonObject>();
+        Out->SetStringField(TEXT("kind"), TEXT("widget_animation_playback_range"));
+        Out->SetStringField(TEXT("path"), Found->GetPathName());
+        Out->SetObjectField(TEXT("playback_range"), RangeObj);
         return Out;
     }
     if (Op.Data.IsType<FBatchComponentAdd>())

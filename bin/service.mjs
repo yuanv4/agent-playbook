@@ -18309,8 +18309,8 @@ function intDefaultEdit(item) {
   if (operationName(item) !== "stage_int_variable_default") return null;
   item = snapshot(item);
   const keys2 = operationFields(item.op);
-  const int32 = (value2) => Number.isInteger(value2) && value2 >= -2147483648 && value2 <= 2147483647;
-  if (!exact(item, keys2) || typeof item.expected_dirty !== "boolean" || !guid2(item.guid) || typeof item.expected_name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(item.expected_name) || item.expected_type !== "int" || typeof item.expected_pending_default !== "string" || item.expected_pending_default.length > 4096 || !text(item.expected_generated_class) || !item.expected_generated_class.startsWith("/") || item.expected_generated_class.includes("\\") || !int32(item.expected_cdo_value) || !int32(item.value)) throw new TypeError("invalid int default edit fields");
+  const int324 = (value2) => Number.isInteger(value2) && value2 >= -2147483648 && value2 <= 2147483647;
+  if (!exact(item, keys2) || typeof item.expected_dirty !== "boolean" || !guid2(item.guid) || typeof item.expected_name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(item.expected_name) || item.expected_type !== "int" || typeof item.expected_pending_default !== "string" || item.expected_pending_default.length > 4096 || !text(item.expected_generated_class) || !item.expected_generated_class.startsWith("/") || item.expected_generated_class.includes("\\") || !int324(item.expected_cdo_value) || !int324(item.value)) throw new TypeError("invalid int default edit fields");
   return Object.freeze(Object.fromEntries(keys2.map((key4) => [key4, item[key4]])));
 }
 function boolDefaultEdit(item) {
@@ -18364,8 +18364,8 @@ var REQUEST_SCHEMA = "ue427-editor-request-v1";
 var RECEIPT_SCHEMA = "ue427-editor-receipt-v1";
 var BLUEPRINT_REPORT_VERSION = "ue427-editor-report-v2";
 var BLUEPRINT_FULL_SCOPE = "loaded-blueprint-generated-functions-selected-inherited-contracts-graphs-umg-tree-slots-canvas-text-and-widget-animations";
-var BUILD_ID = "UE427EditorBridge-0.12.3-cpp-query-v1";
-var BLUEPRINT_RECEIPT_BUILDS = Object.freeze([BUILD_ID, "UE427EditorBridge-0.12.2-cpp-query-v1", "UE427EditorBridge-0.12.1-cpp-query-v1"]);
+var BUILD_ID = "UE427EditorBridge-0.12.4-cpp-query-v1";
+var BLUEPRINT_RECEIPT_BUILDS = Object.freeze([BUILD_ID, "UE427EditorBridge-0.12.3-cpp-query-v1", "UE427EditorBridge-0.12.2-cpp-query-v1", "UE427EditorBridge-0.12.1-cpp-query-v1"]);
 var QUERY_READ_BUILDS = Object.freeze([...BLUEPRINT_RECEIPT_BUILDS, "UE427EditorBridge-0.12.0-cpp-query-v1"]);
 var PROPERTY_READ_BUILD_ID = "UE427EditorBridge-0.11.0-unified-read-v1";
 var PREVIOUS_READ_BUILD_ID = "UE427EditorBridge-0.10.0-widget-stored-enabled-v1";
@@ -18391,6 +18391,8 @@ var BLUEPRINT_PIN_TYPE_FLAGS_CAPABILITY = "blueprint_pin_type_flags_v1";
 var BLUEPRINT_PIN_MEMBER_REFERENCE_CAPABILITY = "blueprint_pin_member_reference_v1";
 var BLUEPRINT_UNLUA_BIND_CAPABILITY = "blueprint_unlua_bind_v1";
 var BLUEPRINT_DELETE_NODES_CAPABILITY = "blueprint_delete_nodes_v1";
+var WIDGET_SET_VARIABLE_CAPABILITY = "widget_set_variable_v1";
+var WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY = "widget_animation_playback_range_v1";
 var MAX_DELETE_NODES = 256;
 var UNLUA_MODULE_MAX_LENGTH = 256;
 var UNLUA_MODULE_PATTERN = "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$";
@@ -19078,14 +19080,15 @@ var fail2 = (message) => {
 };
 var unluaModulePattern = new RegExp(UNLUA_MODULE_PATTERN);
 var unluaModule = (value2) => typeof value2 === "string" && value2.length <= UNLUA_MODULE_MAX_LENGTH && unluaModulePattern.test(value2);
-var exportsByOperation = Object.freeze({ add_variable: "variable", add_function: "graph", add_getter: "node", add_call: "node", connect: null, delete_nodes: null, widget_add: "widget", widget_detach: null, widget_slot_add: "widget", widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: "component", unlua_bind: null });
+var exportsByOperation = Object.freeze({ add_variable: "variable", add_function: "graph", add_getter: "node", add_call: "node", connect: null, delete_nodes: null, widget_add: "widget", widget_detach: null, widget_slot_add: "widget", widget_slot_clear: null, widget_set_variable: null, widget_animation_playback_range: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: "component", unlua_bind: null });
 function selector(value2, kind, previous) {
-  if (!exact3(value2, [], kind === "widget" ? ["name", "path", "$ref"] : ["name", "guid", "$ref"])) return false;
+  const allowed = kind === "widget_animation" ? ["name", "path"] : kind === "widget" ? ["name", "path", "$ref"] : ["name", "guid", "$ref"];
+  if (!exact3(value2, [], allowed)) return false;
   const keys2 = Object.keys(value2);
   if (keys2.length !== 1) return false;
   if (keys2[0] === "name") return name(value2.name);
   if (keys2[0] === "guid") return guid3(value2.guid);
-  if (keys2[0] === "path") return kind === "widget" && typeof value2.path === "string" && value2.path.length <= 1024 && value2.path.trim() === value2.path && !/[\x00-\x1f\x7f-\x9f]/.test(value2.path) && value2.path.startsWith("/Game/") && value2.path.includes(":");
+  if (keys2[0] === "path") return (kind === "widget" || kind === "widget_animation") && typeof value2.path === "string" && value2.path.length <= 1024 && value2.path.trim() === value2.path && !/[\x00-\x1f\x7f-\x9f]/.test(value2.path) && value2.path.startsWith("/Game/") && value2.path.includes(":");
   return exact3(value2.$ref, ["opId", "field"]) && identifier2(value2.$ref.opId) && value2.$ref.field === kind && previous.get(value2.$ref.opId) === kind;
 }
 function parseGraphSelector(input) {
@@ -19114,6 +19117,15 @@ function pin2(value2, previous) {
   return exact3(value2, ["node", "name", "direction"]) && selector(value2.node, "node", previous) && name(value2.name) && ["input", "output"].includes(value2.direction);
 }
 var margin = (value2) => exact3(value2, ["left", "top", "right", "bottom"]) && Object.values(value2).every((n) => typeof n === "number" && Number.isFinite(n) && Number.isFinite(Math.fround(n)));
+var int32 = (value2) => Number.isInteger(value2) && value2 >= -2147483648 && value2 <= 2147483647;
+var frameBound = (value2, allowOpen) => {
+  if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return false;
+  if (value2.type === "open") return allowOpen && exact3(value2, ["type"]);
+  return ["inclusive", "exclusive"].includes(value2.type) && exact3(value2, ["type", "frame"]) && int32(value2.frame);
+};
+var frameRange = (value2, allowOpen) => exact3(value2, ["lower", "upper"]) && frameBound(value2.lower, allowOpen) && frameBound(value2.upper, allowOpen) && (allowOpen || value2.lower.type === "inclusive" && value2.upper.type === "exclusive" && value2.lower.frame < value2.upper.frame);
+var sameFrameBound = (a, b) => a.type === b.type && (a.type === "open" || a.frame === b.frame);
+var sameFrameRange = (a, b) => sameFrameBound(a.lower, b.lower) && sameFrameBound(a.upper, b.upper);
 function componentScalar(value2) {
   if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return false;
   if (value2.type === "enum") return exact3(value2, ["type", "enumPath", "value"]) && typeof value2.enumPath === "string" && value2.enumPath.length > 0 && value2.enumPath.length <= 1024 && value2.enumPath.trim() === value2.enumPath && !/[\x00-\x1f\x7f-\x9f]/.test(value2.enumPath) && value2.enumPath.startsWith("/") && name(value2.value);
@@ -19136,6 +19148,8 @@ var cases = {
   widget_detach: (item, previous) => exact3(item, ["opId", "op", "widget"], ["expectedParent"]) && selector(item.widget, "widget", previous) && (item.expectedParent === void 0 || selector(item.expectedParent, "widget", previous)),
   widget_slot_add: (item, previous) => exact3(item, ["opId", "op", "host", "slot", "name", "class"], ["expectedContent"]) && selector(item.host, "widget", previous) && name(item.slot) && name(item.name) && item.name.length <= 100 && typeof item.class === "string" && item.class.length > 0 && item.class.length <= 1024 && item.class.trim() === item.class && !/[\x00-\x1f\x7f-\x9f]/.test(item.class) && item.class.startsWith("/") && (item.expectedContent === void 0 || selector(item.expectedContent, "widget", previous)),
   widget_slot_clear: (item, previous) => exact3(item, ["opId", "op", "host", "slot", "expectedContent"]) && selector(item.host, "widget", previous) && name(item.slot) && selector(item.expectedContent, "widget", previous),
+  widget_set_variable: (item, previous) => exact3(item, ["opId", "op", "widget", "expected", "value"]) && selector(item.widget, "widget", previous) && typeof item.expected === "boolean" && typeof item.value === "boolean" && item.expected !== item.value,
+  widget_animation_playback_range: (item, previous) => exact3(item, ["opId", "op", "animation", "expected", "value"]) && selector(item.animation, "widget_animation", previous) && frameRange(item.expected, true) && frameRange(item.value, false) && !sameFrameRange(item.expected, item.value),
   component_set: (item, previous) => exact3(item, ["opId", "op", "component", "property", "expected", "value"]) && selector(item.component, "component", previous) && !Object.hasOwn(item.component, "name") && name(item.property) && componentScalar(item.expected) && componentScalar(item.value) && item.expected.type === item.value.type && item.expected.enumPath === item.value.enumPath,
   component_add: (item, previous) => exact3(item, ["opId", "op", "name", "class"], ["parent"]) && name(item.name) && item.name.length <= 100 && typeof item.class === "string" && item.class.length > 0 && item.class.length <= 1024 && item.class.trim() === item.class && !/[\x00-\x1f\x7f-\x9f]/.test(item.class) && item.class.startsWith("/") && (item.parent === void 0 || selector(item.parent, "component", previous) && !Object.hasOwn(item.parent, "name")),
   widget_slot_padding: (item, previous) => exact3(item, ["opId", "op", "widget", "expectedParent", "expected", "value"]) && selector(item.widget, "widget", previous) && selector(item.expectedParent, "widget", previous) && margin(item.expected) && margin(item.value),
@@ -19178,19 +19192,21 @@ function parseEditBatch(input) {
     if (!identifier2(item?.opId)) fail2(`invalid edit operation or reference at ${at}. Use a unique ASCII identifier for opId`);
     if (previous.has(item.opId)) fail2(`invalid edit operation or reference at ${at}. Duplicate opId ${item.opId}`);
     if (typeof item.op !== "string" || !Object.hasOwn(cases, item.op)) fail2(`invalid edit operation or reference at ${at}. Discover editAction=batch for supported operations`);
-    if (batch.compileAfter === false && (item.op === "delete_nodes" || item.op === "widget_slot_add" || item.op === "widget_slot_clear")) fail2(`invalid edit operation or reference at ${at}. ${item.op} requires compileAfter=true`);
+    if (batch.compileAfter === false && (item.op === "delete_nodes" || item.op === "widget_slot_add" || item.op === "widget_slot_clear" || item.op === "widget_set_variable" || item.op === "widget_animation_playback_range")) fail2(`invalid edit operation or reference at ${at}. ${item.op} requires compileAfter=true`);
     if (!cases[item.op](item, previous)) fail2(`invalid edit operation or reference at ${at}. Discover editAction=batch, op=${item.op} and check references to earlier operations`);
     previous.set(item.opId, exportsByOperation[item.op]);
   }
   return Object.freeze({ expectedDirty: batch.expectedDirty, compileAfter: batch.compileAfter ?? true, operations: batch.operations });
 }
 function batchEffects(batch) {
-  return Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, widgetCreationCallbacks: batch.operations.some((item) => item.op === "widget_add" || item.op === "widget_slot_add"), implicitStructuralCompile: batch.operations.some((item) => item.op === "delete_nodes" || item.op === "add_variable" || item.op === "add_function" || item.op === "widget_add" || item.op === "widget_detach" || item.op === "widget_slot_add" || item.op === "widget_slot_clear" || item.op === "widget_move" || item.op === "component_add" || item.op === "unlua_bind"), explicitCompile: batch.compileAfter, save: false });
+  return Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, widgetCreationCallbacks: batch.operations.some((item) => item.op === "widget_add" || item.op === "widget_slot_add"), implicitStructuralCompile: batch.operations.some((item) => item.op === "delete_nodes" || item.op === "add_variable" || item.op === "add_function" || item.op === "widget_add" || item.op === "widget_detach" || item.op === "widget_slot_add" || item.op === "widget_slot_clear" || item.op === "widget_set_variable" || item.op === "widget_move" || item.op === "component_add" || item.op === "unlua_bind"), explicitCompile: batch.compileAfter, save: false });
 }
 function blueprintBatchCapabilities(batch) {
   const capabilities = [OPERATION_CAPABILITIES.blueprint_batch];
   if (batch.operations.some((item) => item.op === "unlua_bind")) capabilities.push(BLUEPRINT_UNLUA_BIND_CAPABILITY);
   if (batch.operations.some((item) => item.op === "delete_nodes")) capabilities.push(BLUEPRINT_DELETE_NODES_CAPABILITY);
+  if (batch.operations.some((item) => item.op === "widget_set_variable")) capabilities.push(WIDGET_SET_VARIABLE_CAPABILITY);
+  if (batch.operations.some((item) => item.op === "widget_animation_playback_range")) capabilities.push(WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY);
   return capabilities;
 }
 
@@ -20151,7 +20167,7 @@ function assertDataStructureReceipt(value2, request) {
 }
 
 // tools/ue427/src/blueprint/blueprint-batch-receipt.mjs
-var kinds = Object.freeze({ add_variable: "variable", add_function: "graph", add_getter: "node", add_call: "node", connect: null, delete_nodes: null, widget_add: "widget", widget_detach: null, widget_slot_add: "widget", widget_slot_clear: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: "component", unlua_bind: null });
+var kinds = Object.freeze({ add_variable: "variable", add_function: "graph", add_getter: "node", add_call: "node", connect: null, delete_nodes: null, widget_add: "widget", widget_detach: null, widget_slot_add: "widget", widget_slot_clear: null, widget_set_variable: null, widget_animation_playback_range: null, widget_move: null, widget_slot_padding: null, component_set: null, component_add: "component", unlua_bind: null });
 var guid10 = (value2) => typeof value2 === "string" && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value2) && /[1-9a-f]/i.test(value2);
 var optionalGuid = (value2) => value2 === "" || guid10(value2);
 var normGuid = (value2) => value2.replace(/-/g, "").toUpperCase();
@@ -20185,9 +20201,9 @@ function buildProjection2(ops, results) {
   }
   const projected = [];
   const keys2 = [];
-  const pushKey = (op, key4, extraDropKey = "") => {
+  const pushKey = (op, key4, extraDropKey = "", extraDropKey2 = "") => {
     for (let j = keys2.length - 1; j >= 0; j--) {
-      if (keys2[j] === key4 || extraDropKey && keys2[j] === extraDropKey) {
+      if (keys2[j] === key4 || extraDropKey && keys2[j] === extraDropKey || extraDropKey2 && keys2[j] === extraDropKey2) {
         keys2.splice(j, 1);
         projected.splice(j, 1);
       }
@@ -20205,10 +20221,12 @@ function buildProjection2(ops, results) {
     else if (op.op === "widget_add") pushKey(op, "widget|id:" + id);
     else if (op.op === "widget_detach") {
       const wKey = selectorKey(op.widget, "widget", completed);
-      pushKey(op, "widget|" + wKey, "widget_padding|" + wKey);
+      pushKey(op, "widget|" + wKey, "widget_padding|" + wKey, "widget_variable|" + wKey);
     } else if (op.op === "widget_move") pushKey(op, "widget|" + selectorKey(op.widget, "widget", completed));
     else if (op.op === "widget_slot_add" || op.op === "widget_slot_clear") pushKey(op, "widget_slot|" + selectorKey(op.host, "widget", completed) + "|" + op.slot);
     else if (op.op === "widget_slot_padding") pushKey(op, "widget_padding|" + selectorKey(op.widget, "widget", completed));
+    else if (op.op === "widget_set_variable") pushKey(op, "widget_variable|" + selectorKey(op.widget, "widget", completed));
+    else if (op.op === "widget_animation_playback_range") pushKey(op, "widget_animation_playback_range|" + selectorKey(op.animation, "widget_animation", completed));
     else if (op.op === "component_add") pushKey(op, "component|id:" + normGuid(id));
     else if (op.op === "component_set") pushKey(op, "component_set|" + selectorKey(op.component, "component", completed) + "|" + op.property);
     else if (op.op === "unlua_bind") pushKey(op, "unlua_binding");
@@ -20245,6 +20263,12 @@ function validObservationValue(v, op) {
   }
   if (op.op === "widget_slot_padding") {
     return v.kind === "widget_padding" && exactKeys4(v, ["kind", "path", "left", "top", "right", "bottom"]) && typeof v.path === "string" && finiteNum(v.left) && finiteNum(v.top) && finiteNum(v.right) && finiteNum(v.bottom);
+  }
+  if (op.op === "widget_set_variable") {
+    return v.kind === "widget_variable" && exactKeys4(v, ["kind", "path", "is_variable"]) && typeof v.path === "string" && v.path.length > 0 && typeof v.is_variable === "boolean";
+  }
+  if (op.op === "widget_animation_playback_range") {
+    return v.kind === "widget_animation_playback_range" && exactKeys4(v, ["kind", "path", "playback_range"]) && typeof v.path === "string" && v.path.length > 0 && frameRange(v.playback_range, true);
   }
   if (op.op === "component_add") {
     return v.kind === "component" && exactKeys4(v, ["kind", "guid", "name", "class_path", "parent_guid", "parent_name", "parent_owner_class", "inherited"]) && guid10(v.guid) && typeof v.name === "string" && typeof v.class_path === "string" && optionalGuid(v.parent_guid) && typeof v.parent_name === "string" && typeof v.parent_owner_class === "string" && typeof v.inherited === "boolean";
@@ -20316,6 +20340,14 @@ function validBlueprintPinType(t) {
 // tools/ue427/src/blueprint/blueprint-structure-receipt.mjs
 var guid11 = (value2) => typeof value2 === "string" && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value2);
 var text11 = (value2) => typeof value2 === "string";
+var int322 = (value2) => Number.isInteger(value2) && value2 >= -2147483648 && value2 <= 2147483647;
+var frameRate = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) && Object.keys(value2).length === 2 && int322(value2.numerator) && int322(value2.denominator);
+var frameBound2 = (value2) => {
+  if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return false;
+  if (value2.type === "open") return Object.keys(value2).length === 1;
+  return ["inclusive", "exclusive"].includes(value2.type) && Object.keys(value2).length === 2 && int322(value2.frame);
+};
+var frameRange2 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) && Object.keys(value2).length === 2 && frameBound2(value2.lower) && frameBound2(value2.upper);
 function componentScalar2(value2) {
   if (!value2 || typeof value2 !== "object") return false;
   if (value2.type === "bool") return typeof value2.value === "boolean";
@@ -20338,6 +20370,7 @@ function assertBlueprintStructureReceipt(value2, request) {
     if (!text11(value2.blueprint_object_path) || !value2.blueprint_object_path.startsWith("/")) throw new Error("invalid LevelScriptBlueprint object path");
   } else if (value2.blueprint_object_path !== void 0) throw new Error("unexpected blueprint_object_path");
   let widgetComplete = true;
+  let animationsComplete = true;
   if (value2.asset_kind === "widget_blueprint") {
     const tree2 = value2.widget_tree, flags = ["invalid", "cycle", "ownership_conflict", "budget_exhausted", "unsupported_named_host"];
     if (!tree2 || tree2.scope !== "reachable_from_root" || !text11(tree2.root) || !flags.every((key4) => typeof tree2[key4] === "boolean") || tree2.complete_for_scope !== !flags.some((key4) => tree2[key4]) || !Number.isInteger(tree2.shared_edges) || tree2.shared_edges < 0 || tree2.shared_edges > 2048 || !Array.isArray(tree2.widgets) || tree2.widgets.length > 1024 || !Array.isArray(tree2.edges) || tree2.edges.length > 2048) throw new Error("invalid WidgetTree inventory");
@@ -20363,7 +20396,25 @@ function assertBlueprintStructureReceipt(value2, request) {
     }
     if (tree2.complete_for_scope && (tree2.root ? !paths.has(tree2.root) : paths.size !== 0)) throw new Error("invalid WidgetTree root");
     widgetComplete = tree2.complete_for_scope;
-  } else if (value2.widget_tree !== void 0) throw new Error("unexpected WidgetTree inventory");
+    const anims = value2.widget_animations;
+    if (anims === void 0) {
+      if (value2.build_id === BUILD_ID) throw new Error("missing WidgetAnimation inventory");
+    } else {
+      const animFlags = ["invalid", "budget_exhausted"];
+      if (!anims || typeof anims !== "object" || Array.isArray(anims) || anims.scope !== "authored_widget_animations" || !animFlags.every((key4) => typeof anims[key4] === "boolean") || anims.complete_for_scope !== !animFlags.some((key4) => anims[key4]) || !Array.isArray(anims.animations) || anims.animations.length > 256) throw new Error("invalid WidgetAnimation inventory");
+      const animPaths = /* @__PURE__ */ new Set();
+      const sceneKeys = ["movie_scene_path", "tick_resolution", "display_rate", "playback_range_locked", "read_only", "playback_range", "keyframe_range"];
+      for (const item of anims.animations) {
+        if (!item || typeof item !== "object" || Array.isArray(item) || !text11(item.name) || !item.name || !text11(item.path) || !item.path || typeof item.movie_scene_available !== "boolean" || animPaths.has(item.path)) throw new Error("invalid WidgetAnimation entry");
+        animPaths.add(item.path);
+        if (item.movie_scene_available) {
+          if (!text11(item.movie_scene_path) || !item.movie_scene_path || !frameRate(item.tick_resolution) || !frameRate(item.display_rate) || typeof item.playback_range_locked !== "boolean" || typeof item.read_only !== "boolean" || !frameRange2(item.playback_range)) throw new Error("invalid WidgetAnimation MovieScene");
+          if (item.keyframe_range !== void 0 && (!item.keyframe_range || typeof item.keyframe_range !== "object" || Array.isArray(item.keyframe_range) || Object.keys(item.keyframe_range).length !== 2 || !int322(item.keyframe_range.min_frame) || !int322(item.keyframe_range.max_frame) || item.keyframe_range.min_frame > item.keyframe_range.max_frame)) throw new Error("invalid WidgetAnimation keyframe_range");
+        } else if (sceneKeys.some((key4) => item[key4] !== void 0)) throw new Error("unexpected WidgetAnimation MovieScene fields");
+      }
+      animationsComplete = anims.complete_for_scope;
+    }
+  } else if (value2.widget_tree !== void 0 || value2.widget_animations !== void 0) throw new Error("unexpected WidgetTree inventory");
   let componentsComplete = true;
   if (value2.asset_kind === "blueprint") {
     const templates = value2.component_templates, flags = ["invalid", "cycle", "budget_exhausted"];
@@ -20384,7 +20435,7 @@ function assertBlueprintStructureReceipt(value2, request) {
     }
     componentsComplete = templates.complete_for_scope;
   } else if (value2.component_templates !== void 0) throw new Error("unexpected component template inventory");
-  const complete = !value2.truncated && !o.graph_cycle && !o.graph_budget && !o.invalid_graphs && !o.invalid_nodes && !o.invalid_pins && !o.invalid_links && widgetComplete && componentsComplete;
+  const complete = !value2.truncated && !o.graph_cycle && !o.graph_budget && !o.invalid_graphs && !o.invalid_nodes && !o.invalid_pins && !o.invalid_links && widgetComplete && animationsComplete && componentsComplete;
   if (value2.parent_class !== void 0 && !text11(value2.parent_class) || value2.scope !== "authored_blueprint_structure" || typeof value2.dirty !== "boolean" || typeof value2.truncated !== "boolean" || value2.complete_for_scope !== complete || !Array.isArray(value2.variables) || value2.variables.length > 128 || !Array.isArray(value2.graphs) || value2.graphs.length > 64) throw new Error("invalid Blueprint structure receipt");
   for (const item of value2.variables) {
     const t = item?.type;
@@ -21161,7 +21212,7 @@ var PAYLOAD_VALIDATORS = {
     };
     const exact9 = (item, keys2) => isObject5(item) && Object.keys(item).length === keys2.length && keys2.every((key4) => Object.hasOwn(item, key4));
     const uint = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
-    const int32 = (n) => Number.isInteger(n) && n >= -2147483648 && n <= 2147483647;
+    const int324 = (n) => Number.isInteger(n) && n >= -2147483648 && n <= 2147483647;
     const flags = ["enable_collision", "cast_shadow", "visible_in_ray_tracing", "force_opaque"];
     const mesh = value2.static_mesh;
     if (value2.asset_kind !== "static_mesh" || value2.scope !== "static-mesh-material-slots-authored-section-map-and-existing-render-lod-sections" || !isText(value2.asset_class) || typeof value2.dirty !== "boolean" || !exact9(mesh, ["materials", "section_info_map", "render_data"]) || !Array.isArray(mesh.materials) || !Array.isArray(mesh.section_info_map) || !exact9(mesh.render_data, ["state", "lods"]) || !Array.isArray(mesh.render_data.lods) || !["available", "unavailable"].includes(mesh.render_data.state) || value2.complete_for_scope !== (mesh.render_data.state === "available") || mesh.render_data.state === "unavailable" && mesh.render_data.lods.length !== 0) fail11();
@@ -21171,14 +21222,14 @@ var PAYLOAD_VALIDATORS = {
     const entries = /* @__PURE__ */ new Map();
     let previous = -1;
     for (const entry2 of mesh.section_info_map) {
-      if (!exact9(entry2, ["key", "lod_index", "section_index", "material_index", ...flags]) || !uint(entry2.key, 4294967295) || entry2.key <= previous || !uint(entry2.lod_index, 65535) || !uint(entry2.section_index, 65535) || entry2.key !== entry2.lod_index * 65536 + entry2.section_index || !int32(entry2.material_index) || flags.some((key4) => typeof entry2[key4] !== "boolean")) fail11();
+      if (!exact9(entry2, ["key", "lod_index", "section_index", "material_index", ...flags]) || !uint(entry2.key, 4294967295) || entry2.key <= previous || !uint(entry2.lod_index, 65535) || !uint(entry2.section_index, 65535) || entry2.key !== entry2.lod_index * 65536 + entry2.section_index || !int324(entry2.material_index) || flags.some((key4) => typeof entry2[key4] !== "boolean")) fail11();
       entries.set(entry2.key, entry2);
       previous = entry2.key;
     }
     for (const [lodIndex, lod] of mesh.render_data.lods.entries()) {
       if (!exact9(lod, ["lod_index", "sections"]) || lod.lod_index !== lodIndex || !uint(lod.lod_index, 2147483647) || !Array.isArray(lod.sections)) fail11();
       for (const [sectionIndex, section] of lod.sections.entries()) {
-        if (!exact9(section, ["section_index", "material_index", "first_index", "num_triangles", "min_vertex_index", "max_vertex_index", ...flags, "material_slot_valid", "authored_entry_key"]) || section.section_index !== sectionIndex || !uint(section.section_index, 2147483647) || !int32(section.material_index) || !["first_index", "num_triangles", "min_vertex_index", "max_vertex_index"].every((key5) => uint(section[key5], 4294967295)) || flags.some((key5) => typeof section[key5] !== "boolean") || section.material_slot_valid !== (section.material_index >= 0 && section.material_index < mesh.materials.length)) fail11();
+        if (!exact9(section, ["section_index", "material_index", "first_index", "num_triangles", "min_vertex_index", "max_vertex_index", ...flags, "material_slot_valid", "authored_entry_key"]) || section.section_index !== sectionIndex || !uint(section.section_index, 2147483647) || !int324(section.material_index) || !["first_index", "num_triangles", "min_vertex_index", "max_vertex_index"].every((key5) => uint(section[key5], 4294967295)) || flags.some((key5) => typeof section[key5] !== "boolean") || section.material_slot_valid !== (section.material_index >= 0 && section.material_index < mesh.materials.length)) fail11();
         const key4 = lodIndex <= 65535 && sectionIndex <= 65535 ? lodIndex * 65536 + sectionIndex : null;
         if (section.authored_entry_key !== (entries.has(key4) ? key4 : null)) fail11();
       }
@@ -24283,6 +24334,14 @@ var deletionGuid = { type: "string", pattern: "^(?=.*[1-9a-fA-F])(?:[a-fA-F0-9]{
 var reference = (field2) => object13({ $ref: object13({ opId, field: { type: "string", enum: [field2] } }, ["opId", "field"]) }, ["$ref"]);
 var selector2 = (field2) => ({ oneOf: [object13({ name: text15 }, ["name"]), object13({ guid: text15 }, ["guid"]), reference(field2)] });
 var widgetSelector = { oneOf: [object13({ name: text15 }, ["name"]), object13({ path: { ...text15, maxLength: 1024 } }, ["path"]), reference("widget")] };
+var widgetAnimationSelector = { oneOf: [object13({ name: text15 }, ["name"]), object13({ path: { ...text15, maxLength: 1024 } }, ["path"])] };
+var int323 = { type: "integer", minimum: -2147483648, maximum: 2147483647 };
+var closedFrameBound = object13({ type: { type: "string", enum: ["inclusive", "exclusive"] }, frame: int323 }, ["type", "frame"]);
+var inclusiveFrameBound = object13({ type: { type: "string", enum: ["inclusive"] }, frame: int323 }, ["type", "frame"]);
+var exclusiveFrameBound = object13({ type: { type: "string", enum: ["exclusive"] }, frame: int323 }, ["type", "frame"]);
+var expectedFrameBound = { oneOf: [object13({ type: { type: "string", enum: ["open"] } }, ["type"]), closedFrameBound] };
+var expectedFrameRange = object13({ lower: expectedFrameBound, upper: expectedFrameBound }, ["lower", "upper"]);
+var valueFrameRange = object13({ lower: inclusiveFrameBound, upper: exclusiveFrameBound }, ["lower", "upper"]);
 var margin2 = object13({ left: { type: "number" }, top: { type: "number" }, right: { type: "number" }, bottom: { type: "number" } }, ["left", "top", "right", "bottom"]);
 var componentSelector = { oneOf: [object13({ guid: text15 }, ["guid"]), reference("component")] };
 var pin3 = object13({ node: selector2("node"), name: text15, direction: { type: "string", enum: ["input", "output"] } }, ["node", "name", "direction"]);
@@ -24338,6 +24397,8 @@ var batchSchema = object13({
     object13({ ...common("widget_detach"), widget: widgetSelector, expectedParent: widgetSelector }, ["opId", "op", "widget"]),
     object13({ ...common("widget_slot_add"), host: widgetSelector, slot: text15, name: creationName, class: { ...text15, maxLength: 1024 }, expectedContent: widgetSelector }, ["opId", "op", "host", "slot", "name", "class"]),
     object13({ ...common("widget_slot_clear"), host: widgetSelector, slot: text15, expectedContent: widgetSelector }, ["opId", "op", "host", "slot", "expectedContent"]),
+    object13({ ...common("widget_set_variable"), widget: widgetSelector, expected: { type: "boolean" }, value: { type: "boolean", description: "Distinct from expected. Clearing rejects Blueprint variable/binding references. Requires compileAfter=true." } }, ["opId", "op", "widget", "expected", "value"]),
+    object13({ ...common("widget_animation_playback_range"), animation: widgetAnimationSelector, expected: expectedFrameRange, value: { ...valueFrameRange, description: "Canonical [inclusive, exclusive) range with lower.frame < upper.frame, distinct from expected. Requires compileAfter=true and unlocked MovieScene." } }, ["opId", "op", "animation", "expected", "value"]),
     object13({ ...common("component_set"), component: componentSelector, property: text15, expected: scalar3, value: scalar3 }, ["opId", "op", "component", "property", "expected", "value"]),
     object13({ ...common("component_add"), name: creationName, class: { ...text15, maxLength: 1024 }, parent: componentSelector }, ["opId", "op", "name", "class"]),
     object13({ ...common("widget_slot_padding"), widget: widgetSelector, expectedParent: widgetSelector, expected: margin2, value: margin2 }, ["opId", "op", "widget", "expectedParent", "expected", "value"]),
@@ -28614,6 +28675,7 @@ function blueprintStructure(args, report, source2, historical) {
     variables,
     graphs,
     widget_tree,
+    widget_animations,
     component_templates
   } = report;
   const identity2 = { project: project2, asset, session, build, requestId };
@@ -28631,7 +28693,7 @@ function blueprintStructure(args, report, source2, historical) {
     truncated,
     complete_for_scope
   };
-  const payload = { ...summary, variables, graphs, widget_tree, component_templates };
+  const payload = { ...summary, variables, graphs, widget_tree, widget_animations, component_templates };
   const result = {
     content: args.content,
     status: "ok",
@@ -28653,13 +28715,14 @@ function blueprintStructure(args, report, source2, historical) {
   }
   if (bytes5(result) <= args.maxOutputBytes) return result;
   result.output.complete = false;
-  result.output.omissions.push({ state: "omitted", reason: "output_budget", fields: ["graphs", "variables", "widget_tree", "component_templates"] });
+  result.output.omissions.push({ state: "omitted", reason: "output_budget", fields: ["graphs", "variables", "widget_tree", "widget_animations", "component_templates"] });
   result.facts[args.content] = summary;
   const collections = { "/variables": variables.length, "/graphs": graphs.length };
   if (widget_tree) {
     collections["/widget_tree/widgets"] = widget_tree.widgets.length;
     collections["/widget_tree/edges"] = widget_tree.edges.length;
   }
+  if (widget_animations) collections["/widget_animations/animations"] = widget_animations.animations.length;
   if (component_templates) collections["/component_templates/nodes"] = component_templates.nodes.length;
   result.recovery = { automaticRetry: false, nextAction: "Pass source unchanged with projection {pointer,offset,limit}. Use an array path below, or append /0/pins to a nodes path for one node. Reduce limit for large records.", collections };
   result.graphIndex = graphs.map(({ name: name7, guid: guid19, nodes }, i) => ({ name: name7, guid: guid19, count: nodes.length, pointer: `/graphs/${i}/nodes` }));

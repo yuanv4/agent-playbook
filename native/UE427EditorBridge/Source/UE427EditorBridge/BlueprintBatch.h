@@ -21,10 +21,14 @@ struct FBatchWidgetSlotAdd { FBatchSelector Host, ExpectedContent; FString Slot,
 struct FBatchWidgetSlotClear { FBatchSelector Host, ExpectedContent; FString Slot; };
 struct FBatchWidgetMove { FBatchSelector Widget, ExpectedParent, Parent; int32 Index = 0; };
 struct FBatchWidgetPadding { FBatchSelector Widget, ExpectedParent; FMargin Expected, Value; };
+struct FBatchFrameBound { enum class EKind { Open, Inclusive, Exclusive } Kind = EKind::Inclusive; int32 Frame = 0; };
+struct FBatchFrameRange { FBatchFrameBound Lower, Upper; };
+struct FBatchWidgetSetVariable { FBatchSelector Widget; bool bExpected = false, bValue = false; };
+struct FBatchWidgetAnimationPlaybackRange { FBatchSelector Animation; FBatchFrameRange Expected, Value; };
 struct FBatchComponentSet { FBatchSelector Component; FString Property; FComponentScalar Expected, Value; };
 struct FBatchComponentAdd { FString Name, ClassPath; FBatchSelector Parent; bool bHasParent = false; };
 struct FBatchUnLuaBind { FString ExpectedModule, Module; };
-using FBatchOperationData = TVariant<FAddBatchVariable, FAddBatchFunction, FAddBatchGetter, FAddBatchCall, FBatchConnect, FBatchDeleteNodes, FBatchWidgetAdd, FBatchWidgetDetach, FBatchWidgetSlotAdd, FBatchWidgetSlotClear, FBatchWidgetMove, FBatchComponentSet, FBatchComponentAdd, FBatchWidgetPadding, FBatchUnLuaBind>;
+using FBatchOperationData = TVariant<FAddBatchVariable, FAddBatchFunction, FAddBatchGetter, FAddBatchCall, FBatchConnect, FBatchDeleteNodes, FBatchWidgetAdd, FBatchWidgetDetach, FBatchWidgetSlotAdd, FBatchWidgetSlotClear, FBatchWidgetMove, FBatchComponentSet, FBatchComponentAdd, FBatchWidgetPadding, FBatchUnLuaBind, FBatchWidgetSetVariable, FBatchWidgetAnimationPlaybackRange>;
 struct FBatchOperation { FString OpId; FBatchOperationData Data; };
 struct FEditBatch { bool bExpectedDirty = false, bCompileAfter = true; TArray<FBatchOperation> Operations; };
 struct FOperationResult { FString OpId, Status = TEXT("not_executed"), Error, IdentityKind, Identity; bool bMutationAttempted = false, bDependencyLoadAttempted = false; };

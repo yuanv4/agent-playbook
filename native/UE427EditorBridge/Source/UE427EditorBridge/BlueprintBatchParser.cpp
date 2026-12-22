@@ -48,7 +48,8 @@ bool Selector(const TSharedPtr<FJsonObject>& Obj, const FString& Expected, const
     if (!Obj.IsValid() || Obj->Values.Num() != 1) return false;
     FString Value;
     if (Obj->TryGetStringField(TEXT("name"), Value) && Text(Value)) { Out.Kind = FBatchSelector::EKind::Name; Out.Value = Value; return true; }
-    if (Expected == TEXT("widget") && Obj->TryGetStringField(TEXT("path"), Value) && Text(Value, 1024) && Value.StartsWith(TEXT("/Game/")) && Value.Contains(TEXT(":"))) { Out.Kind = FBatchSelector::EKind::Path; Out.Value = Value; return true; }
+    if ((Expected == TEXT("widget") || Expected == TEXT("widget_animation")) && Obj->TryGetStringField(TEXT("path"), Value) && Text(Value, 1024) && Value.StartsWith(TEXT("/Game/")) && Value.Contains(TEXT(":"))) { Out.Kind = FBatchSelector::EKind::Path; Out.Value = Value; return true; }
+    if (Expected == TEXT("widget_animation")) return false;
     FGuid Guid;
     if (Expected != TEXT("widget") && Obj->TryGetStringField(TEXT("guid"), Value) && FGuid::Parse(Value, Guid) && Guid.IsValid()) { Out.Kind = FBatchSelector::EKind::Guid; Out.Value = Guid.ToString(); return true; }
     TSharedPtr<FJsonObject> Ref;
@@ -84,6 +85,44 @@ bool Margin(const TSharedPtr<FJsonObject>& Obj, FMargin& Out)
     for (int32 I = 0; I < 4; ++I) if (!Obj->TryGetNumberField(Keys[I], Values[I]) || !FMath::IsFinite(Values[I]) || !FMath::IsFinite(float(Values[I]))) return false;
     Out = FMargin(float(Values[0]), float(Values[1]), float(Values[2]), float(Values[3])); return true;
 }
+bool FrameBound(const TSharedPtr<FJsonObject>& Obj, FBatchFrameBound& Out, bool bAllowOpen)
+{
+    if (!Obj.IsValid() || !Obj->HasTypedField<EJson::String>(TEXT("type"))) return false;
+    FString Type; Obj->TryGetStringField(TEXT("type"), Type);
+    if (Type == TEXT("open"))
+    {
+        if (!bAllowOpen || !Fields(Obj, {TEXT("type")})) return false;
+        Out.Kind = FBatchFrameBound::EKind::Open; Out.Frame = 0; return true;
+    }
+    if (Type == TEXT("inclusive")) Out.Kind = FBatchFrameBound::EKind::Inclusive;
+    else if (Type == TEXT("exclusive")) Out.Kind = FBatchFrameBound::EKind::Exclusive;
+    else return false;
+    double Frame = 0;
+    if (!Fields(Obj, {TEXT("type"), TEXT("frame")}) || !Obj->HasTypedField<EJson::Number>(TEXT("frame"))
+        || !Obj->TryGetNumberField(TEXT("frame"), Frame) || !FMath::IsFinite(Frame)
+        || Frame < double(MIN_int32) || Frame > double(MAX_int32) || FMath::FloorToDouble(Frame) != Frame) return false;
+    Out.Frame = static_cast<int32>(Frame);
+    return true;
+}
+bool FrameRange(const TSharedPtr<FJsonObject>& Obj, FBatchFrameRange& Out, bool bAllowOpen)
+{
+    TSharedPtr<FJsonObject> Lower, Upper;
+    if (!Fields(Obj, {TEXT("lower"), TEXT("upper")}) || !Object(Obj, TEXT("lower"), Lower) || !Object(Obj, TEXT("upper"), Upper)
+        || !FrameBound(Lower, Out.Lower, bAllowOpen) || !FrameBound(Upper, Out.Upper, bAllowOpen)) return false;
+    if (!bAllowOpen)
+    {
+        if (Out.Lower.Kind != FBatchFrameBound::EKind::Inclusive || Out.Upper.Kind != FBatchFrameBound::EKind::Exclusive || Out.Lower.Frame >= Out.Upper.Frame) return false;
+    }
+    return true;
+}
+bool SameFrameBound(const FBatchFrameBound& A, const FBatchFrameBound& B)
+{
+    return A.Kind == B.Kind && (A.Kind == FBatchFrameBound::EKind::Open || A.Frame == B.Frame);
+}
+bool SameFrameRange(const FBatchFrameRange& A, const FBatchFrameRange& B)
+{
+    return SameFrameBound(A.Lower, B.Lower) && SameFrameBound(A.Upper, B.Upper);
+}
 bool Scalar(const TSharedPtr<FJsonObject>& Obj, FComponentScalar& Out)
 {
     if (!Obj.IsValid() || !Obj->TryGetStringField(TEXT("type"), Out.Type)) return false;
@@ -112,6 +151,7 @@ bool ParseBlueprintBatch(const TSharedRef<FJsonObject>& Input, FEditBatch& Out, 
 {
     using namespace BlueprintBatchParsing;
     Error = TEXT("invalid_edit_batch");
+    Out = FEditBatch();
     TSharedPtr<FJsonObject> Root = Input;
     const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
     if (!Fields(Root, {TEXT("expectedDirty"), TEXT("operations")}, {TEXT("compileAfter")}) || !Root->TryGetBoolField(TEXT("expectedDirty"), Out.bExpectedDirty) || !OptionalBool(Root, TEXT("compileAfter"), Out.bCompileAfter) || !Root->TryGetArrayField(TEXT("operations"), Values) || !Values || Values->Num() < 1 || Values->Num() > 64) return false;
@@ -197,6 +237,22 @@ bool ParseBlueprintBatch(const TSharedRef<FJsonObject>& Input, FEditBatch& Out, 
             FBatchWidgetSlotClear Data; TSharedPtr<FJsonObject> Host, Expected;
             if (!Out.bCompileAfter || !Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("host"), TEXT("slot"), TEXT("expectedContent")}) || !Object(Obj, TEXT("host"), Host) || !Selector(Host, TEXT("widget"), Previous, Data.Host) || !Obj->TryGetStringField(TEXT("slot"), Data.Slot) || !Text(Data.Slot) || !Object(Obj, TEXT("expectedContent"), Expected) || !Selector(Expected, TEXT("widget"), Previous, Data.ExpectedContent)) return false;
             Item.Data.Set<FBatchWidgetSlotClear>(MoveTemp(Data));
+        } else if (Op == TEXT("widget_set_variable")) {
+            FBatchWidgetSetVariable Data; TSharedPtr<FJsonObject> Widget;
+            if (!Out.bCompileAfter || !Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("widget"), TEXT("expected"), TEXT("value")})
+                || !Object(Obj, TEXT("widget"), Widget) || !Selector(Widget, TEXT("widget"), Previous, Data.Widget)
+                || !Obj->HasTypedField<EJson::Boolean>(TEXT("expected")) || !Obj->HasTypedField<EJson::Boolean>(TEXT("value"))
+                || !Obj->TryGetBoolField(TEXT("expected"), Data.bExpected) || !Obj->TryGetBoolField(TEXT("value"), Data.bValue)
+                || Data.bExpected == Data.bValue) return false;
+            Item.Data.Set<FBatchWidgetSetVariable>(MoveTemp(Data));
+        } else if (Op == TEXT("widget_animation_playback_range")) {
+            FBatchWidgetAnimationPlaybackRange Data; TSharedPtr<FJsonObject> Animation, Expected, ValueObject;
+            if (!Out.bCompileAfter || !Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("animation"), TEXT("expected"), TEXT("value")})
+                || !Object(Obj, TEXT("animation"), Animation) || !Selector(Animation, TEXT("widget_animation"), Previous, Data.Animation)
+                || !Object(Obj, TEXT("expected"), Expected) || !FrameRange(Expected, Data.Expected, true)
+                || !Object(Obj, TEXT("value"), ValueObject) || !FrameRange(ValueObject, Data.Value, false)
+                || SameFrameRange(Data.Expected, Data.Value)) return false;
+            Item.Data.Set<FBatchWidgetAnimationPlaybackRange>(MoveTemp(Data));
         } else if (Op == TEXT("unlua_bind")) {
             FBatchUnLuaBind Data;
             if (!Fields(Obj, {TEXT("opId"), TEXT("op"), TEXT("expectedModule"), TEXT("module")})
