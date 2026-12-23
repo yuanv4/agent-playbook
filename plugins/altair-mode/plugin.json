@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "altair-mode",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Cross-host AI engineering workbench plugin: /altair-mode workflow, /ue427 domain mode, distilled engineering skills and principles, and offline-first UE4.27 stdio MCP server.",
   "author": {
     "name": "yuanv4"
