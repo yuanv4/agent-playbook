@@ -34,6 +34,8 @@ disable-model-invocation: true
 | [验证闭环建设](playbooks/verification.md) | 缺少脚本化验证时建立或校准可复跑验证入口 | 建好后返回原任务实测 |
 | [多阶段复杂推进](playbooks/multi-phase.md) | 跨模块、无现成剧本或长周期任务的分阶段推进 | 每阶段结束落检查点 |
 
+> 涉及 Agent 技能、剧本、原则或项目规则时，按需联动 `instruction-design`：评估去留、准入与职责取舍走 `design`，已定变更走 `feature`，审查或行为保全仍沿用对应剧本；仅评估时不改文件，允许以“拒绝新增”结案，行为变更须核验原有场景与相邻反例。
+
 ## 流程与参考
 
 - [子代理工作规范](worker.md)：子代理必须遵守的红线与回报格式。
@@ -47,6 +49,6 @@ disable-model-invocation: true
 
 | 类别 | 触发场景与技能 |
 | --- | --- |
-| 自动原子技能 | 开放设计决策 `grilling`；深模块与边界 `codebase-design`；领域术语/ADR/状态图 `domain-modeling`；复杂缺陷排查 `diagnosing-bugs`；文档整理 `doc-gardening`；指令精简 `doc-ablation`；技能评测 `skill-eval`；经验沉淀 `experience-capture`；工作区洁净 `file-hygiene` |
+| 自动原子技能 | 开放设计决策 `grilling`；深模块与边界 `codebase-design`；领域术语/ADR/状态图 `domain-modeling`；复杂缺陷排查 `diagnosing-bugs`；指令设计与演进 `instruction-design`；文档整理 `doc-gardening`；指令精简 `doc-ablation`；技能评测 `skill-eval`；经验沉淀 `experience-capture`；工作区洁净 `file-hygiene` |
 | 手动原子技能 | 性能数字核验 `benchmark-checklist`；影响面验证 `blast-radius`；对抗式审查 `interrogate`；低成本回归测试 `tdd`；技术写作与去冗余 `technical-writing`；清理 Git worktree `worktree-cleanup` |
 | 按需工程原则 | `principle-boundary-discipline`、`principle-model-the-domain`、`principle-fix-root-causes`、`principle-prove-it-works`、`principle-build-the-lever`、`principle-sequence-verifiable-units`、`principle-minimize-reader-load`、`principle-make-operations-idempotent` |

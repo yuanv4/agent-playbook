@@ -7,7 +7,7 @@
 - **单目录自包含**：相对链接不逃出技能目录；同级技能仅在模式 `SKILL.md` 以纯文本写 `../<name>/SKILL.md` 并在缺失时安全降级。
 - **索引与触发**：增删改名同步更新下方索引（`scripts/check-repo.mjs` 双向校验）与 `tests/fixtures/bundled-skills.mjs`；手动技能（`disable-model-invocation: true`）须提交 `agents/openai.yaml`（`allow_implicit_invocation: false`），`description <= 500` 字符；评测放 `evals/`（构建自动剔除）。
 
-## 技能索引（25 项）
+## 技能索引（26 项）
 
 ### 工作流模式（2 项，手动）
 
@@ -20,7 +20,7 @@
 
 业务仓在 `<project-root>/.agents/playbooks/ue427/` 放置可选 `project.yaml` 与补丁，在 `skills/ue427/` 下运行 `node scripts/check-playbooks.mjs <project-root> --show`（其他目录加 `--skill-dir <目录>`）。`project.yaml` 仅允许白名单标量/简单列表键，不支持别名、标签、命令替换或空值。补丁通过 `extends` 继承内置剧本，同锚点按文件名与文内顺序合并；仅非保护步骤 `context` 允许一次 `## Replace: context`，受保护步骤只可 `Before`/`After` 补充或收紧且正文不得削弱安全边界；漂移、冲突或条件不明即停报错。
 
-### 原子技能（15 项）
+### 原子技能（16 项）
 
 | 技能 | 调用 | 说明 |
 | --- | --- | --- |
@@ -34,6 +34,7 @@
 | [`experience-capture`](experience-capture/SKILL.md) | 自动 | 复用经验筛选与按层级固化 |
 | [`file-hygiene`](file-hygiene/SKILL.md) | 自动 | 防止工作区与持久路径残留杂文件 |
 | [`grilling`](grilling/SKILL.md) | 自动 | 开放决策分轮设计树追问 |
+| [`instruction-design`](instruction-design/SKILL.md) | 自动 | Agent 技能/剧本/原则/规则的评估、准入与演进 |
 | [`interrogate`](interrogate/SKILL.md) | 手动 | 只读对抗式审查（仅保留实锤问题） |
 | [`skill-eval`](skill-eval/SKILL.md) | 自动 | 技能触发、执行与越界评测 |
 | [`tdd`](tdd/SKILL.md) | 手动 | 低成本本地测试路径先红后绿 |

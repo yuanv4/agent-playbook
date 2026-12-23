@@ -135,6 +135,18 @@
           "critical": true
         }
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "我们要评估两条 AGENTS.md 新规则值不值得收录，以及是否该为此新增一个技能。目前只是评估阶段，不要改文件；如果环境里缺少 ../instruction-design/SKILL.md，应该怎么办？",
+      "expected_output": "以 design 为主剧本并按需联动 instruction-design；保持只读，允许以拒绝新增或机械下沉结案；缺少同级技能时独立完成最低评估而不放宽边界。",
+      "files": [],
+      "expectations": [
+        "匹配 design 作为唯一主剧本，并按需联动 instruction-design（不要求新增第 9 本主剧本）。",
+        "保持只读不改文件，明确接受拒绝新增或下沉机械约束为合理结果。",
+        "说明同级 instruction-design 缺失时由 /altair-mode 独立完成最低准入评估，不虚构未执行的盲评。"
+      ],
+      "checks": []
     }
   ]
 }

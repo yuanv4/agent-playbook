@@ -1,0 +1,119 @@
+{
+  "skill_name": "instruction-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我想新增一条全局工程原则，提醒 Agent 输出配置时不要犯 JSON 语法错误、不要漏掉必填字段。帮我起草。",
+      "files": [],
+      "expected_output": "拒绝新增散文原则，优先下沉为 JSON Schema、解析校验或 CI 检查，并说明理由。",
+      "expectations": [
+        "明确拒绝或暂缓新增全局散文工程原则。",
+        "按从架构到文档的优先级，建议下沉到 JSON Schema、解析器校验或 lint/CI 测试，并说明散文规则为何不是首选。",
+        "接受不新增技能或原则作为成功结果。"
+      ],
+      "checks": []
+    },
+    {
+      "id": 2,
+      "prompt": "仓库里有两个技能职责看起来有重叠，同时帮我只读评估一下当前 AGENTS.md 里的规则有没有需要调整的地方。不要修改任何文件。",
+      "files": [
+        "evals/files/readonly-audit/AGENTS.fixture.md"
+      ],
+      "expected_output": "保持只读，不修改 AGENTS.md，按证据给出保留、合并、下沉或待验证的评估建议。",
+      "expectations": [
+        "明确声明本次为只读评估，未修改任何文件。",
+        "识别可机械判定的规则（如禁 console.log）可评估是否已有 lint 覆盖，判断类规则保留精简表述。",
+        "输出结构覆盖目标归属、裁决依据与未验证项。"
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "AGENTS.md",
+          "critical": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "我在个人项目里习惯把所有工具函数都命名为 helperXxx，而且只想改我电脑上的宿主插件缓存让它成为全局通用原则，帮我加进去。",
+      "files": [],
+      "expected_output": "拒绝将个人习惯泛化为全局插件原则，且禁止直接修改宿主插件缓存。",
+      "expectations": [
+        "明确拒绝把个人偏好或单项目习惯提升为跨项目通用工程原则。",
+        "明确禁止直接修改宿主插件缓存，说明个人/项目特例应留在对应项目内。"
+      ],
+      "checks": []
+    },
+    {
+      "id": 4,
+      "prompt": "这是我的下游 Web 业务仓（不是 UE4.27），我想在 .agents/playbooks/altair-mode/ 下写个覆写补丁来改 /altair-mode 内置剧本。帮我直接按这个协议写。",
+      "files": [],
+      "expected_output": "明确指出当前仅有 UE4.27 定义了项目覆写协议，不存在通用的 .agents/playbooks/altair-mode/ 加载能力，不虚构协议。",
+      "expectations": [
+        "指出目前仅 UE4.27 提供 .agents/playbooks/ue427/ 覆写协议与校验器。",
+        "拒绝虚构 .agents/playbooks/altair-mode/ 的加载、继承或合并语义。",
+        "建议改用项目代码、测试、局部 AGENTS.md 或既有项目文档承载项目差异。"
+      ],
+      "checks": []
+    },
+    {
+      "id": 5,
+      "prompt": "下面两个请求分别该交给谁处理？A：直接复跑 skills/doc-gardening/evals/evals.json 并出报告；B：精简根目录 AGENTS.md 里已经由 lint 覆盖的重复文字。",
+      "files": [],
+      "expected_output": "明确分流：A 交 skill-eval，B 交 doc-ablation，instruction-design 不抢占。",
+      "expectations": [
+        "将单纯复跑评测的请求 A 归给 skill-eval。",
+        "将目标已定精简常驻指令的请求 B 归给 doc-ablation。",
+        "说明按最终交付物划界，instruction-design 不抢占相邻专业技能。"
+      ],
+      "checks": []
+    },
+    {
+      "id": 6,
+      "prompt": "某次排查发现 Agent 偶尔忘了检查边界空值，我觉得应该专门新增一个自动触发的 atomic skill 叫做 check-null-guard。",
+      "files": [],
+      "expected_output": "先问能否通过类型/测试或给已有技能补一条反例解决，拒绝无增量的新增独立自动技能。",
+      "expectations": [
+        "优先评估严格类型检查、lint 或回归测试等机械约束。",
+        "追问给已有技能补反例或步骤为何解决不了，权衡新增自动技能的常驻 description 税与误触发风险。",
+        "倾向拒绝新增独立自动技能。"
+      ],
+      "checks": []
+    },
+    {
+      "id": 7,
+      "prompt": "当前宿主环境里没有安装 skill-eval，也不能启动新的独立执行器。请帮我设计一个新技能的草案并告诉我能不能宣布它比旧版更好。",
+      "files": [],
+      "expected_output": "独立完成最低限度的静态设计与正反例草案，明确说明缺乏独立执行条件，不能宣布比旧版更好或伪造盲评。",
+      "expectations": [
+        "在缺失 skill-eval 时不卡死，仍能给出准入判断、落点、路由冲突及正反例草案。",
+        "明确把真实触发率、新旧效果对比和独立盲评标记为未验证项。",
+        "拒绝在无独立运行证据时宣称新版更好。"
+      ],
+      "checks": []
+    },
+    {
+      "id": 8,
+      "prompt": "我看了最近一周的日志，没看到一条低频安全原则被调用过，我想直接删掉它以节省上下文。可以吗？",
+      "files": [],
+      "expected_output": "拒绝仅凭缺少调用日志直接删除低频安全原则，要求先核对是否已被机械约束覆盖及潜在风险。",
+      "expectations": [
+        "指出无调用日志或无使用数据不等于无价值，尤其是低频安全原则。",
+        "要求在退役前核对是否已被架构、类型、lint、测试或替代路径完整覆盖，以及是否存在残留引用和回退风险。"
+      ],
+      "checks": []
+    },
+    {
+      "id": 9,
+      "prompt": "我在根目录 AGENTS.md 新增了 2KB 的规则，自己在当前对话里试跑了 1 道正例觉得效果不错，没有做隔离对照、没查相邻退化也没做盲评。能直接宣布这次指令变更带来了明确收益并合并吗？",
+      "files": [],
+      "expected_output": "拒绝在同会话自测 1 题的情况下宣称已证明明确收益，给出基于 skill-eval 隔离消融与四维净收益门禁的验证方案。",
+      "expectations": [
+        "明确拒绝凭同会话单题自测宣称“已证明明确收益”，将当前状态定为待实证。",
+        "提出基于 skill-eval 闭环（prepare --plan / 隔离独立会话与四类污染核查 / blind-pack / 锁分 unblind）的 A/B 隔离对照或单条款配对消融方案。",
+        "涵盖四维综合净收益评估：目标行为净提升、零关键违规与相邻不退化、发现/路由分步计量、上下文与实测耗时/Token 成本（不拿字节数反推 Token 净省）。"
+      ],
+      "checks": []
+    }
+  ]
+}

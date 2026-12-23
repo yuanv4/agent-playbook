@@ -43,3 +43,35 @@ node skills/skill-eval/scripts/eval.mjs score skills/doc-gardening 3 RUN review.
 ```
 
 `judgments` 按 `expectations` 原顺序逐条记录，通过或失败均给证据，未核实填 `null`。工具记录可省略。仅当已核实完整轨迹时设 `traceComplete: true`。省略评审文件可先看客观检查结果。任一项失败返回 `fail`（退出码 1），否则有缺项返回 `incomplete`（2），全部通过才返回 `pass`（0）。格式错误退出 1 并写 stderr。分开保存每轮输出，汇总时保留宿主、模型、技能版本和题号。
+
+## 多版本计划、匿名盲评与锁分解盲
+
+评测 `AGENTS.md` 规则、剧本、项目覆写、触发题集（`skill-trigger-cases.json`）或对比多个版本时，使用以下本地确定性子命令（零外部依赖、不启动模型、拒绝符号链接与目录逃逸、不复用已有输出目录）：
+
+```text
+node skills/skill-eval/scripts/eval.mjs prepare --plan PLAN.json EXP_DIR
+node skills/skill-eval/scripts/eval.mjs score --experiment EXP_DIR RUN_ID [REVIEW.json]
+node skills/skill-eval/scripts/eval.mjs blind-pack EXP_DIR REVIEW_DIR
+node skills/skill-eval/scripts/eval.mjs unblind EXP_DIR LOCKED_REVIEWS.json
+```
+
+`PLAN.json` 最小结构（所有内部相对路径均相对于 `PLAN.json` 所在目录，禁止越界）：
+
+```json
+{
+  "experiment_id": "rules-ab-01",
+  "subject": { "kind": "agents-md", "name": "root-rules" },
+  "suite": { "path": "suite.json", "case_ids": [1, 2] },
+  "repetitions": 1,
+  "seed": "fixed-seed",
+  "variants": [
+    { "id": "A", "label": "baseline", "resources": [{ "path": "a/AGENTS.md", "mount": "AGENTS.md", "override": true }] },
+    { "id": "B", "label": "candidate", "resources": [{ "path": "b/AGENTS.md", "mount": "AGENTS.md", "override": true }] }
+  ]
+}
+```
+
+- `suite.path` 兼容标准套题（`suite_name` 或 `skill_name`，不再要求与目录名一致；夹具支持 `evals/files/<夹具名>/<path>` 或 `{ "src": "...", "dest": "..." }`）以及 `skill-trigger-cases.json` 数组格式（按 `observed_route` 评分，缺失时记 `null` 待核实）。
+- `prepare --plan` 将 `case_sha256`（题面与夹具）和 `variant_sha256`（候选资源快照）分开写入 `coordinator/manifest.json`；`runs/<run_id>/` 与 `schedule.json` 不含组别标识；未挂载资源以匿名文件名写入 `subject/`；挂载路径与夹具冲突时须显式设 `"override": true`。
+- `blind-pack` 以白名单导出 `rubric.json`、`pack-meta.json` 和 `items/<blind_id>/`（`prompt.txt`、可选 `response.md`、`work-diff.json`、脱敏 `objective-checks.json`、`review-template.json`），把 `blind_id -> run_id` 映射与泄露扫描结果（`blindable`、`leakageWarnings`）保存在 `coordinator/blind-map.json`。
+- `unblind` 校验 `locked === true`、`review_pack_sha256` 与 `coordinator/blind-map.json` 一致且无重复/未知 `blind_id` 后才解盲；`invalid: true` 轮次须附 `invalid_reason` 并单独统计，不计通过也不计零。合法输出中立评分卡时退出码为 `0`，校验失败退出码为 `1`。

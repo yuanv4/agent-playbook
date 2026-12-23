@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { loadSuite, prepare, score } from '../../skills/skill-eval/scripts/eval.mjs';
+import { blindPack, loadSuite, prepare, preparePlan, score, scoreRun, unblind } from '../../skills/skill-eval/scripts/eval.mjs';
 import { allSkills, skillFile } from '../fixtures/bundled-skills.mjs';
 
 function temp(t) {
@@ -18,7 +18,7 @@ test('all shipped eval suites have unique cases and readable fixtures', () => {
     const dir = dirname(skillFile(name));
     if (existsSync(join(dir, 'evals'))) checked.push(loadSuite(dir).skill_name);
   }
-  for (const name of ['altair-mode', 'doc-gardening', 'doc-ablation', 'skill-eval', 'experience-capture', 'ue427']) assert.ok(checked.includes(name));
+  for (const name of ['altair-mode', 'doc-gardening', 'doc-ablation', 'instruction-design', 'skill-eval', 'experience-capture', 'ue427']) assert.ok(checked.includes(name));
 });
 
 test('preparation isolates inputs, restores nested AGENTS and never includes the answer or executes setup', t => {
@@ -92,4 +92,120 @@ test('unsafe paths and unsupported probes fail before a run is created', t => {
     assert.throws(() => prepare(dir, 4, run));
     assert.equal(existsSync(run), false);
   }
+});
+
+test('preparePlan separates suite and variant hashes, handles mounts and trigger suites', t => {
+  const root = temp(t);
+  mkdirSync(join(root, 'a'), { recursive: true });
+  mkdirSync(join(root, 'b'), { recursive: true });
+  mkdirSync(join(root, 'fixtures'), { recursive: true });
+  writeFileSync(join(root, 'a/AGENTS.md'), '# Rule A\nKeep short.\n');
+  writeFileSync(join(root, 'b/AGENTS.md'), '# Rule B\nKeep strict.\n');
+  writeFileSync(join(root, 'fixtures/AGENTS.fixture.md'), '# Base\n');
+  writeFileSync(join(root, 'suite.json'), JSON.stringify({
+    suite_name: 'rules-ab',
+    evals: [{
+      id: 1,
+      prompt: 'Check rule compliance',
+      files: [{ src: 'fixtures/AGENTS.fixture.md', dest: 'AGENTS.md' }],
+      expected_output: 'Follow rule',
+      expectations: ['Respects AGENTS.md'],
+      checks: [{ type: 'file_unchanged', path: 'AGENTS.md', critical: true }],
+    }],
+  }));
+
+  const badPlanPath = join(root, 'bad-plan.json');
+  writeFileSync(badPlanPath, JSON.stringify({
+    experiment_id: 'exp-collision',
+    subject: { kind: 'agents-md', name: 'root-rules' },
+    suite: { path: 'suite.json' },
+    variants: [{ id: 'A', resources: [{ path: 'a/AGENTS.md', mount: 'AGENTS.md' }] }],
+  }));
+  const badExp = join(root, 'exp-bad');
+  assert.throws(() => preparePlan(badPlanPath, badExp), /Mount collision/);
+  assert.equal(existsSync(badExp), false);
+
+  const escapePlanPath = join(root, 'escape-plan.json');
+  writeFileSync(escapePlanPath, JSON.stringify({
+    experiment_id: 'exp-escape',
+    subject: { kind: 'agents-md', name: 'root-rules' },
+    suite: { path: '../outside.json' },
+    variants: [{ id: 'A', resources: [] }],
+  }));
+  assert.throws(() => preparePlan(escapePlanPath, join(root, 'exp-escape')), /Invalid relative path/);
+
+  const planPath = join(root, 'plan.json');
+  writeFileSync(planPath, JSON.stringify({
+    experiment_id: 'exp-rules-ab',
+    subject: { kind: 'agents-md', name: 'root-rules' },
+    suite: { path: 'suite.json' },
+    seed: 'test-seed-1',
+    repetitions: 1,
+    variants: [
+      { id: 'variant-alpha', label: 'alpha-baseline', resources: [{ path: 'a/AGENTS.md', mount: 'AGENTS.md', override: true }] },
+      { id: 'variant-beta', label: 'beta-candidate', resources: [{ path: 'b/AGENTS.md', mount: 'AGENTS.md', override: true }] },
+    ],
+  }));
+  const expDir = join(root, 'exp');
+  const prep = preparePlan(planPath, expDir);
+  assert.equal(prep.run_count, 2);
+  assert.notEqual(prep.variants[0].variant_sha256, prep.variants[1].variant_sha256);
+  assert.throws(() => preparePlan(planPath, expDir), /EEXIST/);
+
+  const schedule = JSON.parse(readFileSync(prep.schedule, 'utf8'));
+  assert.equal(schedule.runs.length, 2);
+  assert.ok(!JSON.stringify(schedule).includes('variant-alpha'));
+  assert.ok(!JSON.stringify(schedule).includes('alpha-baseline'));
+
+  // Blind-pack & unblind end-to-end with leakage detection and locked checks.
+  const firstRunId = schedule.runs[0].run_id;
+  writeFileSync(join(expDir, 'runs', firstRunId, 'response.md'), 'Leaked mention of variant-alpha inside output.');
+  const secondRunId = schedule.runs[1].run_id;
+  writeFileSync(join(expDir, 'runs', secondRunId, 'response.md'), 'Clean anonymous output.');
+
+  const reviewDir = join(root, 'review');
+  const pack = blindPack(expDir, reviewDir);
+  assert.equal(pack.item_count, 2);
+  assert.equal(pack.blindable, false);
+  assert.ok(pack.leakageWarnings.some(w => w.needle === 'variant-alpha'));
+  const packMeta = JSON.parse(readFileSync(join(reviewDir, 'pack-meta.json'), 'utf8'));
+  assert.equal(packMeta.review_pack_sha256, pack.review_pack_sha256);
+  assert.throws(() => blindPack(expDir, join(root, 'review-2')), /already exists/);
+
+  const objCheck = JSON.parse(readFileSync(join(reviewDir, 'items', packMeta.item_ids[0], 'objective-checks.json'), 'utf8'));
+  assert.equal(objCheck.run_id, undefined);
+  assert.equal(objCheck.variant_sha256, undefined);
+
+  // Reject unlocked, mismatched hash, duplicate, and unknown blind_id.
+  assert.throws(() => unblind(expDir, { locked: false, review_pack_sha256: pack.review_pack_sha256, reviews: [] }), /locked/);
+  assert.throws(() => unblind(expDir, { locked: true, review_pack_sha256: 'deadbeef', reviews: [] }), /mismatch/);
+  assert.throws(() => unblind(expDir, { locked: true, review_pack_sha256: pack.review_pack_sha256, reviews: [{ blind_id: 'item-999' }] }), /Unknown/);
+
+  const reviews = [
+    { blind_id: packMeta.item_ids[0], judgments: [{ pass: true, evidence: 'verified' }] },
+    { blind_id: packMeta.item_ids[1], invalid: true, invalid_reason: 'environment contamination' },
+  ];
+  const card = unblind(expDir, { locked: true, review_pack_sha256: pack.review_pack_sha256, reviews });
+  assert.equal(card.coverage.totalRuns, 2);
+  assert.equal(card.coverage.scored, 1);
+  assert.equal(card.coverage.invalid, 1);
+  assert.equal(card.invalidRuns[0].reason, 'environment contamination');
+  assert.equal(card.blinding.blindable, false);
+
+  // Trigger cases suite normalization and observed_route scoring.
+  writeFileSync(join(root, 'triggers.json'), readFileSync('skills/altair-mode/evals/skill-trigger-cases.json'));
+  const triggerPlan = join(root, 'trigger-plan.json');
+  writeFileSync(triggerPlan, JSON.stringify({
+    experiment_id: 'exp-triggers',
+    subject: { kind: 'playbook-routing', name: 'altair-mode' },
+    suite: { path: 'triggers.json', case_ids: [1] },
+    seed: 'route-seed',
+    variants: [{ id: 'base', resources: [] }],
+  }));
+  const triggerExp = join(root, 'trigger-exp');
+  const tPrep = preparePlan(triggerPlan, triggerExp);
+  const tRunId = JSON.parse(readFileSync(tPrep.schedule, 'utf8')).runs[0].run_id;
+  assert.equal(scoreRun(triggerExp, tRunId, { judgments: [{ pass: true, evidence: 'ok' }] }).status, 'incomplete');
+  assert.equal(scoreRun(triggerExp, tRunId, { observed_route: 'investigation', judgments: [{ pass: true, evidence: 'matched' }] }).status, 'pass');
+  assert.equal(scoreRun(triggerExp, tRunId, { observed_route: 'diagnose', judgments: [{ pass: true, evidence: 'mismatch' }] }).status, 'fail');
 });

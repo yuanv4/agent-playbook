@@ -155,6 +155,9 @@ test('mode playbooks and trigger examples stay complete and valid', async () => 
   const altairCases = JSON.parse(await readFile(new URL('skills/altair-mode/evals/skill-trigger-cases.json', root), 'utf8'));
   assert.deepEqual((await readdir(new URL('skills/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md').sort());
   assert.deepEqual((await readdir(new URL('skills/altair-mode/playbooks/', root))).sort(), altairPlaybooks.map(name => name + '.md').sort());
+  const altairSkill = await readFile(new URL('skills/altair-mode/SKILL.md', root), 'utf8');
+  const routedAltairPlaybooks = [...new Set([...altairSkill.matchAll(/\(playbooks\/([a-z0-9-]+)\.md\)/g)].map(([, name]) => name))].sort();
+  assert.deepEqual(routedAltairPlaybooks, [...altairPlaybooks].sort());
   validateCases(ueCases, new Set(uePlaybooks));
   validateCases(altairCases, new Set(altairPlaybooks));
 });

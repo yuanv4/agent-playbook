@@ -13,6 +13,7 @@ export const atomicSkills = [
   'experience-capture',
   'file-hygiene',
   'grilling',
+  'instruction-design',
   'interrogate',
   'skill-eval',
   'tdd',
