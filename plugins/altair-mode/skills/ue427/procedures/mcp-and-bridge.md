@@ -2,9 +2,9 @@
 
 ## 连接 UE4.27 MCP 服务
 
-各支持 stdio MCP 的宿主通过 `agent-playbook` 插件内置的 `mcp.json`（`node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs`，零 `node_modules` 依赖）启动 UE4.27 服务，单个服务实例可跨多个 UE 项目复用。完整环境变量、16 个工具分工与 `ToolAnnotations` 见 [MCP 配置与边界参考](../references/mcp-guide.md)。
+各支持 stdio MCP 的宿主通过 `altair-mode` 插件内置的 `mcp.json`（`node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs`，零 `node_modules` 依赖）启动 UE4.27 服务，单个服务实例可跨多个 UE 项目复用。完整环境变量、16 个工具分工与 `ToolAnnotations` 见 [MCP 配置与边界参考](../references/mcp-guide.md)。
 
-1. **核对服务注册**：需要 Node.js 22.19+（22 系列）或 24+，确认宿主已加载 `agent-playbook` 插件且仅注册 1 个 `ue427` stdio 服务。按需设置默认引擎目录 `UE427_ROOT`；实时连接 Editor 默认启用（强制离线时设 `UE427_IPC=0`）；会话授权无需设置 `UE427_MANIFEST` 和 `UE427_ARTIFACT_ROOT`。
+1. **核对服务注册**：需要 Node.js 22.19+（22 系列）或 24+，确认宿主已加载 `altair-mode` 插件且仅注册 1 个 `ue427` stdio 服务。按需设置默认引擎目录 `UE427_ROOT`；实时连接 Editor 默认启用（强制离线时设 `UE427_IPC=0`）；会话授权无需设置 `UE427_MANIFEST` 和 `UE427_ARTIFACT_ROOT`。
 2. **离线自检**：用宿主工具清单确认 16 个 `ue427_*` 工具、输入 schema 及 `annotations`，先调用 `ue427_read` 并传 `{"action":"discover"}` 查看离线读取目录。
 3. **运行态握手**：需要实时观测时，传目标 `.uproject` 绝对路径调用 `ue427_bridge` 核实项目、实际加载的桥和 `session`。先确认 `preflight` 返回 `report.runtimePreflight.compatible` 为 `true`。版本不匹配时仅做诊断。
 4. **宿主前置审批**：服务不再依赖 `elicitation/create` 表单。当前默认放行 11 个只读/日常开发工具，保持 5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）逐次审批。结果不明时用 `ue427_lookup` 回查，禁止自动重放。

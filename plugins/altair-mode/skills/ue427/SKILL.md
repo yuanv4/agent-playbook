@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 - 首轮先复述用户目标、验收条件与最小改动范围，从下表匹配唯一主剧本，把合并后的步骤写入 todolist 再推进。
 - 派发任何子代理时，kickoff 首行必须写 `先读取 <path>/worker.md`（`<path>` 为本技能目录绝对路径，详见 [worker.md](worker.md)）；因 `/ue427` 禁用自动触发，子代理默认看不到本技能。
-- 离线优先，离线能力不依赖 Editor 或子进程；实时访问默认启用（设 `UE427_IPC=0` 可强制离线）。所有宿主经统一 `agent-playbook` 插件提供的 MCP 服务调用 16 个按风险拆分的工具，并依据 `ToolAnnotations` 分级审批（11 个自动放行，5 个高影响工具保持调用前审批，不要求 `elicitation/create`）。
+- 离线优先，离线能力不依赖 Editor 或子进程；实时访问默认启用（设 `UE427_IPC=0` 可强制离线）。所有宿主经统一 `altair-mode` 插件提供的 MCP 服务调用 16 个按风险拆分的工具，并依据 `ToolAnnotations` 分级审批（11 个自动放行，5 个高影响工具保持调用前审批，不要求 `elicitation/create`）。
 - 双模式协同：`/ue427` 是 UE4.27 领域快捷入口；从 `/altair-mode` 检查点切入时执行本域主剧本并在完成后返回原阶段，**严禁与 `/altair-mode` 互相递归启动**。
 - 编辑（`ue427_edit`）与保存（`ue427_save`）分离；禁止静默 Hot Reload；审批拒绝、取消或超时即停，不换渠道重试（只读参数或选择器错误可修正重查）。
 - 结果不明时保留 `project`、`session`、`requestId`、`receiptPath` 与 `recovery`，用 `ue427_lookup` 回查，禁止自动重放。

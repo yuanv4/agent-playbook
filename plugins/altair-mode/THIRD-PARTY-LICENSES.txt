@@ -1,4 +1,4 @@
-Agent Playbook includes distilled and adapted workflow, skill, and principle material from the following MIT-licensed upstream repositories.
+Altair Mode includes distilled and adapted workflow, skill, and principle material from the following MIT-licensed upstream repositories.
 
 ========================================================================
 backnotprop/pstack @ 8dc8b6a4d148e04599f0f09ea5043e7a8f87a343

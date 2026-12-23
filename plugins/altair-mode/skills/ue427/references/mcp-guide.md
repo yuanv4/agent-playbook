@@ -1,11 +1,11 @@
 # UE4.27 MCP 配置与边界参考
 
-各支持 stdio MCP 的宿主均通过 `agent-playbook` 插件内置的 `mcp.json` 启动 UE4.27 服务（`${PLUGIN_ROOT}/tools/ue427/bin/server.mjs`，零 `node_modules` 依赖、无需 `npx` 联网拉取），单个服务实例可跨多个 UE 项目复用。服务不再要求客户端实现 MCP `elicitation/create` 表单，改为按风险拆分 **16 个工具**并声明 `ToolAnnotations`（`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`），统一由宿主在调用前审批。
+各支持 stdio MCP 的宿主均通过 `altair-mode` 插件内置的 `mcp.json` 启动 UE4.27 服务（`${PLUGIN_ROOT}/tools/ue427/bin/server.mjs`，零 `node_modules` 依赖、无需 `npx` 联网拉取），单个服务实例可跨多个 UE 项目复用。服务不再要求客户端实现 MCP `elicitation/create` 表单，改为按风险拆分 **16 个工具**并声明 `ToolAnnotations`（`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`），统一由宿主在调用前审批。
 
 ## 启动与环境变量
 
 - 运行时：Node.js `22.19+`（22 系列）或 `24+`。服务已打包全部 JS 依赖，启动后离线能力不依赖 Editor 或网络。
-- 入口：由 `agent-playbook` 插件 `mcp.json` 声明 `node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs`；源码仓库本地调试可用 `node tools/ue427/mcp/server.mjs`（先完成 `pnpm install --frozen-lockfile`）。
+- 入口：由 `altair-mode` 插件 `mcp.json` 声明 `node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs`；源码仓库本地调试可用 `node tools/ue427/mcp/server.mjs`（先完成 `pnpm install --frozen-lockfile`）。
 - 环境变量：
   - `UE427_ROOT`（可选）：已存在的本机 UE4.27 引擎安装绝对目录（不可为 UNC、符号链接或目录联接），作为 `ue427_bridge`（`check`）、`ue427_bridge_maintain`、`ue427_build`（`plan`）、`ue427_compile` 及实时读取自动预检的默认 `engineRoot`；调用参数显式传 `engineRoot` 时可覆盖，未设置时按 `.uproject` 的 `EngineAssociation` 查注册表。
   - `UE427_IPC`（可选）：默认启用实时 Editor 访问；设为 `0` 时强制离线并拒绝连接 Editor。

@@ -1,16 +1,15 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "agent-playbook",
-  "version": "1.0.1",
+  "name": "altair-mode",
+  "version": "1.0.2",
   "description": "Cross-host AI engineering workbench plugin: /altair-mode workflow, /ue427 domain mode, distilled engineering skills and principles, and offline-first UE4.27 stdio MCP server.",
   "author": {
     "name": "yuanv4"
   },
-  "homepage": "https://github.com/yuanv4/agent-playbook",
-  "repository": "https://github.com/yuanv4/agent-playbook",
+  "homepage": "https://github.com/yuanv4/altair-mode",
+  "repository": "https://github.com/yuanv4/altair-mode",
   "license": "MIT",
   "keywords": [
-    "agent-playbook",
     "altair-mode",
     "ue427",
     "unreal-engine",

@@ -1,14 +1,14 @@
 {
-  "name": "agent-playbook",
+  "name": "altair-mode",
   "interface": {
-    "displayName": "Agent Playbook"
+    "displayName": "Altair Mode"
   },
   "plugins": [
     {
-      "name": "agent-playbook",
+      "name": "altair-mode",
       "source": {
         "source": "local",
-        "path": "./plugins/agent-playbook"
+        "path": "./plugins/altair-mode"
       },
       "policy": {
         "installation": "AVAILABLE",
