@@ -10,9 +10,9 @@ import { runNode } from '../fixtures/subprocess.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-test('repo check linter passes without UE build or PLAYBOOK_BUILD_ROOT', () => {
+test('repo check linter passes without UE build or ALTAIR_BUILD_ROOT', () => {
   const env = { ...process.env };
-  delete env.PLAYBOOK_BUILD_ROOT;
+  delete env.ALTAIR_BUILD_ROOT;
   const result = runNode(['scripts/check-repo.mjs'], { cwd: root, env, timeout: 30_000 });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /PASS: check-repo/);
@@ -61,7 +61,7 @@ test('build-paths and scripts/build-plugin.mjs refuse missing, relative, device,
   ];
   for (const outDir of cases) {
     const env = { ...process.env };
-    delete env.PLAYBOOK_BUILD_ROOT;
+    delete env.ALTAIR_BUILD_ROOT;
     const args = outDir === undefined ? ['scripts/build-plugin.mjs'] : ['scripts/build-plugin.mjs', '--output', outDir];
     const result = runNode(args, { cwd: root, env, timeout: 15_000 });
     assert.notEqual(result.status, 0, `expected failure for --output=${String(outDir)}`);

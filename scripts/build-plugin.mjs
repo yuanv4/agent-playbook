@@ -17,13 +17,13 @@ export function buildPlugin({
 
   const parent = dirname(target);
   mkdirSync(parent, { recursive: true });
-  const staging = mkdtempSync(join(parent, '.playbook-plugin-'));
+  const staging = mkdtempSync(join(parent, '.altair-mode-plugin-'));
   try {
     cpSync(join(configDir, 'README.md'), join(staging, 'README.md'));
     mkdirSync(join(staging, '.agents', 'plugins'), { recursive: true });
     cpSync(join(configDir, 'marketplace.json'), join(staging, '.agents', 'plugins', 'marketplace.json'));
 
-    const pluginDir = join(staging, 'plugins', 'agent-playbook');
+    const pluginDir = join(staging, 'plugins', 'altair-mode');
     mkdirSync(join(pluginDir, 'skills'), { recursive: true });
     cpSync(join(configDir, 'plugin.json'), join(pluginDir, 'plugin.json'));
     cpSync(join(configDir, 'mcp.json'), join(pluginDir, 'mcp.json'));
@@ -59,7 +59,7 @@ export function buildPlugin({
     renameSync(staging, target);
     return {
       outputDir: target,
-      pluginDir: join(target, 'plugins', 'agent-playbook'),
+      pluginDir: join(target, 'plugins', 'altair-mode'),
       version: plugin.version,
       skills: skills.map(s => s.name),
     };
@@ -69,7 +69,7 @@ export function buildPlugin({
 }
 
 function parseCliArgs(argv) {
-  let outputDir = process.env.PLAYBOOK_BUILD_ROOT;
+  let outputDir = process.env.ALTAIR_BUILD_ROOT;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--output') {
@@ -80,7 +80,7 @@ function parseCliArgs(argv) {
     }
   }
   if (!outputDir) {
-    throw new Error('Usage: node scripts/build-plugin.mjs --output <abs-dir> (or set PLAYBOOK_BUILD_ROOT)');
+    throw new Error('Usage: node scripts/build-plugin.mjs --output <abs-dir> (or set ALTAIR_BUILD_ROOT)');
   }
   return { outputDir };
 }
@@ -89,5 +89,5 @@ const samePath = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.
 if (process.argv[1] && samePath(resolve(process.argv[1]), fileURLToPath(import.meta.url))) {
   const opts = parseCliArgs(process.argv.slice(2));
   const result = buildPlugin(opts);
-  console.log(`Built agent-playbook plugin v${result.version} (${result.skills.length} skills) into ${result.outputDir}`);
+  console.log(`Built altair-mode plugin v${result.version} (${result.skills.length} skills) into ${result.outputDir}`);
 }

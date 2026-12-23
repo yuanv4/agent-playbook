@@ -13,7 +13,7 @@ const { StdioClientTransport } = sdk('@modelcontextprotocol/sdk/client/stdio.js'
 function resolvePluginRoot(target) {
   const abs = resolve(target);
   if (existsSync(join(abs, 'plugin.json'))) return abs;
-  const nested = join(abs, 'plugins', 'agent-playbook');
+  const nested = join(abs, 'plugins', 'altair-mode');
   if (existsSync(join(nested, 'plugin.json'))) return nested;
   throw new Error(`Expected plugin.json in ${abs} or ${nested}`);
 }
@@ -25,7 +25,7 @@ export async function verifyBuiltPluginRuntime(target, { expectedVersion } = {})
   const serviceBundle = join(pluginRoot, 'tools', 'ue427', 'bin', 'service.mjs');
   const filterIni = join(pluginRoot, 'tools', 'ue427', 'native', 'UE427EditorBridge', 'Config', 'FilterPlugin.ini');
 
-  assert.equal(pluginJson.name, 'agent-playbook', 'plugin.json.name must be agent-playbook');
+  assert.equal(pluginJson.name, 'altair-mode', 'plugin.json.name must be altair-mode');
   if (expectedVersion !== undefined) {
     assert.equal(pluginJson.version, expectedVersion, 'plugin.json.version mismatch');
   }

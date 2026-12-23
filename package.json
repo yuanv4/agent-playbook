@@ -1,13 +1,13 @@
 {
-  "name": "playbook-workspace",
+  "name": "altair-mode",
   "version": "1.0.0",
   "license": "MIT",
   "type": "module",
   "private": true,
-  "homepage": "https://github.com/yuanv4/agent-playbook",
+  "homepage": "https://github.com/yuanv4/altair-mode",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yuanv4/agent-playbook.git"
+    "url": "git+https://github.com/yuanv4/altair-mode.git"
   },
   "engines": {
     "node": "^22.19.0 || >=24"

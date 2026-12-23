@@ -6,19 +6,19 @@
 
 ## 注册服务
 
-需要 Node.js 22.19+（22 系列）或 24+。推荐直接安装 `release` 分支上的唯一整体插件 `agent-playbook`（符合 Agent Plugins 1.0.0 规范）：插件内 `mcp.json` 通过 `node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs` 启动已打包全部 JavaScript 依赖的本地 stdio 服务（零 `node_modules`，无需 `npx` 或构建仓库），默认允许连接运行中的 Editor（需要强制离线时设 `UE427_IPC=0`）：
+需要 Node.js 22.19+（22 系列）或 24+。推荐直接安装 `release` 分支上的唯一整体插件 `altair-mode`（符合 Agent Plugins 1.0.0 规范）：插件内 `mcp.json` 通过 `node ${PLUGIN_ROOT}/tools/ue427/bin/server.mjs` 启动已打包全部 JavaScript 依赖的本地 stdio 服务（零 `node_modules`，无需 `npx` 或构建仓库），默认允许连接运行中的 Editor（需要强制离线时设 `UE427_IPC=0`）：
 
 - **Antigravity**：
 
   ```bash
-  agy plugin install https://github.com/yuanv4/agent-playbook/tree/release/plugins/agent-playbook
+  agy plugin install https://github.com/yuanv4/altair-mode/tree/release/plugins/altair-mode
   ```
 
 - **Codex**：
 
   ```bash
-  codex plugin marketplace add yuanv4/agent-playbook --ref release
-  codex plugin add agent-playbook@agent-playbook
+  codex plugin marketplace add yuanv4/altair-mode --ref release
+  codex plugin add altair-mode@altair-mode
   ```
 
 如需独立注册 stdio MCP 或在宿主配置中显式传入 `UE427_ROOT` / `UE427_IPC`，可将 `command` 指向 `node` 并引用已安装插件内的 `tools/ue427/bin/server.mjs`：
@@ -141,7 +141,7 @@ UBT 在 `tools/ue427/dist/queries/q-*/` 下新建的空项目中使用预编译�
   "session": "替换为本次握手返回的会话 GUID",
   "content": "widget.tree",
   "target": "/Game/UI/WBP_Main",
-  "queryCandidate": "C:/Playbook/tools/ue427/dist/queries/q-示例/query-candidate.json"
+  "queryCandidate": "C:/AltairMode/tools/ue427/dist/queries/q-示例/query-candidate.json"
 }
 ```
 
@@ -180,7 +180,7 @@ node tools/ue427/dev/prepare-action.mjs --slot write.note --file tools/ue427/nat
   "slot": "write.note",
   "target": "Saved/ActionNote.txt",
   "params": { "text": "Demo" },
-  "actionCandidate": "C:/Playbook/tools/ue427/dist/actions/a-示例/action-candidate.json"
+  "actionCandidate": "C:/AltairMode/tools/ue427/dist/actions/a-示例/action-candidate.json"
 }
 ```
 

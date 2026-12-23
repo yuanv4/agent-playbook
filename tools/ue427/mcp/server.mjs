@@ -7,8 +7,8 @@ import { isStrictAbsolute, localPath } from './ue427/files.mjs';
 import { callTool, toolDefinitions } from './ue427/run.mjs';
 import { batchSchemas } from '../src/edit-catalog.mjs';
 
-const SERVER_VERSION = typeof __PLAYBOOK_RELEASE_VERSION__ === 'string' && __PLAYBOOK_RELEASE_VERSION__
-  ? __PLAYBOOK_RELEASE_VERSION__
+const SERVER_VERSION = typeof __ALTAIR_RELEASE_VERSION__ === 'string' && __ALTAIR_RELEASE_VERSION__
+  ? __ALTAIR_RELEASE_VERSION__
   : '0.0.0-dev';
 
 const { UE427_ROOT, UE427_IPC, UE427_MANIFEST, UE427_ARTIFACT_ROOT } = process.env;

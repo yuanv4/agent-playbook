@@ -23,8 +23,8 @@ function listAllFiles(dir, prefix = '') {
   return out;
 }
 
-test('buildPlugin outputs deterministic zero-duplication agent-playbook release layout', t => {
-  const base = mkdtempSync(join(tmpdir(), 'agent-playbook-contents-'));
+test('buildPlugin outputs deterministic zero-duplication altair-mode release layout', t => {
+  const base = mkdtempSync(join(tmpdir(), 'altair-mode-contents-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const out1 = join(base, 'out1');
   const out2 = join(base, 'out2');
@@ -41,7 +41,7 @@ test('buildPlugin outputs deterministic zero-duplication agent-playbook release 
     assert.deepEqual(readFileSync(join(out1, rel)), readFileSync(join(out2, rel)), `byte drift in ${rel}`);
   }
 
-  const pluginRoot = join(out1, 'plugins', 'agent-playbook');
+  const pluginRoot = join(out1, 'plugins', 'altair-mode');
   const ueOut = join(pluginRoot, 'tools', 'ue427');
   const expectedConfigPlugin = JSON.parse(readFileSync(join(configDir, 'plugin.json'), 'utf8'));
   const builtPlugin = JSON.parse(readFileSync(join(pluginRoot, 'plugin.json'), 'utf8'));
@@ -56,16 +56,16 @@ test('buildPlugin outputs deterministic zero-duplication agent-playbook release 
   for (const rel of [
     'README.md',
     '.agents/plugins/marketplace.json',
-    'plugins/agent-playbook/plugin.json',
-    'plugins/agent-playbook/mcp.json',
-    'plugins/agent-playbook/LICENSE',
-    'plugins/agent-playbook/THIRD-PARTY-LICENSES.txt',
-    'plugins/agent-playbook/tools/ue427/bin/server.mjs',
-    'plugins/agent-playbook/tools/ue427/bin/service.mjs',
-    'plugins/agent-playbook/tools/ue427/docs/mcp.md',
-    'plugins/agent-playbook/tools/ue427/native/UE427EditorBridge/UE427EditorBridge.uplugin',
-    'plugins/agent-playbook/tools/ue427/native/UE427EditorBridge/Config/FilterPlugin.ini',
-    ...ue427StandaloneFiles.map(file => `plugins/agent-playbook/tools/ue427/${file}`),
+    'plugins/altair-mode/plugin.json',
+    'plugins/altair-mode/mcp.json',
+    'plugins/altair-mode/LICENSE',
+    'plugins/altair-mode/THIRD-PARTY-LICENSES.txt',
+    'plugins/altair-mode/tools/ue427/bin/server.mjs',
+    'plugins/altair-mode/tools/ue427/bin/service.mjs',
+    'plugins/altair-mode/tools/ue427/docs/mcp.md',
+    'plugins/altair-mode/tools/ue427/native/UE427EditorBridge/UE427EditorBridge.uplugin',
+    'plugins/altair-mode/tools/ue427/native/UE427EditorBridge/Config/FilterPlugin.ini',
+    ...ue427StandaloneFiles.map(file => `plugins/altair-mode/tools/ue427/${file}`),
   ]) {
     assert.equal(statSync(join(out1, rel)).isFile(), true, `missing ${rel}`);
   }
@@ -85,14 +85,15 @@ test('buildPlugin outputs deterministic zero-duplication agent-playbook release 
     'native',
     'scripts',
     'skills',
+    'plugins/agent-playbook',
     'plugins/ue427',
-    'plugins/agent-playbook/package.json',
-    'plugins/agent-playbook/mcp_config.json',
-    'plugins/agent-playbook/tools/ue427/package.json',
-    'plugins/agent-playbook/tools/ue427/node_modules',
-    'plugins/agent-playbook/tools/ue427/dev',
-    'plugins/agent-playbook/tools/ue427/tests',
-    'plugins/agent-playbook/node_modules',
+    'plugins/altair-mode/package.json',
+    'plugins/altair-mode/mcp_config.json',
+    'plugins/altair-mode/tools/ue427/package.json',
+    'plugins/altair-mode/tools/ue427/node_modules',
+    'plugins/altair-mode/tools/ue427/dev',
+    'plugins/altair-mode/tools/ue427/tests',
+    'plugins/altair-mode/node_modules',
     'node_modules',
   ]) {
     assert.equal(existsSync(join(out1, forbidden)), false, `forbidden release path exists: ${forbidden}`);
@@ -105,7 +106,7 @@ test('buildPlugin outputs deterministic zero-duplication agent-playbook release 
 });
 
 test('packaged plugin documentation local links resolve to files and headings', t => {
-  const base = mkdtempSync(join(tmpdir(), 'agent-playbook-links-'));
+  const base = mkdtempSync(join(tmpdir(), 'altair-mode-links-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const { pluginDir } = buildPlugin({ outputDir: join(base, 'release') });
   const docs = listAllFiles(pluginDir).filter(file => file.endsWith('.md')).map(file => join(pluginDir, file));

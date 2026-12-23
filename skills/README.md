@@ -1,6 +1,6 @@
 # Agent Skills
 
-`agent-playbook` 将全部模式入口、原子技能与按需原则统一收归 `skills/<name>/`，由 `scripts/skill-discovery.mjs` 按目录自动发现并打包进唯一插件 `plugins/agent-playbook/skills/`。
+`altair-mode` 将全部模式入口、原子技能与按需原则统一收归 `skills/<name>/`，由 `scripts/skill-discovery.mjs` 按目录自动发现并打包进唯一插件 `plugins/altair-mode/skills/`。
 
 ## 目录约定
 

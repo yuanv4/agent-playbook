@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const STRICT_SEMVER_RE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 const IGNORED_ROOT_ENTRIES = new Set(['.git', '.gitattributes']);
-const PLUGIN_MANIFEST_REL = join('plugins', 'agent-playbook', 'plugin.json');
+const PLUGIN_MANIFEST_REL = join('plugins', 'altair-mode', 'plugin.json');
 
 export function parseStrictSemver(version) {
   if (typeof version !== 'string' || !STRICT_SEMVER_RE.test(version)) return null;

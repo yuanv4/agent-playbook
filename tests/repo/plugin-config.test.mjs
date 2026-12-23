@@ -15,10 +15,10 @@ const readJson = name => JSON.parse(readFileSync(join(configDir, name), 'utf8'))
 
 test('config/plugin/ passes offline Draft 2020-12 schema and semantic validation', () => {
   const { plugin, mcp, marketplace } = validateRepoPluginConfig(configDir);
-  assert.equal(plugin.name, 'agent-playbook');
+  assert.equal(plugin.name, 'altair-mode');
   assert.equal(Object.hasOwn(plugin, 'logo'), false);
   assert.deepEqual(Object.keys(mcp.mcpServers), ['ue427']);
-  assert.equal(marketplace.plugins[0].source.path, './plugins/agent-playbook');
+  assert.equal(marketplace.plugins[0].source.path, './plugins/altair-mode');
 });
 
 test('plugin.json rejects top-level logo, unknown fields, bad schema/name/version/author', () => {
@@ -28,7 +28,7 @@ test('plugin.json rejects top-level logo, unknown fields, bad schema/name/versio
     { ...base, extraField: true },
     { ...base, $schema: 'https://example.com/plugin.schema.json' },
     { ...base, name: 'Bad_Name' },
-    { ...base, name: 'agent--playbook' },
+    { ...base, name: 'altair--mode' },
     { ...base, version: '1.0.0-rc.1' },
     { ...base, version: 'v1.0.0' },
     { ...base, version: '' },

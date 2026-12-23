@@ -26,7 +26,7 @@ jobs:
       - name: Run zero-UE repository checks
         shell: bash
         run: |
-          unset PLAYBOOK_BUILD_ROOT
+          unset ALTAIR_BUILD_ROOT
           npm run check:repo
       - name: Check whitespace in submitted changes
         shell: bash
@@ -81,21 +81,21 @@ jobs:
           set -euo pipefail
           WORK=$(mktemp -d)
           OUT="$WORK/release-tree"
-          ARTIFACT_DIR="$RUNNER_TEMP/agent-playbook-artifact"
+          ARTIFACT_DIR="$RUNNER_TEMP/altair-mode-artifact"
           trap 'rm -rf "$WORK"' EXIT
           mkdir -p "$ARTIFACT_DIR"
 
           npm run build:plugin -- --output "$OUT"
           test -f "$OUT/.agents/plugins/marketplace.json"
-          test -x "$OUT/plugins/agent-playbook/tools/ue427/bin/server.mjs"
+          test -x "$OUT/plugins/altair-mode/tools/ue427/bin/server.mjs"
           node tools/ue427/dev/verify-mcp-release.mjs "$OUT"
 
-          tar -cf "$ARTIFACT_DIR/agent-playbook-release.tar" -C "$OUT" .
-          (cd "$ARTIFACT_DIR" && sha256sum agent-playbook-release.tar > agent-playbook-release.tar.sha256)
+          tar -cf "$ARTIFACT_DIR/altair-mode-release.tar" -C "$OUT" .
+          (cd "$ARTIFACT_DIR" && sha256sum altair-mode-release.tar > altair-mode-release.tar.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: agent-playbook-release
-          path: ${{ runner.temp }}/agent-playbook-artifact
+          name: altair-mode-release
+          path: ${{ runner.temp }}/altair-mode-artifact
           if-no-files-found: error
           retention-days: 7
 
@@ -106,7 +106,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: release-agent-playbook
+      group: release-altair-mode
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -118,8 +118,8 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v4
         with:
-          name: agent-playbook-release
-          path: ${{ runner.temp }}/agent-playbook-artifact
+          name: altair-mode-release
+          path: ${{ runner.temp }}/altair-mode-artifact
       - name: Verify artifact and publish release branch
         shell: bash
         env:
@@ -128,15 +128,15 @@ jobs:
           set -euo pipefail
           SOURCE_SHA=$(git rev-parse HEAD)
           SOURCE_SHORT=$(git rev-parse --short HEAD)
-          ARTIFACT_DIR="$RUNNER_TEMP/agent-playbook-artifact"
+          ARTIFACT_DIR="$RUNNER_TEMP/altair-mode-artifact"
           BUILT_DIR=$(mktemp -d)
           WORKTREE=$(mktemp -d)
           trap 'git worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true; rm -rf "$BUILT_DIR" "$WORKTREE"' EXIT
 
-          (cd "$ARTIFACT_DIR" && sha256sum -c agent-playbook-release.tar.sha256)
-          tar -xf "$ARTIFACT_DIR/agent-playbook-release.tar" -C "$BUILT_DIR"
+          (cd "$ARTIFACT_DIR" && sha256sum -c altair-mode-release.tar.sha256)
+          tar -xf "$ARTIFACT_DIR/altair-mode-release.tar" -C "$BUILT_DIR"
           test -f "$BUILT_DIR/.agents/plugins/marketplace.json"
-          test -x "$BUILT_DIR/plugins/agent-playbook/tools/ue427/bin/server.mjs"
+          test -x "$BUILT_DIR/plugins/altair-mode/tools/ue427/bin/server.mjs"
 
           AUTH_B64=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
           git_origin() {
@@ -202,14 +202,14 @@ jobs:
           cp -a "$BUILT_DIR/." "$WORKTREE/"
           cp .gitattributes "$WORKTREE/.gitattributes"
           git -C "$WORKTREE" add -A
-          git -C "$WORKTREE" ls-files -s plugins/agent-playbook/tools/ue427/bin/server.mjs | grep -q '^100755 '
+          git -C "$WORKTREE" ls-files -s plugins/altair-mode/tools/ue427/bin/server.mjs | grep -q '^100755 '
           test -f "$WORKTREE/.agents/plugins/marketplace.json"
-          test -f "$WORKTREE/plugins/agent-playbook/plugin.json"
+          test -f "$WORKTREE/plugins/altair-mode/plugin.json"
 
           git -C "$WORKTREE" \
             -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "release: publish agent-playbook v${VERSION} from ${SOURCE_SHORT}" -m "Source commit: ${SOURCE_SHA}"
+            commit -m "release: publish altair-mode v${VERSION} from ${SOURCE_SHORT}" -m "Source commit: ${SOURCE_SHA}"
 
           MAIN_SHA=$(git_origin ls-remote --exit-code origin refs/heads/main | cut -f1)
           if [ "$SOURCE_SHA" != "$MAIN_SHA" ]; then

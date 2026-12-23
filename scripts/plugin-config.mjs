@@ -5,7 +5,7 @@ import { repoRoot } from './build-paths.mjs';
 
 const DEFAULT_CONFIG_DIR = join(repoRoot, 'config', 'plugin');
 const STRICT_SEMVER_RE = /^\d+\.\d+\.\d+$/;
-const EXPECTED_NAME = 'agent-playbook';
+const EXPECTED_NAME = 'altair-mode';
 const EXPECTED_MCP_ARGS = ['${PLUGIN_ROOT}/tools/ue427/bin/server.mjs'];
 
 function formatAjvErrors(label, errors = []) {
@@ -92,8 +92,8 @@ export function validateMarketplaceConfig(marketplace) {
   if (entry?.name !== EXPECTED_NAME) {
     errors.push(`marketplace.json: plugins[0].name must be "${EXPECTED_NAME}", got ${JSON.stringify(entry?.name)}`);
   }
-  if (entry?.source?.source !== 'local' || entry?.source?.path !== './plugins/agent-playbook') {
-    errors.push(`marketplace.json: plugins[0].source must be {"source":"local","path":"./plugins/agent-playbook"}, got ${JSON.stringify(entry?.source)}`);
+  if (entry?.source?.source !== 'local' || entry?.source?.path !== './plugins/altair-mode') {
+    errors.push(`marketplace.json: plugins[0].source must be {"source":"local","path":"./plugins/altair-mode"}, got ${JSON.stringify(entry?.source)}`);
   }
   return { ok: errors.length === 0, errors };
 }

@@ -20,20 +20,20 @@ function writeFiles(baseDir, files) {
 
 function makeReleaseTree(baseDir, version, overrides = {}) {
   const files = {
-    'README.md': '# Agent Playbook Release\n',
-    '.agents/plugins/marketplace.json': '{"name":"agent-playbook"}\n',
-    'plugins/agent-playbook/plugin.json': JSON.stringify({ name: 'agent-playbook', version }, null, 2) + '\n',
-    'plugins/agent-playbook/mcp.json': '{"mcpServers":{"ue427":{}}}\n',
-    'plugins/agent-playbook/skills/altair-mode/SKILL.md': '# altair-mode\n',
-    'plugins/agent-playbook/tools/ue427/bin/server.mjs': "#!/usr/bin/env node\nimport './service.mjs'\n",
-    'plugins/agent-playbook/tools/ue427/bin/service.mjs': '// bundle v1\n',
+    'README.md': '# Altair Mode Release\n',
+    '.agents/plugins/marketplace.json': '{"name":"altair-mode"}\n',
+    'plugins/altair-mode/plugin.json': JSON.stringify({ name: 'altair-mode', version }, null, 2) + '\n',
+    'plugins/altair-mode/mcp.json': '{"mcpServers":{"ue427":{}}}\n',
+    'plugins/altair-mode/skills/altair-mode/SKILL.md': '# altair-mode\n',
+    'plugins/altair-mode/tools/ue427/bin/server.mjs': "#!/usr/bin/env node\nimport './service.mjs'\n",
+    'plugins/altair-mode/tools/ue427/bin/service.mjs': '// bundle v1\n',
     ...overrides,
   };
   writeFiles(baseDir, files);
 }
 
 function withTempDirs(fn) {
-  const dir = mkdtempSync(join(tmpdir(), 'playbook-release-ver-'));
+  const dir = mkdtempSync(join(tmpdir(), 'altair-mode-release-ver-'));
   try {
     return fn(dir);
   } finally {
@@ -86,6 +86,15 @@ test('first release and cutover from legacy flat layout publish cleanly', () => 
     const parsed = JSON.parse(cli.stdout);
     assert.equal(parsed.decision, 'publish');
     assert.equal(parsed.reason, 'first_release');
+
+    const legacyPlugin = join(tmp, 'legacy-plugin-name');
+    writeFiles(legacyPlugin, {
+      'plugins/agent-playbook/plugin.json': '{"name":"agent-playbook","version":"1.0.1"}\n',
+    });
+    const cli2 = runCli(['--built-dir', built, '--release-dir', legacyPlugin, '--json']);
+    assert.equal(cli2.status, 0, cli2.stderr);
+    assert.equal(JSON.parse(cli2.stdout).decision, 'publish');
+    assert.equal(JSON.parse(cli2.stdout).reason, 'first_release');
   });
 });
 
@@ -110,10 +119,10 @@ test('same version with identical tree skips even when release contains .git and
 
 test('same version with any content drift or extra file rejects fail-closed', () => {
   const driftCases = [
-    ['skill edit', 'plugins/agent-playbook/skills/altair-mode/SKILL.md', '# altair-mode v2\n'],
-    ['mcp bundle edit', 'plugins/agent-playbook/tools/ue427/bin/service.mjs', '// bundle v2\n'],
-    ['README edit', 'README.md', '# Agent Playbook Release v2\n'],
-    ['marketplace edit', '.agents/plugins/marketplace.json', '{"name":"agent-playbook","extra":true}\n'],
+    ['skill edit', 'plugins/altair-mode/skills/altair-mode/SKILL.md', '# altair-mode v2\n'],
+    ['mcp bundle edit', 'plugins/altair-mode/tools/ue427/bin/service.mjs', '// bundle v2\n'],
+    ['README edit', 'README.md', '# Altair Mode Release v2\n'],
+    ['marketplace edit', '.agents/plugins/marketplace.json', '{"name":"altair-mode","extra":true}\n'],
   ];
 
   for (const [label, relPath, content] of driftCases) {
@@ -136,11 +145,11 @@ test('same version with any content drift or extra file rejects fail-closed', ()
     const built = join(tmp, 'built');
     const release = join(tmp, 'release');
     makeReleaseTree(built, '1.0.0');
-    makeReleaseTree(release, '1.0.0', { 'plugins/agent-playbook/extra-stray.txt': 'stray\n' });
+    makeReleaseTree(release, '1.0.0', { 'plugins/altair-mode/extra-stray.txt': 'stray\n' });
     const result = evaluateReleaseVersion({ builtDir: built, releaseDir: release });
     assert.equal(result.ok, false);
     assert.equal(result.decision, 'reject_same_version_drift');
-    assert.deepEqual(result.changedFiles, ['plugins/agent-playbook/extra-stray.txt']);
+    assert.deepEqual(result.changedFiles, ['plugins/altair-mode/extra-stray.txt']);
   });
 });
 
@@ -161,7 +170,7 @@ test('version downgrade rejects fail-closed and version bump publishes', () => {
     withTempDirs(tmp => {
       const built = join(tmp, 'built');
       const release = join(tmp, 'release');
-      makeReleaseTree(built, builtVer, { 'plugins/agent-playbook/tools/ue427/bin/service.mjs': '// changed\n' });
+      makeReleaseTree(built, builtVer, { 'plugins/altair-mode/tools/ue427/bin/service.mjs': '// changed\n' });
       makeReleaseTree(release, releaseVer);
       const cli = runCli(['--built-dir', built, '--release-dir', release, '--json']);
       assert.equal(cli.status, 0, cli.stderr);
@@ -204,12 +213,12 @@ test('CI workflow uses single-pass tar artifact and manual version gate without 
     'build-and-smoke:',
     'release:',
     'scripts/check-release-version.mjs',
-    'agent-playbook-release.tar',
-    'agent-playbook-release.tar.sha256',
+    'altair-mode-release.tar',
+    'altair-mode-release.tar.sha256',
     'sha256sum -c',
     'verify-mcp-release.mjs',
     'refs/heads/main',
-    'release-agent-playbook',
+    'release-altair-mode',
     '100755',
     'OUT="$WORK/release-tree"',
   ]) {

@@ -59,7 +59,7 @@ export function buildRuntime({ outputDir, version } = {}) {
       '--format=esm',
       '--log-level=warning',
       '--legal-comments=eof',
-      `--define:__PLAYBOOK_RELEASE_VERSION__=${JSON.stringify(version)}`,
+      `--define:__ALTAIR_RELEASE_VERSION__=${JSON.stringify(version)}`,
       `--metafile=${metafile}`,
       "--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
       `--outfile=${bundle}`,
