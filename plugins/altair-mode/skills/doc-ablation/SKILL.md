@@ -1,6 +1,6 @@
 ---
 name: doc-ablation
-description: "精简 Agent 指令。/doc-ablation 默认直接精简并验证。/doc-ablation full 联用 skill-eval 按盲评结果精简，也可分析仓库指令裁剪的选组和关键题退化。适用于 AGENTS.md、CLAUDE.md、Cursor 规则和内部技能瘦身、将文字约束转为类型、lint 或测试（prune agent context, context ablation）。修断链用 doc-gardening，编写技能用 skill-creator。"
+description: "精简 Agent 指令。/doc-ablation 默认直接精简并验证。/doc-ablation full 联用 skill-eval 按盲评结果精简，也可分析仓库指令裁剪的选组和关键题退化。适用于 AGENTS.md、CLAUDE.md、Cursor 规则和内部技能瘦身、将文字约束转为类型、lint 或测试（prune agent context, context ablation）。修断链用 doc-gardening。"
 ---
 
 # Doc Ablation（指令文档精简）

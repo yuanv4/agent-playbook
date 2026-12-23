@@ -439,9 +439,9 @@ var require_codegen = __commonJS({
       }
     };
     var AssignOp = class extends Assign {
-      constructor(lhs, op, rhs, sideEffects) {
+      constructor(lhs, op2, rhs, sideEffects) {
         super(lhs, rhs, sideEffects);
-        this.op = op;
+        this.op = op2;
       }
       render({ _n }) {
         return `${this.lhs} ${this.op}= ${this.rhs};` + _n;
@@ -1039,8 +1039,8 @@ var require_codegen = __commonJS({
       return args.reduce(orCode);
     }
     exports.or = or;
-    function mappend(op) {
-      return (x, y) => x === code_1.nil ? y : y === code_1.nil ? x : (0, code_1._)`${par(x)} ${op} ${par(y)}`;
+    function mappend(op2) {
+      return (x, y) => x === code_1.nil ? y : y === code_1.nil ? x : (0, code_1._)`${par(x)} ${op2} ${par(y)}`;
     }
     function par(x) {
       return x instanceof code_1.Name ? x : (0, code_1._)`(${x})`;
@@ -3907,50 +3907,50 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative9, options, skipNormalization) {
+    function resolveComponent(base, relative10, options, skipNormalization) {
       const target2 = {};
       if (!skipNormalization) {
         base = parse4(serialize(base, options), options);
-        relative9 = parse4(serialize(relative9, options), options);
+        relative10 = parse4(serialize(relative10, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative9.scheme) {
-        target2.scheme = relative9.scheme;
-        target2.userinfo = relative9.userinfo;
-        target2.host = relative9.host;
-        target2.port = relative9.port;
-        target2.path = removeDotSegments(relative9.path || "");
-        target2.query = relative9.query;
+      if (!options.tolerant && relative10.scheme) {
+        target2.scheme = relative10.scheme;
+        target2.userinfo = relative10.userinfo;
+        target2.host = relative10.host;
+        target2.port = relative10.port;
+        target2.path = removeDotSegments(relative10.path || "");
+        target2.query = relative10.query;
       } else {
-        if (relative9.userinfo !== void 0 || relative9.host !== void 0 || relative9.port !== void 0) {
-          target2.userinfo = relative9.userinfo;
-          target2.host = relative9.host;
-          target2.port = relative9.port;
-          target2.path = removeDotSegments(relative9.path || "");
-          target2.query = relative9.query;
+        if (relative10.userinfo !== void 0 || relative10.host !== void 0 || relative10.port !== void 0) {
+          target2.userinfo = relative10.userinfo;
+          target2.host = relative10.host;
+          target2.port = relative10.port;
+          target2.path = removeDotSegments(relative10.path || "");
+          target2.query = relative10.query;
         } else {
-          if (!relative9.path) {
+          if (!relative10.path) {
             target2.path = base.path;
-            if (relative9.query !== void 0) {
-              target2.query = relative9.query;
+            if (relative10.query !== void 0) {
+              target2.query = relative10.query;
             } else {
               target2.query = base.query;
             }
           } else {
-            if (relative9.path[0] === "/") {
-              target2.path = removeDotSegments(relative9.path);
+            if (relative10.path[0] === "/") {
+              target2.path = removeDotSegments(relative10.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target2.path = "/" + relative9.path;
+                target2.path = "/" + relative10.path;
               } else if (!base.path) {
-                target2.path = relative9.path;
+                target2.path = relative10.path;
               } else {
-                target2.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative9.path;
+                target2.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative10.path;
               }
               target2.path = base.scheme === void 0 && !baseHasAuthority && target2.path[0] !== "/" ? removeDotSegmentsRelative(target2.path) : removeDotSegments(target2.path);
             }
-            target2.query = relative9.query;
+            target2.query = relative10.query;
           }
           target2.userinfo = base.userinfo;
           target2.host = base.host;
@@ -3958,7 +3958,7 @@ var require_fast_uri = __commonJS({
         }
         target2.scheme = base.scheme;
       }
-      target2.fragment = relative9.fragment;
+      target2.fragment = relative10.fragment;
       return target2;
     }
     function equal(uriA, uriB, options) {
@@ -5163,9 +5163,9 @@ var require_limitLength = __commonJS({
       error: error2,
       code(cxt) {
         const { keyword, data: data2, schemaCode, it } = cxt;
-        const op = keyword === "maxLength" ? codegen_1.operators.GT : codegen_1.operators.LT;
+        const op2 = keyword === "maxLength" ? codegen_1.operators.GT : codegen_1.operators.LT;
         const len = it.opts.unicode === false ? (0, codegen_1._)`${data2}.length` : (0, codegen_1._)`${(0, util_1.useFunc)(cxt.gen, ucs2length_1.default)}(${data2})`;
-        cxt.fail$data((0, codegen_1._)`${len} ${op} ${schemaCode}`);
+        cxt.fail$data((0, codegen_1._)`${len} ${op2} ${schemaCode}`);
       }
     };
     exports.default = def;
@@ -5230,8 +5230,8 @@ var require_limitProperties = __commonJS({
       error: error2,
       code(cxt) {
         const { keyword, data: data2, schemaCode } = cxt;
-        const op = keyword === "maxProperties" ? codegen_1.operators.GT : codegen_1.operators.LT;
-        cxt.fail$data((0, codegen_1._)`Object.keys(${data2}).length ${op} ${schemaCode}`);
+        const op2 = keyword === "maxProperties" ? codegen_1.operators.GT : codegen_1.operators.LT;
+        cxt.fail$data((0, codegen_1._)`Object.keys(${data2}).length ${op2} ${schemaCode}`);
       }
     };
     exports.default = def;
@@ -5341,8 +5341,8 @@ var require_limitItems = __commonJS({
       error: error2,
       code(cxt) {
         const { keyword, data: data2, schemaCode } = cxt;
-        const op = keyword === "maxItems" ? codegen_1.operators.GT : codegen_1.operators.LT;
-        cxt.fail$data((0, codegen_1._)`${data2}.length ${op} ${schemaCode}`);
+        const op2 = keyword === "maxItems" ? codegen_1.operators.GT : codegen_1.operators.LT;
+        cxt.fail$data((0, codegen_1._)`${data2}.length ${op2} ${schemaCode}`);
       }
     };
     exports.default = def;
@@ -17983,7 +17983,7 @@ function utf8(bytes6) {
 }
 
 // mcp/ue427/run.mjs
-import { dirname as dirname6, relative as relative8 } from "node:path";
+import { dirname as dirname7, relative as relative9 } from "node:path";
 import { stat as stat3 } from "node:fs/promises";
 
 // src/core/index.js
@@ -18130,13 +18130,13 @@ function compileQuery(spec, policy) {
       left = node2({ kind: "member", type: signature.result, name: member.value, args });
     } else throw new QueryError("parse", "expression", "Expected a scalar literal, target member or scalar expression", token.offset);
     while (Object.hasOwn(precedence, peek().kind) && precedence[peek().kind] >= min) {
-      const op = tokens[index++].kind;
-      const right = expression(precedence[op] + 1, depth + 1);
-      const logical = ["&&", "||"].includes(op);
-      const equal = ["==", "!="].includes(op);
-      const comparison = ["<", ">", "<=", ">="].includes(op);
-      if (left.type !== right.type || (logical ? left.type !== "boolean" : equal ? false : left.type !== "number")) fail("operand_type", `Incompatible operands for ${op}`);
-      left = node2({ kind: "binary", type: logical || equal || comparison ? "boolean" : "number", op, left, right });
+      const op2 = tokens[index++].kind;
+      const right = expression(precedence[op2] + 1, depth + 1);
+      const logical = ["&&", "||"].includes(op2);
+      const equal = ["==", "!="].includes(op2);
+      const comparison = ["<", ">", "<=", ">="].includes(op2);
+      if (left.type !== right.type || (logical ? left.type !== "boolean" : equal ? false : left.type !== "number")) fail("operand_type", `Incompatible operands for ${op2}`);
+      left = node2({ kind: "binary", type: logical || equal || comparison ? "boolean" : "number", op: op2, left, right });
     }
     return left;
   }
@@ -18170,7 +18170,7 @@ var ALLOWED_FUNCTIONS = Object.freeze([
   "/Script/UMG.TextBlock:SetText",
   "/Script/Engine.KismetTextLibrary:Conv_StringToText"
 ]);
-var editCapability = (op) => op === "stage_float_variable_default" ? "blueprint_float_default_edit_v1" : op === "stage_bool_variable_default" ? "blueprint_bool_default_edit_v1" : op === "stage_int_variable_default" ? "blueprint_int_default_edit_v1" : op === "widget_add" ? "widget_tree_edit_v1" : op === "graph_add_widget_click" ? "widget_click_event_v1" : "blueprint_edit_v1";
+var editCapability = (op2) => op2 === "stage_float_variable_default" ? "blueprint_float_default_edit_v1" : op2 === "stage_bool_variable_default" ? "blueprint_bool_default_edit_v1" : op2 === "stage_int_variable_default" ? "blueprint_int_default_edit_v1" : op2 === "widget_add" ? "widget_tree_edit_v1" : op2 === "graph_add_widget_click" ? "widget_click_event_v1" : "blueprint_edit_v1";
 var stringField = { type: "string" };
 var integerField = { type: "integer" };
 var pinFields = Object.freeze(["node_guid", "pin_name", "direction", "id", "category", "subcategory", "subcategory_object", "container", "is_reference", "is_const"]);
@@ -18189,20 +18189,20 @@ var graphSchemas = Object.entries({
   graph_connect: ["a", "b", "expected_a_links", "expected_b_links"],
   graph_disconnect: ["a", "b", "expected_a_links", "expected_b_links"],
   graph_set_pin: ["pin", "expected_default_value", "value"]
-}).map(([op, extra]) => {
+}).map(([op2, extra]) => {
   const fields8 = ["graph_path", "graph_guid", ...extra];
   const properties = Object.fromEntries(fields8.map((key4) => [
     key4,
     ["x", "y", "expected_x", "expected_y", "expected_node_count"].includes(key4) ? integerField : ["a", "b", "pin"].includes(key4) ? pinField : key4.endsWith("_links") ? { type: "array", items: linkField, maxItems: 128 } : key4 === "expected_parameters" ? { type: "array", items: {}, maxItems: 0 } : key4 === "access" ? { type: "string", enum: ["get", "set"] } : key4 === "expected_type" ? { type: "string", enum: ["bool", "int", "int64", "float", "name", "string"] } : key4 === "function_path" ? { type: "string", enum: [...ALLOWED_FUNCTIONS] } : stringField
   ]));
-  return { type: "object", properties: { op: { type: "string", enum: [op] }, expected_dirty: { type: "boolean" }, ...properties }, required: ["op", "expected_dirty", ...fields8], additionalProperties: false };
+  return { type: "object", properties: { op: { type: "string", enum: [op2] }, expected_dirty: { type: "boolean" }, ...properties }, required: ["op", "expected_dirty", ...fields8], additionalProperties: false };
 });
 var schemas = [
   { type: "object", properties: { op: { type: "string", enum: ["add_variable"] }, name: { type: "string" }, type: { type: "string", enum: ["bool", "int", "int64", "float", "name", "string", "text"] }, expected_dirty: { type: "boolean" } }, required: ["op", "name", "type", "expected_dirty"], additionalProperties: false },
   { type: "object", properties: { op: { type: "string", enum: ["add_function_graph", "add_macro_graph"] }, name: { type: "string" }, expected_dirty: { type: "boolean" } }, required: ["op", "name", "expected_dirty"], additionalProperties: false },
   { type: "object", properties: { op: { type: "string", enum: ["add_component"] }, name: { type: "string" }, class: { type: "string", enum: ["ActorComponent", "SceneComponent", "StaticMeshComponent"] }, expected_dirty: { type: "boolean" } }, required: ["op", "name", "class", "expected_dirty"], additionalProperties: false },
   { type: "object", properties: { op: { type: "string", enum: ["compile"] }, expected_dirty: { type: "boolean" } }, required: ["op", "expected_dirty"], additionalProperties: false },
-  ...Object.entries({ rename_variable: ["guid", "expected_name", "expected_type", "expected_default", "new_name"], rename_graph: ["guid", "expected_name", "new_name"] }).map(([op, fields8]) => ({ type: "object", properties: { op: { type: "string", enum: [op] }, expected_dirty: { type: "boolean" }, ...Object.fromEntries(fields8.map((key4) => [key4, stringField])) }, required: ["op", "expected_dirty", ...fields8], additionalProperties: false })),
+  ...Object.entries({ rename_variable: ["guid", "expected_name", "expected_type", "expected_default", "new_name"], rename_graph: ["guid", "expected_name", "new_name"] }).map(([op2, fields8]) => ({ type: "object", properties: { op: { type: "string", enum: [op2] }, expected_dirty: { type: "boolean" }, ...Object.fromEntries(fields8.map((key4) => [key4, stringField])) }, required: ["op", "expected_dirty", ...fields8], additionalProperties: false })),
   { type: "object", properties: { op: { type: "string", enum: ["widget_add"] }, expected_dirty: { type: "boolean" }, parent_path: { type: "string", description: "Exact CanvasPanel object path from widgets[].path in the latest full inspection." }, expected_parent_class: { type: "string", enum: ["/Script/UMG.CanvasPanel"] }, expected_children: { type: "array", items: stringField, maxItems: 1e4, description: "Exact ordered object paths of direct children: resolve each name in the parent children list against widgets[].path from the same inspection." }, name: stringField, widget_class: { type: "string", enum: ["TextBlock", "SpinBox", "Button"] }, is_variable: { type: "boolean" }, text: stringField, spin_value: { type: "number" }, x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } }, required: ["op", "expected_dirty", "parent_path", "expected_parent_class", "expected_children", "name", "widget_class", "is_variable", "text", "spin_value", "x", "y", "width", "height"], additionalProperties: false },
   { type: "object", properties: { op: { type: "string", enum: ["stage_int_variable_default"] }, expected_dirty: { type: "boolean" }, guid: stringField, expected_name: stringField, expected_type: { type: "string", enum: ["int"] }, expected_pending_default: { type: "string", description: "Exact raw authored variable default text from full inspection, including empty text." }, expected_generated_class: { type: "string", description: "Exact generated_class path from defaults inspection." }, expected_cdo_value: { type: "integer", minimum: -2147483648, maximum: 2147483647 }, value: { type: "integer", minimum: -2147483648, maximum: 2147483647 } }, required: ["op", "expected_dirty", "guid", "expected_name", "expected_type", "expected_pending_default", "expected_generated_class", "expected_cdo_value", "value"], additionalProperties: false },
   { type: "object", properties: { op: { type: "string", enum: ["stage_bool_variable_default"] }, expected_dirty: { type: "boolean" }, guid: stringField, expected_name: stringField, expected_type: { type: "string", enum: ["bool"] }, expected_pending_default: { type: "string", description: "Exact raw authored variable default text from full inspection, including empty text." }, expected_generated_class: { type: "string", description: "Exact generated_class path from defaults inspection." }, expected_cdo_value: { type: "boolean" }, value: { type: "boolean" } }, required: ["op", "expected_dirty", "guid", "expected_name", "expected_type", "expected_pending_default", "expected_generated_class", "expected_cdo_value", "value"], additionalProperties: false },
@@ -18210,14 +18210,14 @@ var schemas = [
   ...graphSchemas
 ];
 for (const schema of schemas) Object.freeze(schema.required);
-var catalog = new Map(schemas.flatMap((schema) => schema.properties.op.enum.map((op) => [op, schema])));
+var catalog = new Map(schemas.flatMap((schema) => schema.properties.op.enum.map((op2) => [op2, schema])));
 var operationNames = [...catalog.keys()];
-var operationFields = (op) => catalog.get(op)?.required;
-function operationSchema(op) {
-  const schema = catalog.get(op);
-  if (!schema) throw new TypeError(`Unknown edit operation: ${String(op)}`);
+var operationFields = (op2) => catalog.get(op2)?.required;
+function operationSchema(op2) {
+  const schema = catalog.get(op2);
+  if (!schema) throw new TypeError(`Unknown edit operation: ${String(op2)}`);
   const result = structuredClone(schema);
-  result.properties.op.enum = [op];
+  result.properties.op.enum = [op2];
   return result;
 }
 
@@ -18241,10 +18241,10 @@ var ownData = (value2, key4) => {
 };
 var arrayLength = (value2) => Array.isArray(value2) ? ownData(value2, "length") : void 0;
 function preflightEdit(item) {
-  const op = ownData(item, "op");
-  if (op === "widget_add" && arrayLength(ownData(item, "expected_children")) > 1e4) throw new TypeError("invalid widget edit fields");
-  if (op === "graph_add_call_node" && arrayLength(ownData(item, "expected_parameters")) > 0) throw new TypeError("invalid graph edit expected_parameters");
-  if (op === "graph_connect" || op === "graph_disconnect") {
+  const op2 = ownData(item, "op");
+  if (op2 === "widget_add" && arrayLength(ownData(item, "expected_children")) > 1e4) throw new TypeError("invalid widget edit fields");
+  if (op2 === "graph_add_call_node" && arrayLength(ownData(item, "expected_parameters")) > 0) throw new TypeError("invalid graph edit expected_parameters");
+  if (op2 === "graph_connect" || op2 === "graph_disconnect") {
     for (const key4 of ["expected_a_links", "expected_b_links"]) {
       if (arrayLength(ownData(item, key4)) > 128) throw new TypeError(`invalid graph edit ${key4}`);
     }
@@ -18346,8 +18346,8 @@ function validateEditOperation(item) {
   return Object.freeze(Object.fromEntries(keys2.map((key4) => [key4, item[key4]])));
 }
 function graphEdit(item) {
-  const op = operationName(item);
-  if (typeof op !== "string" || !op.startsWith("graph_")) return null;
+  const op2 = operationName(item);
+  if (typeof op2 !== "string" || !op2.startsWith("graph_")) return null;
   preflightEdit(item);
   item = snapshot(item);
   const fields8 = operationFields(item.op)?.filter((key4) => !["op", "expected_dirty", "graph_guid"].includes(key4));
@@ -19351,17 +19351,17 @@ var equalJson = (a, b) => {
   return keys2.length === Object.keys(b).length && keys2.every((k) => Object.hasOwn(b, k) && equalJson(a[k], b[k]));
 };
 var absentRow = (v) => exactKeys2(v, ["type"]) && v.type === "row_absent";
-function observationShape(value2, op) {
-  if (op.op === "add_row" || op.op === "delete_row") {
+function observationShape(value2, op2) {
+  if (op2.op === "add_row" || op2.op === "delete_row") {
     if (absentRow(value2)) return true;
-    if (!dataRowValue(value2) || value2.structPath !== op.target.rowStruct || value2.structGuid !== op.target.rowStructGuid) return false;
-    const fields8 = Object.keys(op.expected.fields);
+    if (!dataRowValue(value2) || value2.structPath !== op2.target.rowStruct || value2.structGuid !== op2.target.rowStructGuid) return false;
+    const fields8 = Object.keys(op2.expected.fields);
     return fields8.length === Object.keys(value2.fields).length && fields8.every((name7) => {
-      const a = value2.fields[name7], b = op.expected.fields[name7];
+      const a = value2.fields[name7], b = op2.expected.fields[name7];
       return a && a.owner === b.owner && a.fieldGuid === b.fieldGuid && observedValueShape(a.value, b.value);
     });
   }
-  return observedValueShape(value2, op.value);
+  return observedValueShape(value2, op2.value);
 }
 function observedValueShape(value2, expected) {
   if (!object9(value2) || value2.type !== expected.type) return false;
@@ -19372,16 +19372,16 @@ function observedValueShape(value2, expected) {
 }
 function projection(ops) {
   const result = [];
-  for (const op of ops) {
-    const rowOp = op.op === "add_row" || op.op === "delete_row";
+  for (const op2 of ops) {
+    const rowOp = op2.op === "add_row" || op2.op === "delete_row";
     let covered = false;
     for (let i = result.length - 1; i >= 0; i--) {
-      const prior = result[i], sameRow = op.target.row !== void 0 && prior.target.row === op.target.row;
+      const prior = result[i], sameRow = op2.target.row !== void 0 && prior.target.row === op2.target.row;
       if (rowOp && sameRow) result.splice(i, 1);
       else if (!rowOp && sameRow && prior.op === "add_row") covered = true;
-      else if (!rowOp && op.target.row === void 0 === (prior.target.row === void 0) && (op.target.row === void 0 || sameRow) && op.target.field === prior.target.field && op.target.owner === prior.target.owner) result.splice(i, 1);
+      else if (!rowOp && op2.target.row === void 0 === (prior.target.row === void 0) && (op2.target.row === void 0 || sameRow) && op2.target.field === prior.target.field && op2.target.owner === prior.target.owner) result.splice(i, 1);
     }
-    if (!covered) result.push(op);
+    if (!covered) result.push(op2);
   }
   return result;
 }
@@ -19390,8 +19390,8 @@ function assertDataBatchReceipt(value2, request) {
   if (value2.asset !== objectPath3 || !["target_was_resident", "target_load_attempted", "target_loaded_by_request"].every((k) => typeof value2[k] === "boolean") || value2.target_was_resident && (value2.target_load_attempted || value2.target_loaded_by_request) || value2.target_loaded_by_request && !value2.target_load_attempted || typeof value2.dependency_load_attempted !== "boolean" || value2.load_may_modify_other_assets !== (value2.target_load_attempted || value2.dependency_load_attempted) || value2.row_aba_detection !== false || value2.saved !== false || typeof value2.possibly_modified !== "boolean" || !Array.isArray(value2.operation_results) || value2.operation_results.length !== request.batch.operations.length) throw new Error("invalid data batch receipt");
   let failed = false, stopped = false, attempted = value2.target_load_attempted || value2.dependency_load_attempted, wrote = false, dependencyLoaded = false;
   for (let i = 0; i < value2.operation_results.length; i++) {
-    const item = value2.operation_results[i], op = request.batch.operations[i];
-    if (!item || typeof item !== "object" || Array.isArray(item) || Object.keys(item).some((k) => !["op_id", "status", "error", "mutation_attempted", "modify_attempted", "write_attempted", "pre_notification", "post_notification", "value_before", "value_after", "reference_verification_before", "reference_verification_after", "dependency_path", "dependency_load_attempted", "dependency_target_returned"].includes(k)) || item.op_id !== op.opId || !["ok", "failed", "not_executed"].includes(item.status) || !["mutation_attempted", "modify_attempted", "write_attempted", "pre_notification", "post_notification"].every((k) => typeof item[k] === "boolean") || item.modify_attempted && !item.mutation_attempted || item.pre_notification && !item.modify_attempted || item.post_notification && !item.pre_notification || item.write_attempted && !item.pre_notification) throw new Error("invalid data batch operation result");
+    const item = value2.operation_results[i], op2 = request.batch.operations[i];
+    if (!item || typeof item !== "object" || Array.isArray(item) || Object.keys(item).some((k) => !["op_id", "status", "error", "mutation_attempted", "modify_attempted", "write_attempted", "pre_notification", "post_notification", "value_before", "value_after", "reference_verification_before", "reference_verification_after", "dependency_path", "dependency_load_attempted", "dependency_target_returned"].includes(k)) || item.op_id !== op2.opId || !["ok", "failed", "not_executed"].includes(item.status) || !["mutation_attempted", "modify_attempted", "write_attempted", "pre_notification", "post_notification"].every((k) => typeof item[k] === "boolean") || item.modify_attempted && !item.mutation_attempted || item.pre_notification && !item.modify_attempted || item.post_notification && !item.pre_notification || item.write_attempted && !item.pre_notification) throw new Error("invalid data batch operation result");
     if (stopped && item.status !== "not_executed") throw new Error("data batch continued after stopping");
     if (item.status === "not_executed") stopped = true;
     if (item.status === "failed") {
@@ -19401,9 +19401,9 @@ function assertDataBatchReceipt(value2, request) {
     } else if (Object.hasOwn(item, "error")) throw new Error("invalid data batch error");
     if (item.status === "not_executed" && (item.mutation_attempted || item.modify_attempted || item.write_attempted || item.pre_notification || item.post_notification || Object.hasOwn(item, "value_before") || Object.hasOwn(item, "value_after"))) throw new Error("invalid unexecuted data operation");
     const dependencyFields = ["dependency_path", "dependency_load_attempted", "dependency_target_returned"].filter((key4) => Object.hasOwn(item, key4));
-    if (dependencyFields.length && (dependencyFields.length !== 3 || op.op !== "set_reference" || op.value.type !== "hard_ref" || item.dependency_path !== op.value.objectPath || typeof item.dependency_load_attempted !== "boolean" || typeof item.dependency_target_returned !== "boolean" || item.dependency_target_returned && !item.dependency_load_attempted)) throw new Error("invalid dependency load effects");
+    if (dependencyFields.length && (dependencyFields.length !== 3 || op2.op !== "set_reference" || op2.value.type !== "hard_ref" || item.dependency_path !== op2.value.objectPath || typeof item.dependency_load_attempted !== "boolean" || typeof item.dependency_target_returned !== "boolean" || item.dependency_target_returned && !item.dependency_load_attempted)) throw new Error("invalid dependency load effects");
     dependencyLoaded ||= item.dependency_load_attempted === true;
-    if (op.op === "set_reference") {
+    if (op2.op === "set_reference") {
       for (const phase of ["before", "after"]) {
         const observed = Object.hasOwn(item, "value_" + phase), verified = Object.hasOwn(item, "reference_verification_" + phase);
         if (observed !== verified || observed && !validReferenceVerification(item["value_" + phase], item["reference_verification_" + phase], phase === "after" && item.status === "ok")) throw new Error("invalid reference verification");
@@ -19411,7 +19411,7 @@ function assertDataBatchReceipt(value2, request) {
     } else if (Object.hasOwn(item, "reference_verification_before") || Object.hasOwn(item, "reference_verification_after")) throw new Error("unexpected reference verification");
     if (item.status === "ok") {
       const absent = (row) => row && typeof row === "object" && !Array.isArray(row) && Object.keys(row).length === 1 && row.type === "row_absent";
-      const valid = op.op === "add_row" ? absent(item.value_before) && sameDataRowValue(item.value_after, op.expected) : op.op === "delete_row" ? sameDataRowValue(item.value_before, op.expected) && absent(item.value_after) : op.op === "set_struct" ? dataStructValue(item.value_before) && dataStructValue(item.value_after) && sameDataStructShape(item.value_before, op.expected) && sameDataStructShape(item.value_after, op.value) : op.op === "set_container" ? sameDataContainerValue(item.value_before, op.expected) && sameDataContainerValue(item.value_after, op.value) : op.op === "set_reference" ? sameDataReferenceValue(item.value_before, op.expected) && sameDataReferenceValue(item.value_after, op.value) : same2(item.value_before, op.expected) && same2(item.value_after, op.value);
+      const valid = op2.op === "add_row" ? absent(item.value_before) && sameDataRowValue(item.value_after, op2.expected) : op2.op === "delete_row" ? sameDataRowValue(item.value_before, op2.expected) && absent(item.value_after) : op2.op === "set_struct" ? dataStructValue(item.value_before) && dataStructValue(item.value_after) && sameDataStructShape(item.value_before, op2.expected) && sameDataStructShape(item.value_after, op2.value) : op2.op === "set_container" ? sameDataContainerValue(item.value_before, op2.expected) && sameDataContainerValue(item.value_after, op2.value) : op2.op === "set_reference" ? sameDataReferenceValue(item.value_before, op2.expected) && sameDataReferenceValue(item.value_after, op2.value) : same2(item.value_before, op2.expected) && same2(item.value_after, op2.value);
       if (!valid || item.write_attempted && !item.post_notification) throw new Error("invalid data batch observed value");
     }
     attempted ||= item.mutation_attempted || item.write_attempted || item.pre_notification || item.post_notification;
@@ -19425,10 +19425,10 @@ function assertDataBatchReceipt(value2, request) {
   if (boundary.observations.length !== expectedProjection.length) throw new Error("invalid data end boundary projection");
   let unavailable = false, changed = false;
   for (let i = 0; i < expectedProjection.length; i++) {
-    const entry2 = boundary.observations[i], op = expectedProjection[i];
-    if (!exactKeys2(entry2, ["op_id", "status"], ["baseline", "actual"]) || entry2.op_id !== op.opId || !["observed", "unobservable"].includes(entry2.status)) throw new Error("invalid data end boundary observation");
+    const entry2 = boundary.observations[i], op2 = expectedProjection[i];
+    if (!exactKeys2(entry2, ["op_id", "status"], ["baseline", "actual"]) || entry2.op_id !== op2.opId || !["observed", "unobservable"].includes(entry2.status)) throw new Error("invalid data end boundary observation");
     const hasBefore = Object.hasOwn(entry2, "baseline"), hasAfter = Object.hasOwn(entry2, "actual");
-    if (hasBefore && !observationShape(entry2.baseline, op) || hasAfter && !observationShape(entry2.actual, op) || entry2.status === "observed" !== (hasBefore && hasAfter)) throw new Error("invalid data end boundary value");
+    if (hasBefore && !observationShape(entry2.baseline, op2) || hasAfter && !observationShape(entry2.actual, op2) || entry2.status === "observed" !== (hasBefore && hasAfter)) throw new Error("invalid data end boundary value");
     if (!hasBefore || !hasAfter) unavailable = true;
     else if (!equalJson(entry2.baseline, entry2.actual)) changed = true;
   }
@@ -19545,9 +19545,9 @@ function parseMaterialBatch(input) {
   const value2 = snapshot(input, 0, "material batch", 32);
   if (!exact6(value2, ["expectedDirty", "operations"]) || typeof value2.expectedDirty !== "boolean" || !Array.isArray(value2.operations) || value2.operations.length < 1 || value2.operations.length > 16) throw new TypeError("invalid material batch");
   const ids = /* @__PURE__ */ new Set();
-  for (const op of value2.operations) {
-    if (!exact6(op, ["opId", "expected", "value"]) || typeof op.opId !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(op.opId) || ids.has(op.opId) || !materialScalarObservation(op.expected) || !(op.expected.kind === "scalar" ? number3(op.value) : op.expected.kind === "vector" ? Array.isArray(op.value) && op.value.length === 4 && op.value.every(number3) : op.expected.kind === "static_switch" ? typeof op.value === "boolean" : text8(op.value, 1024) && /^\/Game\/(?:[^\s./\\:]+\/)*([^\s./\\:]+)\.\1$/.test(op.value))) throw new TypeError("invalid material operation");
-    ids.add(op.opId);
+  for (const op2 of value2.operations) {
+    if (!exact6(op2, ["opId", "expected", "value"]) || typeof op2.opId !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(op2.opId) || ids.has(op2.opId) || !materialScalarObservation(op2.expected) || !(op2.expected.kind === "scalar" ? number3(op2.value) : op2.expected.kind === "vector" ? Array.isArray(op2.value) && op2.value.length === 4 && op2.value.every(number3) : op2.expected.kind === "static_switch" ? typeof op2.value === "boolean" : text8(op2.value, 1024) && /^\/Game\/(?:[^\s./\\:]+\/)*([^\s./\\:]+)\.\1$/.test(op2.value))) throw new TypeError("invalid material operation");
+    ids.add(op2.opId);
   }
   return Object.freeze(value2);
 }
@@ -19566,9 +19566,9 @@ function finalExpected(index, request, items) {
   if (!after || after.kind !== "static_switch") return after;
   const wanted = structuredClone(after);
   for (let j = index + 1; j < items.length; j++) {
-    const op = request.batch.operations[j], item = items[j];
-    if (item.status !== "ok" || op.expected.kind !== "static_switch" || op.expected.name.toLowerCase() === wanted.name.toLowerCase()) continue;
-    const level2 = item.value_after.levels[0], entry2 = { name: op.expected.name, association: 2, index: -1, guid: level2.guid, override: level2.local, value: level2.value };
+    const op2 = request.batch.operations[j], item = items[j];
+    if (item.status !== "ok" || op2.expected.kind !== "static_switch" || op2.expected.name.toLowerCase() === wanted.name.toLowerCase()) continue;
+    const level2 = item.value_after.levels[0], entry2 = { name: op2.expected.name, association: 2, index: -1, guid: level2.guid, override: level2.local, value: level2.value };
     const existing = wanted.preserved_switches.findIndex((v) => v.name.toLowerCase() === entry2.name.toLowerCase() && v.association === entry2.association && v.index === entry2.index);
     if (existing < 0) wanted.preserved_switches.push(entry2);
     else wanted.preserved_switches[existing] = entry2;
@@ -19586,22 +19586,22 @@ function assertMaterialReceipt(value2, request) {
   if (typeof value2.dependency_load_attempted !== "boolean") fail3();
   let stopped = false, wrote = false, loaded = false, changed = value2.target_load_attempted;
   for (let i = 0; i < value2.operation_results.length; i++) {
-    const item = value2.operation_results[i], op = request.batch.operations[i];
-    if (!item || item.op_id !== op.opId || !["ok", "failed", "not_executed"].includes(item.status) || !["modify_attempted", "pre_notification", "write_attempted", "post_notification"].every((k) => typeof item[k] === "boolean")) fail3();
+    const item = value2.operation_results[i], op2 = request.batch.operations[i];
+    if (!item || item.op_id !== op2.opId || !["ok", "failed", "not_executed"].includes(item.status) || !["modify_attempted", "pre_notification", "write_attempted", "post_notification"].every((k) => typeof item[k] === "boolean")) fail3();
     if (stopped && item.status !== "not_executed") fail3();
     if (item.status === "failed" || item.status === "not_executed") stopped = true;
     if ("dependency_path" in item) {
-      if (op.expected.kind !== "texture" || item.dependency_path !== op.value || !["dependency_was_resident", "dependency_load_attempted", "dependency_loaded_by_request"].every((k) => typeof item[k] === "boolean") || item.dependency_was_resident && item.dependency_load_attempted || item.dependency_loaded_by_request && !item.dependency_load_attempted) fail3();
+      if (op2.expected.kind !== "texture" || item.dependency_path !== op2.value || !["dependency_was_resident", "dependency_load_attempted", "dependency_loaded_by_request"].every((k) => typeof item[k] === "boolean") || item.dependency_was_resident && item.dependency_load_attempted || item.dependency_loaded_by_request && !item.dependency_load_attempted) fail3();
       loaded ||= item.dependency_load_attempted;
-    } else if (["dependency_was_resident", "dependency_load_attempted", "dependency_loaded_by_request"].some((k) => k in item) || item.status === "ok" && op.expected.kind === "texture") fail3();
+    } else if (["dependency_was_resident", "dependency_load_attempted", "dependency_loaded_by_request"].some((k) => k in item) || item.status === "ok" && op2.expected.kind === "texture") fail3();
     if (item.status === "not_executed" && ("dependency_path" in item || item.modify_attempted || item.pre_notification || item.write_attempted || item.post_notification || "value_before" in item || "value_after" in item)) fail3();
-    if ("value_before" in item && !identityMatches(item.value_before, op.expected) || "value_after" in item && !identityMatches(item.value_after, op.expected)) fail3();
+    if ("value_before" in item && !identityMatches(item.value_before, op2.expected) || "value_after" in item && !identityMatches(item.value_after, op2.expected)) fail3();
     if (item.status === "ok") {
-      const desired = structuredClone(op.expected);
-      desired.effective = op.value;
-      desired.levels[0] = { path: desired.levels[0].path, local: true, value: op.value, guid: desired.levels[0].local ? desired.levels[0].guid : desired.kind === "static_switch" ? desired.resolved_guid : "0".repeat(32) };
+      const desired = structuredClone(op2.expected);
+      desired.effective = op2.value;
+      desired.levels[0] = { path: desired.levels[0].path, local: true, value: op2.value, guid: desired.levels[0].local ? desired.levels[0].guid : desired.kind === "static_switch" ? desired.resolved_guid : "0".repeat(32) };
       if (desired.kind === "static_switch") desired.effective_guid = desired.levels[0].guid;
-      if (!item.value_before || !same3(item.value_before, op.expected) || !item.value_after || !same3(item.value_after, desired) || !item.modify_attempted || !item.pre_notification || !item.write_attempted || !item.post_notification) fail3();
+      if (!item.value_before || !same3(item.value_before, op2.expected) || !item.value_after || !same3(item.value_after, desired) || !item.modify_attempted || !item.pre_notification || !item.write_attempted || !item.post_notification) fail3();
     }
     wrote ||= item.write_attempted;
     changed ||= item.dependency_load_attempted === true || item.modify_attempted || item.pre_notification || item.write_attempted || item.post_notification;
@@ -19610,8 +19610,8 @@ function assertMaterialReceipt(value2, request) {
   if (!final || !["not_started", "completed", "transaction_changed", "observation_changed"].includes(final.status) || !Array.isArray(final.values)) fail3();
   const last = /* @__PURE__ */ new Map();
   for (let i = 0; i < request.batch.operations.length; i++) {
-    const op = request.batch.operations[i], item = value2.operation_results[i];
-    if (item.write_attempted) last.set(JSON.stringify([op.expected.kind, op.expected.name.toLowerCase(), op.expected.association, op.expected.index]), i);
+    const op2 = request.batch.operations[i], item = value2.operation_results[i];
+    if (item.write_attempted) last.set(JSON.stringify([op2.expected.kind, op2.expected.name.toLowerCase(), op2.expected.association, op2.expected.index]), i);
   }
   const indices = [...last.values()].sort((a, b) => a - b);
   let mismatch = false;
@@ -19649,21 +19649,21 @@ function validObservedScalar(v, expected) {
   if (v.type === "float") return exactFloat32(v.value);
   return true;
 }
-function validObservation(v, op, res) {
+function validObservation(v, op2, res) {
   if (!object10(v)) return false;
-  if (op.op === "set_transform") {
-    return exactKeys3(v, ["kind", "actor_path", "space", "transform"]) && v.kind === "transform" && v.actor_path === res.actor_path && v.space === op.space && validTransform(v.transform);
+  if (op2.op === "set_transform") {
+    return exactKeys3(v, ["kind", "actor_path", "space", "transform"]) && v.kind === "transform" && v.actor_path === res.actor_path && v.space === op2.space && validTransform(v.transform);
   }
-  if (op.op === "set_property") {
-    return exactKeys3(v, ["kind", "actor_path", "target_path", "property", "value"]) && v.kind === "property" && v.actor_path === res.actor_path && v.target_path === res.target_path && v.property === op.property && validObservedScalar(v.value, op.value);
+  if (op2.op === "set_property") {
+    return exactKeys3(v, ["kind", "actor_path", "target_path", "property", "value"]) && v.kind === "property" && v.actor_path === res.actor_path && v.target_path === res.target_path && v.property === op2.property && validObservedScalar(v.value, op2.value);
   }
-  if (op.op === "set_attachment") {
+  if (op2.op === "set_attachment") {
     return exactKeys3(v, ["kind", "actor_path", "parent_path", "socket"]) && v.kind === "attachment" && v.actor_path === res.actor_path && text9(v.parent_path, 1024, true) && text9(v.socket, 256, true);
   }
-  if (op.op === "spawn_actor") {
+  if (op2.op === "spawn_actor") {
     return exactKeys3(v, ["kind", "actor_path", "exists"]) && v.kind === "spawn" && v.actor_path === res.actor_path && typeof v.exists === "boolean";
   }
-  if (op.op === "delete_actor") {
+  if (op2.op === "delete_actor") {
     return exactKeys3(v, ["kind", "actor_path", "exists"]) && v.kind === "delete" && v.actor_path === res.actor_path && typeof v.exists === "boolean";
   }
   return false;
@@ -19682,12 +19682,12 @@ function buildProjection(ops, results) {
     projected.push(entry2);
   };
   for (let i = 0; i < ops.length; i++) {
-    const op = ops[i], res = results[i];
-    if (op.op === "set_transform") pushKey({ op, res }, "transform|" + res.actor_path + "|" + op.space);
-    else if (op.op === "set_property") pushKey({ op, res }, "property|" + res.target_path + "|" + op.property);
-    else if (op.op === "set_attachment") pushKey({ op, res }, "attachment|" + res.actor_path);
-    else if (op.op === "spawn_actor") pushKey({ op, res }, "lifecycle|" + res.actor_path);
-    else if (op.op === "delete_actor") pushKey({ op, res }, "lifecycle|" + res.actor_path);
+    const op2 = ops[i], res = results[i];
+    if (op2.op === "set_transform") pushKey({ op: op2, res }, "transform|" + res.actor_path + "|" + op2.space);
+    else if (op2.op === "set_property") pushKey({ op: op2, res }, "property|" + res.target_path + "|" + op2.property);
+    else if (op2.op === "set_attachment") pushKey({ op: op2, res }, "attachment|" + res.actor_path);
+    else if (op2.op === "spawn_actor") pushKey({ op: op2, res }, "lifecycle|" + res.actor_path);
+    else if (op2.op === "delete_actor") pushKey({ op: op2, res }, "lifecycle|" + res.actor_path);
   }
   return projected;
 }
@@ -19699,8 +19699,8 @@ function assertActorBatchReceipt(value2, request) {
   }
   let stopped = false, failed = false, attempted = false, wrote = false;
   for (let i = 0; i < value2.operation_results.length; i++) {
-    const item = value2.operation_results[i], op = request.batch.operations[i];
-    if (!exactKeys3(item, ["op_id", "status", "mutation_attempted", "write_attempted"], ["error", "actor_path", "target_path"]) || item.op_id !== op.opId || !["ok", "failed", "not_executed"].includes(item.status) || typeof item.mutation_attempted !== "boolean" || typeof item.write_attempted !== "boolean" || item.write_attempted && !item.mutation_attempted) {
+    const item = value2.operation_results[i], op2 = request.batch.operations[i];
+    if (!exactKeys3(item, ["op_id", "status", "mutation_attempted", "write_attempted"], ["error", "actor_path", "target_path"]) || item.op_id !== op2.opId || !["ok", "failed", "not_executed"].includes(item.status) || typeof item.mutation_attempted !== "boolean" || typeof item.write_attempted !== "boolean" || item.write_attempted && !item.mutation_attempted) {
       throw new Error("invalid actor batch operation receipt");
     }
     if (stopped && item.status !== "not_executed") throw new Error("actor batch continued after stopping");
@@ -19718,11 +19718,11 @@ function assertActorBatchReceipt(value2, request) {
       throw new Error("invalid actor batch error");
     }
     if (item.status === "ok") {
-      const lifecycle = op.op === "spawn_actor" || op.op === "delete_actor";
+      const lifecycle = op2.op === "spawn_actor" || op2.op === "delete_actor";
       if (!item.mutation_attempted || !item.write_attempted || !text9(item.actor_path, 1024) || (!lifecycle || Object.hasOwn(item, "target_path")) && !text9(item.target_path, 1024)) {
         throw new Error("invalid actor batch ok operation");
       }
-      if (op.op !== "spawn_actor" && Object.hasOwn(op.actor, "objectPath") && item.actor_path !== op.actor.objectPath) {
+      if (op2.op !== "spawn_actor" && Object.hasOwn(op2.actor, "objectPath") && item.actor_path !== op2.actor.objectPath) {
         throw new Error("actor batch operation path mismatch");
       }
     }
@@ -19741,15 +19741,15 @@ function assertActorBatchReceipt(value2, request) {
   if (boundary.observations.length !== expectedProjection.length) throw new Error("invalid actor end boundary projection");
   let unavailable = false, changed = false;
   for (let i = 0; i < expectedProjection.length; i++) {
-    const entry2 = boundary.observations[i], { op, res } = expectedProjection[i];
-    if (!exactKeys3(entry2, ["op_id", "status"], ["baseline", "actual"]) || entry2.op_id !== op.opId || !["observed", "unobservable"].includes(entry2.status)) {
+    const entry2 = boundary.observations[i], { op: op2, res } = expectedProjection[i];
+    if (!exactKeys3(entry2, ["op_id", "status"], ["baseline", "actual"]) || entry2.op_id !== op2.opId || !["observed", "unobservable"].includes(entry2.status)) {
       throw new Error("invalid actor end boundary observation");
     }
     const hasBefore = Object.hasOwn(entry2, "baseline"), hasAfter = Object.hasOwn(entry2, "actual");
-    if (hasBefore && (op.op === "spawn_actor" || op.op === "delete_actor") && entry2.baseline.exists !== (op.op === "spawn_actor")) {
+    if (hasBefore && (op2.op === "spawn_actor" || op2.op === "delete_actor") && entry2.baseline.exists !== (op2.op === "spawn_actor")) {
       throw new Error("invalid actor lifecycle baseline");
     }
-    if (hasBefore && !validObservation(entry2.baseline, op, res) || hasAfter && !validObservation(entry2.actual, op, res) || entry2.status === "observed" !== (hasBefore && hasAfter)) {
+    if (hasBefore && !validObservation(entry2.baseline, op2, res) || hasAfter && !validObservation(entry2.actual, op2, res) || entry2.status === "observed" !== (hasBefore && hasAfter)) {
       throw new Error("invalid actor end boundary value");
     }
     if (!hasBefore || !hasAfter) unavailable = true;
@@ -20201,7 +20201,7 @@ function buildProjection2(ops, results) {
   }
   const projected = [];
   const keys2 = [];
-  const pushKey = (op, key4, extraDropKey = "", extraDropKey2 = "") => {
+  const pushKey = (op2, key4, extraDropKey = "", extraDropKey2 = "") => {
     for (let j = keys2.length - 1; j >= 0; j--) {
       if (keys2[j] === key4 || extraDropKey && keys2[j] === extraDropKey || extraDropKey2 && keys2[j] === extraDropKey2) {
         keys2.splice(j, 1);
@@ -20209,72 +20209,72 @@ function buildProjection2(ops, results) {
       }
     }
     keys2.push(key4);
-    projected.push(op);
+    projected.push(op2);
   };
   for (let i = 0; i < ops.length; i++) {
-    const op = ops[i], id = results[i].identity;
-    if (op.op === "add_variable") pushKey(op, "variable|id:" + normGuid(id));
-    else if (op.op === "add_function") pushKey(op, "graph|id:" + normGuid(id));
-    else if (op.op === "add_getter" || op.op === "add_call") pushKey(op, "node|" + selectorKey(op.graph, "graph", completed) + "|id:" + normGuid(id));
-    else if (op.op === "connect") pushKey(op, "connect|" + selectorKey(op.graph, "graph", completed) + "|" + pinKey(op.a, completed) + "|" + pinKey(op.b, completed));
-    else if (op.op === "delete_nodes") pushKey(op, "delete_nodes|" + op.opId);
-    else if (op.op === "widget_add") pushKey(op, "widget|id:" + id);
-    else if (op.op === "widget_detach") {
-      const wKey = selectorKey(op.widget, "widget", completed);
-      pushKey(op, "widget|" + wKey, "widget_padding|" + wKey, "widget_variable|" + wKey);
-    } else if (op.op === "widget_move") pushKey(op, "widget|" + selectorKey(op.widget, "widget", completed));
-    else if (op.op === "widget_slot_add" || op.op === "widget_slot_clear") pushKey(op, "widget_slot|" + selectorKey(op.host, "widget", completed) + "|" + op.slot);
-    else if (op.op === "widget_slot_padding") pushKey(op, "widget_padding|" + selectorKey(op.widget, "widget", completed));
-    else if (op.op === "widget_set_variable") pushKey(op, "widget_variable|" + selectorKey(op.widget, "widget", completed));
-    else if (op.op === "widget_animation_playback_range") pushKey(op, "widget_animation_playback_range|" + selectorKey(op.animation, "widget_animation", completed));
-    else if (op.op === "component_add") pushKey(op, "component|id:" + normGuid(id));
-    else if (op.op === "component_set") pushKey(op, "component_set|" + selectorKey(op.component, "component", completed) + "|" + op.property);
-    else if (op.op === "unlua_bind") pushKey(op, "unlua_binding");
+    const op2 = ops[i], id = results[i].identity;
+    if (op2.op === "add_variable") pushKey(op2, "variable|id:" + normGuid(id));
+    else if (op2.op === "add_function") pushKey(op2, "graph|id:" + normGuid(id));
+    else if (op2.op === "add_getter" || op2.op === "add_call") pushKey(op2, "node|" + selectorKey(op2.graph, "graph", completed) + "|id:" + normGuid(id));
+    else if (op2.op === "connect") pushKey(op2, "connect|" + selectorKey(op2.graph, "graph", completed) + "|" + pinKey(op2.a, completed) + "|" + pinKey(op2.b, completed));
+    else if (op2.op === "delete_nodes") pushKey(op2, "delete_nodes|" + op2.opId);
+    else if (op2.op === "widget_add") pushKey(op2, "widget|id:" + id);
+    else if (op2.op === "widget_detach") {
+      const wKey = selectorKey(op2.widget, "widget", completed);
+      pushKey(op2, "widget|" + wKey, "widget_padding|" + wKey, "widget_variable|" + wKey);
+    } else if (op2.op === "widget_move") pushKey(op2, "widget|" + selectorKey(op2.widget, "widget", completed));
+    else if (op2.op === "widget_slot_add" || op2.op === "widget_slot_clear") pushKey(op2, "widget_slot|" + selectorKey(op2.host, "widget", completed) + "|" + op2.slot);
+    else if (op2.op === "widget_slot_padding") pushKey(op2, "widget_padding|" + selectorKey(op2.widget, "widget", completed));
+    else if (op2.op === "widget_set_variable") pushKey(op2, "widget_variable|" + selectorKey(op2.widget, "widget", completed));
+    else if (op2.op === "widget_animation_playback_range") pushKey(op2, "widget_animation_playback_range|" + selectorKey(op2.animation, "widget_animation", completed));
+    else if (op2.op === "component_add") pushKey(op2, "component|id:" + normGuid(id));
+    else if (op2.op === "component_set") pushKey(op2, "component_set|" + selectorKey(op2.component, "component", completed) + "|" + op2.property);
+    else if (op2.op === "unlua_bind") pushKey(op2, "unlua_binding");
   }
   return projected;
 }
-function validObservationValue(v, op) {
+function validObservationValue(v, op2) {
   if (!object12(v) || typeof v.kind !== "string") return false;
-  if (op.op === "unlua_bind") return v.kind === "unlua_binding" && exactKeys4(v, ["kind", "module"]) && typeof v.module === "string";
-  if (op.op === "add_variable") {
+  if (op2.op === "unlua_bind") return v.kind === "unlua_binding" && exactKeys4(v, ["kind", "module"]) && typeof v.module === "string";
+  if (op2.op === "add_variable") {
     return v.kind === "variable" && exactKeys4(v, ["kind", "guid", "name", "category", "subcategory", "object_path", "container", "value_category", "value_subcategory", "value_object_path", "is_const", "is_weak_pointer", "is_reference", "is_uobject_wrapper"]) && guid10(v.guid) && typeof v.name === "string" && typeof v.category === "string" && typeof v.subcategory === "string" && typeof v.object_path === "string" && ["none", "array", "set", "map"].includes(v.container) && typeof v.value_category === "string" && typeof v.value_subcategory === "string" && typeof v.value_object_path === "string" && typeof v.is_const === "boolean" && typeof v.is_weak_pointer === "boolean" && typeof v.is_reference === "boolean" && typeof v.is_uobject_wrapper === "boolean";
   }
-  if (op.op === "add_function") {
+  if (op2.op === "add_function") {
     return v.kind === "graph" && exactKeys4(v, ["kind", "guid", "name", "graph_kind"]) && guid10(v.guid) && typeof v.name === "string" && v.graph_kind === "function";
   }
-  if (op.op === "add_getter") {
+  if (op2.op === "add_getter") {
     return v.kind === "getter" && exactKeys4(v, ["kind", "graph_guid", "node_guid", "pos_x", "pos_y", "variable_name", "variable_guid", "is_self_context"]) && guid10(v.graph_guid) && guid10(v.node_guid) && Number.isInteger(v.pos_x) && Number.isInteger(v.pos_y) && typeof v.variable_name === "string" && optionalGuid(v.variable_guid) && typeof v.is_self_context === "boolean";
   }
-  if (op.op === "add_call") {
+  if (op2.op === "add_call") {
     return v.kind === "call" && exactKeys4(v, ["kind", "graph_guid", "node_guid", "pos_x", "pos_y", "function_name", "member_guid", "target_function_path"]) && guid10(v.graph_guid) && guid10(v.node_guid) && Number.isInteger(v.pos_x) && Number.isInteger(v.pos_y) && typeof v.function_name === "string" && optionalGuid(v.member_guid) && typeof v.target_function_path === "string";
   }
-  if (op.op === "delete_nodes") {
-    return v.kind === "nodes_absent" && exactKeys4(v, ["kind", "graph_guid", "graph_name", "node_guids", "remaining_count"]) && guid10(v.graph_guid) && typeof v.graph_name === "string" && Number.isInteger(v.remaining_count) && v.remaining_count >= 0 && (op.graph.guid ? normGuid(v.graph_guid) === normGuid(op.graph.guid) : v.graph_name.toLowerCase() === op.graph.name.toLowerCase()) && Array.isArray(v.node_guids) && v.node_guids.length === op.nodeGuids.length && v.node_guids.every((id, i) => guid10(id) && normGuid(id) === normGuid(op.nodeGuids[i]));
+  if (op2.op === "delete_nodes") {
+    return v.kind === "nodes_absent" && exactKeys4(v, ["kind", "graph_guid", "graph_name", "node_guids", "remaining_count"]) && guid10(v.graph_guid) && typeof v.graph_name === "string" && Number.isInteger(v.remaining_count) && v.remaining_count >= 0 && (op2.graph.guid ? normGuid(v.graph_guid) === normGuid(op2.graph.guid) : v.graph_name.toLowerCase() === op2.graph.name.toLowerCase()) && Array.isArray(v.node_guids) && v.node_guids.length === op2.nodeGuids.length && v.node_guids.every((id, i) => guid10(id) && normGuid(id) === normGuid(op2.nodeGuids[i]));
   }
-  if (op.op === "connect") {
+  if (op2.op === "connect") {
     return v.kind === "connect" && exactKeys4(v, ["kind", "graph_guid", "a_node_guid", "a_pin", "a_dir", "b_node_guid", "b_pin", "b_dir", "linked"]) && guid10(v.graph_guid) && guid10(v.a_node_guid) && typeof v.a_pin === "string" && ["input", "output"].includes(v.a_dir) && guid10(v.b_node_guid) && typeof v.b_pin === "string" && ["input", "output"].includes(v.b_dir) && typeof v.linked === "boolean";
   }
-  if (op.op === "widget_add" || op.op === "widget_detach" || op.op === "widget_move") {
+  if (op2.op === "widget_add" || op2.op === "widget_detach" || op2.op === "widget_move") {
     if (v.kind === "widget_absent") return exactKeys4(v, ["kind"]);
     return v.kind === "widget" && exactKeys4(v, ["kind", "path", "class_path", "parent_path", "index", "is_root"]) && typeof v.path === "string" && typeof v.class_path === "string" && typeof v.parent_path === "string" && Number.isInteger(v.index) && typeof v.is_root === "boolean";
   }
-  if (op.op === "widget_slot_add" || op.op === "widget_slot_clear") {
+  if (op2.op === "widget_slot_add" || op2.op === "widget_slot_clear") {
     return v.kind === "widget_slot" && exactKeys4(v, ["kind", "host_path", "slot", "content_path"]) && typeof v.host_path === "string" && typeof v.slot === "string" && typeof v.content_path === "string";
   }
-  if (op.op === "widget_slot_padding") {
+  if (op2.op === "widget_slot_padding") {
     return v.kind === "widget_padding" && exactKeys4(v, ["kind", "path", "left", "top", "right", "bottom"]) && typeof v.path === "string" && finiteNum(v.left) && finiteNum(v.top) && finiteNum(v.right) && finiteNum(v.bottom);
   }
-  if (op.op === "widget_set_variable") {
+  if (op2.op === "widget_set_variable") {
     return v.kind === "widget_variable" && exactKeys4(v, ["kind", "path", "is_variable"]) && typeof v.path === "string" && v.path.length > 0 && typeof v.is_variable === "boolean";
   }
-  if (op.op === "widget_animation_playback_range") {
+  if (op2.op === "widget_animation_playback_range") {
     return v.kind === "widget_animation_playback_range" && exactKeys4(v, ["kind", "path", "playback_range"]) && typeof v.path === "string" && v.path.length > 0 && frameRange(v.playback_range, true);
   }
-  if (op.op === "component_add") {
+  if (op2.op === "component_add") {
     return v.kind === "component" && exactKeys4(v, ["kind", "guid", "name", "class_path", "parent_guid", "parent_name", "parent_owner_class", "inherited"]) && guid10(v.guid) && typeof v.name === "string" && typeof v.class_path === "string" && optionalGuid(v.parent_guid) && typeof v.parent_name === "string" && typeof v.parent_owner_class === "string" && typeof v.inherited === "boolean";
   }
-  if (op.op === "component_set") {
-    return v.kind === "component_set" && exactKeys4(v, ["kind", "guid", "property", "value"]) && guid10(v.guid) && v.property === op.property && componentScalar(v.value) && v.value.type === op.value.type && v.value.enumPath === op.value.enumPath;
+  if (op2.op === "component_set") {
+    return v.kind === "component_set" && exactKeys4(v, ["kind", "guid", "property", "value"]) && guid10(v.guid) && v.property === op2.property && componentScalar(v.value) && v.value.type === op2.value.type && v.value.enumPath === op2.value.enumPath;
   }
   return false;
 }
@@ -20282,8 +20282,8 @@ function assertBatchReceipt(value2, request) {
   if (value2.asset !== `${request.asset}.${request.asset.slice(request.asset.lastIndexOf("/") + 1)}` || typeof value2.target_was_resident !== "boolean" || typeof value2.target_load_attempted !== "boolean" || typeof value2.target_loaded_by_request !== "boolean" || value2.target_was_resident && value2.target_load_attempted || value2.target_loaded_by_request && !value2.target_load_attempted || value2.saved !== false || value2.dependency_load_side_effects_possible !== true || !Array.isArray(value2.operation_results) || value2.operation_results.length !== request.batch.operations.length || typeof value2.possibly_modified !== "boolean" || !value2.compile || !["ok", "failed", "not_attempted"].includes(value2.compile.status)) throw new Error("invalid Blueprint batch receipt");
   let stopped = false, attempted = false, dependencyAttempted = false, failed = false;
   for (let i = 0; i < value2.operation_results.length; i++) {
-    const result = value2.operation_results[i], op = request.batch.operations[i];
-    if (!result || result.opId !== op.opId || typeof result.mutation_attempted !== "boolean" || typeof result.dependency_load_attempted !== "boolean" || !["ok", "failed", "not_executed"].includes(result.status) || stopped && result.status !== "not_executed" || !stopped && result.status === "not_executed" && value2.status === "ok") throw new Error("invalid Blueprint batch operation receipt");
+    const result = value2.operation_results[i], op2 = request.batch.operations[i];
+    if (!result || result.opId !== op2.opId || typeof result.mutation_attempted !== "boolean" || typeof result.dependency_load_attempted !== "boolean" || !["ok", "failed", "not_executed"].includes(result.status) || stopped && result.status !== "not_executed" || !stopped && result.status === "not_executed" && value2.status === "ok") throw new Error("invalid Blueprint batch operation receipt");
     if (result.status === "ok" && !result.mutation_attempted || result.status === "not_executed" && (result.mutation_attempted || result.dependency_load_attempted)) throw new Error("invalid Blueprint batch mutation state");
     if (result.status === "failed") {
       if (stopped || typeof result.error !== "string" || !result.error) throw new Error("invalid Blueprint batch failure");
@@ -20291,8 +20291,8 @@ function assertBatchReceipt(value2, request) {
       stopped = true;
     }
     if (result.status === "not_executed") stopped = true;
-    if (result.status === "ok" && kinds[op.op] && (result.identity_kind !== kinds[op.op] || (kinds[op.op] === "widget" ? typeof result.identity !== "string" || !result.identity.startsWith(`${request.asset}.${request.asset.slice(request.asset.lastIndexOf("/") + 1)}:WidgetTree.`) : !guid10(result.identity)))) throw new Error("invalid Blueprint batch identity");
-    if (result.status === "ok" && !kinds[op.op] && (result.identity !== void 0 || result.identity_kind !== void 0)) throw new Error("invalid Blueprint batch identity");
+    if (result.status === "ok" && kinds[op2.op] && (result.identity_kind !== kinds[op2.op] || (kinds[op2.op] === "widget" ? typeof result.identity !== "string" || !result.identity.startsWith(`${request.asset}.${request.asset.slice(request.asset.lastIndexOf("/") + 1)}:WidgetTree.`) : !guid10(result.identity)))) throw new Error("invalid Blueprint batch identity");
+    if (result.status === "ok" && !kinds[op2.op] && (result.identity !== void 0 || result.identity_kind !== void 0)) throw new Error("invalid Blueprint batch identity");
     if (result.status !== "ok" && (result.identity !== void 0 || result.identity_kind !== void 0)) throw new Error("invalid Blueprint batch identity");
     attempted ||= result.mutation_attempted;
     dependencyAttempted ||= result.dependency_load_attempted;
@@ -20313,11 +20313,11 @@ function assertBatchReceipt(value2, request) {
   if (boundary.observations.length !== expectedProjection.length) throw new Error("invalid Blueprint end boundary projection");
   let unavailable = false, changed = false;
   for (let i = 0; i < expectedProjection.length; i++) {
-    const entry2 = boundary.observations[i], op = expectedProjection[i];
-    if (!exactKeys4(entry2, ["op_id", "status"], ["baseline", "actual"]) || entry2.op_id !== op.opId || !["observed", "unobservable"].includes(entry2.status)) throw new Error("invalid Blueprint end boundary observation");
+    const entry2 = boundary.observations[i], op2 = expectedProjection[i];
+    if (!exactKeys4(entry2, ["op_id", "status"], ["baseline", "actual"]) || entry2.op_id !== op2.opId || !["observed", "unobservable"].includes(entry2.status)) throw new Error("invalid Blueprint end boundary observation");
     const hasBefore = Object.hasOwn(entry2, "baseline"), hasAfter = Object.hasOwn(entry2, "actual");
-    if (hasBefore && !validObservationValue(entry2.baseline, op) || hasAfter && !validObservationValue(entry2.actual, op) || entry2.status === "observed" !== (hasBefore && hasAfter)) throw new Error("invalid Blueprint end boundary value");
-    if (op.op === "unlua_bind" && hasBefore && entry2.baseline.module !== op.module) throw new Error("invalid Blueprint UnLua binding baseline");
+    if (hasBefore && !validObservationValue(entry2.baseline, op2) || hasAfter && !validObservationValue(entry2.actual, op2) || entry2.status === "observed" !== (hasBefore && hasAfter)) throw new Error("invalid Blueprint end boundary value");
+    if (op2.op === "unlua_bind" && hasBefore && entry2.baseline.module !== op2.module) throw new Error("invalid Blueprint UnLua binding baseline");
     if (!hasBefore || !hasAfter) unavailable = true;
     else if (!equalJson3(entry2.baseline, entry2.actual)) changed = true;
   }
@@ -20823,8 +20823,8 @@ function assertWorldComponents(value2) {
         const scene = component.scene;
         if (scene !== null && (!isObject5(scene) || typeof scene.attach_parent_path !== "string" || scene.attach_parent_path !== "" && !isText(scene.attach_parent_path) || typeof scene.attach_socket_name !== "string" || !isObject5(scene.cached_world_transform) || !finiteTuple(scene.cached_world_transform.translation, 3) || !finiteTuple(scene.cached_world_transform.rotation, 4) || !finiteTuple(scene.cached_world_transform.scale, 3))) throw new Error(STRUCTURE_ERROR.world);
         if (scene !== null) {
-          const relative9 = scene.relative_transform;
-          if (relativeTransform ? !isObject5(relative9) || Object.keys(relative9).length !== 3 || !["location", "rotation", "scale"].every((key4) => Object.hasOwn(relative9, key4) && finiteTuple(relative9[key4], 3)) : "relative_transform" in scene) throw new Error(STRUCTURE_ERROR.world);
+          const relative10 = scene.relative_transform;
+          if (relativeTransform ? !isObject5(relative10) || Object.keys(relative10).length !== 3 || !["location", "rotation", "scale"].every((key4) => Object.hasOwn(relative10, key4) && finiteTuple(relative10[key4], 3)) : "relative_transform" in scene) throw new Error(STRUCTURE_ERROR.world);
           const visibility = ["visible_flag", "hidden_in_game"];
           if (sceneVisibility ? visibility.some((key4) => typeof scene[key4] !== "boolean") : visibility.some((key4) => key4 in scene)) throw new Error(STRUCTURE_ERROR.world);
           const flags = ["absolute_location", "absolute_rotation", "absolute_scale"];
@@ -21755,32 +21755,32 @@ function parseActorBatch(input) {
   const value2 = snapshot(input, 0, "actor batch", 32);
   if (!exact7(value2, ["expectedDirty", "operations"]) || typeof value2.expectedDirty !== "boolean" || !Array.isArray(value2.operations) || value2.operations.length < 1 || value2.operations.length > 64) fail7("invalid actor batch");
   const seen = /* @__PURE__ */ new Set();
-  for (const op of value2.operations) {
-    if (!op || typeof op !== "object" || Array.isArray(op) || !identifier3(op.opId) || seen.has(op.opId)) fail7("invalid actor batch operation");
-    seen.add(op.opId);
-    if (op.op === "set_transform") {
-      if (!exact7(op, ["opId", "op", "actor", "space", "expected", "value"]) || !actorSelector(op.actor) || !["relative", "world"].includes(op.space) || !actorTransformValue(op.expected) || !actorTransformValue(op.value)) fail7("invalid actor set_transform");
-    } else if (op.op === "set_property") {
-      if (!exact7(op, ["opId", "op", "actor", "property", "expected", "value"], ["component"]) || !actorSelector(op.actor) || op.component !== void 0 && !text14(op.component, 1024) || !text14(op.property, 256) || !actorScalar(op.expected) || !actorScalar(op.value) || op.expected.type !== op.value.type || op.expected.enumPath !== op.value.enumPath) fail7("invalid actor set_property");
-    } else if (op.op === "set_attachment") {
-      if (!exact7(op, ["opId", "op", "actor"], ["expectedParent", "parent", "expectedSocket", "socket", "keepWorldTransform"]) || !actorSelector(op.actor)) fail7("invalid actor set_attachment");
-      const hasExpParent = op.expectedParent !== void 0 && op.expectedParent !== null;
-      const hasParent = op.parent !== void 0 && op.parent !== null;
-      if (hasExpParent && !actorSelector(op.expectedParent)) fail7("invalid actor set_attachment");
-      if (hasParent && !actorSelector(op.parent)) fail7("invalid actor set_attachment");
-      if (op.expectedSocket !== void 0 && (!text14(op.expectedSocket, 256, true) || !hasExpParent && op.expectedSocket !== "")) fail7("invalid actor set_attachment");
-      if (op.socket !== void 0 && (!text14(op.socket, 256, true) || !hasParent && op.socket !== "")) fail7("invalid actor set_attachment");
-      if (op.keepWorldTransform !== void 0 && typeof op.keepWorldTransform !== "boolean") fail7("invalid actor set_attachment");
-    } else if (op.op === "spawn_actor") {
-      if (!exact7(op, ["opId", "op", "classPath"], ["label", "transform", "folder"])) fail7("invalid spawn_actor");
-      if (!text14(op.classPath, 1024) || !op.classPath.startsWith("/")) fail7("invalid spawn_actor classPath");
-      if (op.label !== void 0 && !text14(op.label, 256)) fail7("invalid spawn_actor label");
-      if (op.transform !== void 0 && !actorTransformValue(op.transform)) fail7("invalid spawn_actor transform");
-      if (op.folder !== void 0 && !text14(op.folder, 256)) fail7("invalid spawn_actor folder");
-    } else if (op.op === "delete_actor") {
-      if (!exact7(op, ["opId", "op", "actor"], ["expectedClass"])) fail7("invalid delete_actor");
-      if (!actorSelector(op.actor)) fail7("invalid delete_actor selector");
-      if (op.expectedClass !== void 0 && (!text14(op.expectedClass, 1024) || !op.expectedClass.startsWith("/"))) fail7("invalid delete_actor expectedClass");
+  for (const op2 of value2.operations) {
+    if (!op2 || typeof op2 !== "object" || Array.isArray(op2) || !identifier3(op2.opId) || seen.has(op2.opId)) fail7("invalid actor batch operation");
+    seen.add(op2.opId);
+    if (op2.op === "set_transform") {
+      if (!exact7(op2, ["opId", "op", "actor", "space", "expected", "value"]) || !actorSelector(op2.actor) || !["relative", "world"].includes(op2.space) || !actorTransformValue(op2.expected) || !actorTransformValue(op2.value)) fail7("invalid actor set_transform");
+    } else if (op2.op === "set_property") {
+      if (!exact7(op2, ["opId", "op", "actor", "property", "expected", "value"], ["component"]) || !actorSelector(op2.actor) || op2.component !== void 0 && !text14(op2.component, 1024) || !text14(op2.property, 256) || !actorScalar(op2.expected) || !actorScalar(op2.value) || op2.expected.type !== op2.value.type || op2.expected.enumPath !== op2.value.enumPath) fail7("invalid actor set_property");
+    } else if (op2.op === "set_attachment") {
+      if (!exact7(op2, ["opId", "op", "actor"], ["expectedParent", "parent", "expectedSocket", "socket", "keepWorldTransform"]) || !actorSelector(op2.actor)) fail7("invalid actor set_attachment");
+      const hasExpParent = op2.expectedParent !== void 0 && op2.expectedParent !== null;
+      const hasParent = op2.parent !== void 0 && op2.parent !== null;
+      if (hasExpParent && !actorSelector(op2.expectedParent)) fail7("invalid actor set_attachment");
+      if (hasParent && !actorSelector(op2.parent)) fail7("invalid actor set_attachment");
+      if (op2.expectedSocket !== void 0 && (!text14(op2.expectedSocket, 256, true) || !hasExpParent && op2.expectedSocket !== "")) fail7("invalid actor set_attachment");
+      if (op2.socket !== void 0 && (!text14(op2.socket, 256, true) || !hasParent && op2.socket !== "")) fail7("invalid actor set_attachment");
+      if (op2.keepWorldTransform !== void 0 && typeof op2.keepWorldTransform !== "boolean") fail7("invalid actor set_attachment");
+    } else if (op2.op === "spawn_actor") {
+      if (!exact7(op2, ["opId", "op", "classPath"], ["label", "transform", "folder"])) fail7("invalid spawn_actor");
+      if (!text14(op2.classPath, 1024) || !op2.classPath.startsWith("/")) fail7("invalid spawn_actor classPath");
+      if (op2.label !== void 0 && !text14(op2.label, 256)) fail7("invalid spawn_actor label");
+      if (op2.transform !== void 0 && !actorTransformValue(op2.transform)) fail7("invalid spawn_actor transform");
+      if (op2.folder !== void 0 && !text14(op2.folder, 256)) fail7("invalid spawn_actor folder");
+    } else if (op2.op === "delete_actor") {
+      if (!exact7(op2, ["opId", "op", "actor"], ["expectedClass"])) fail7("invalid delete_actor");
+      if (!actorSelector(op2.actor)) fail7("invalid delete_actor selector");
+      if (op2.expectedClass !== void 0 && (!text14(op2.expectedClass, 1024) || !op2.expectedClass.startsWith("/"))) fail7("invalid delete_actor expectedClass");
     } else {
       fail7("unsupported actor batch operation");
     }
@@ -22713,11 +22713,12 @@ async function extensionPluginRoots(base) {
   await visit(base);
   return roots;
 }
+var compareCodeUnits = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 async function tree(root) {
   await safePath(root);
   const files = {};
   async function visit(dir2) {
-    for (const entry2 of (await fs.readdir(dir2, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry2 of (await fs.readdir(dir2, { withFileTypes: true })).sort((a, b) => compareCodeUnits(a.name, b.name))) {
       const p = path8.join(dir2, entry2.name);
       if (entry2.isSymbolicLink()) fail8(CODES.unsafePath, `Link refused: ${p}`);
       await safePath(p);
@@ -22773,7 +22774,7 @@ function maintenancePlan(state) {
     return { deployment: "not_needed", nextAction: state.editorScope.blocking ? "Run status for a live handshake. Disk verification is not live verification." : "Start the project Editor when needed and run status for a live handshake." };
   }
   if (state.editorScope.blocking) return { deployment: "deferred", nextAction: state.cacheValid ? "Cache ready. Keep working. After affected Editors exit naturally and unknown processes are resolved, recheck and deploy with separate approval. No automatic deployment." : "Keep working. With approval, run prepare now for cache only. Defer deployment until affected Editors exit naturally and unknown processes are resolved." };
-  return { deployment: "available", nextAction: state.cacheValid ? "Cache ready. Run deploy with separate approval, then start the project Editor and verify." : "Run prepare for cache only or deploy with approval." };
+  return { deployment: "available", nextAction: state.cacheValid ? "Cache ready. Run deploy with separate approval, then start the project Editor and verify." : "Run prepare for cache only, then run deploy with separate approval." };
 }
 var defaults = {
   sourceRoot: OWNED_SOURCE,
@@ -22823,9 +22824,9 @@ function createBridgeManager(overrides = {}) {
     const action = args.action ?? "check";
     let state = { action, liveVerified: false, nextAction: "Resolve the reported error and run check again." };
     let unlock;
-    async function permission(reason) {
+    async function permission(reason, step) {
       abort2(signal);
-      if (typeof approve !== "function" || await approve(reason) !== true) fail8(CODES.approvalDenied, "Approval required: " + reason);
+      if (typeof approve !== "function" || await approve(reason, step) !== true) fail8(CODES.approvalDenied, "Approval required: " + reason);
       abort2(signal);
     }
     try {
@@ -22882,8 +22883,8 @@ function createBridgeManager(overrides = {}) {
       await safePath(plugin);
       await safePath(projectPlugin);
       const inside2 = (child, parent) => {
-        const relative9 = path8.relative(parent, child);
-        return relative9 === "" || !relative9.startsWith(".." + path8.sep) && relative9 !== ".." && !path8.isAbsolute(relative9);
+        const relative10 = path8.relative(parent, child);
+        return relative10 === "" || !relative10.startsWith(".." + path8.sep) && relative10 !== ".." && !path8.isAbsolute(relative10);
       };
       if (inside2(cacheRoot, engineRoot2) || inside2(cacheRoot, sourceRoot) || inside2(cacheRoot, path8.join(projectDir, "Plugins")) || inside2(plugin, cacheRoot)) fail8(CODES.unsafeCache, "Cache must be outside engine, owned source, and project Plugins, and must not contain the deployment target");
       if (inside2(projectDir, engineRoot2)) fail8(CODES.engineTargetRefused, "Projects inside the engine installation cannot be deployed");
@@ -22955,7 +22956,7 @@ function createBridgeManager(overrides = {}) {
       if (action === "deploy" && additionalCopies.length) fail8(CODES.duplicatePluginConflict, `Competing additional plugin copies exist: ${additionalCopies.join(", ")}. Manually inspect and relocate duplicates before retrying; no copies were changed.`);
       if (action === "deploy" && state.editorScope.blocking) fail8(CODES.editorBusy, "Deployment deferred: affected or unidentified Editor processes are running.");
       if (!validated) {
-        await permission(`Prepare native bridge: write isolated cache under ${cacheRoot} and run Unreal BuildPlugin using ${engineRoot2}. Cancellation waits for UAT to exit; no force kill.`);
+        await permission(`Prepare native bridge: write isolated cache under ${cacheRoot} and run Unreal BuildPlugin using ${engineRoot2}. Cancellation waits for UAT to exit; no force kill.`, "prepare");
         await safePath(cacheRoot);
         await fs.mkdir(cacheRoot, { recursive: true });
         const work = path8.join(cacheRoot, "build-" + randomUUID3());
@@ -23014,8 +23015,8 @@ function createBridgeManager(overrides = {}) {
       if (action === "prepare") return { ...state, outcome: "prepared", ...maintenancePlan(state) };
       const backupRoot = path8.join(engineRoot2, "DSHBridgeBackups");
       const enableProjectOverride = !state.pluginEnabled;
-      await permission(`Deploy shared engine-level ${NAME} to ${plugin}, affecting ALL projects using this engine; preserve any prior engine plugin and project file outside Plugins in ${backupRoot}.`);
-      if (enableProjectOverride) await permission(`Enable ${NAME} for ${project2} by writing an explicit project override, preserving all other project keys and backing up the original project file. This separately approved override is required because engine plugins are disabled by default or explicitly disabled here.`);
+      await permission(`Deploy shared engine-level ${NAME} to ${plugin}, affecting ALL projects using this engine; preserve any prior engine plugin and project file outside Plugins in ${backupRoot}.`, "deploy");
+      if (enableProjectOverride) await permission(`Enable ${NAME} for ${project2} by writing an explicit project override, preserving all other project keys and backing up the original project file. This separately approved override is required because engine plugins are disabled by default or explicitly disabled here.`, "enable_project");
       await safePath(project2);
       await safePath(plugin);
       await safePath(projectPlugin);
@@ -23086,7 +23087,7 @@ function createBridgeManager(overrides = {}) {
       state = { ...state, outcome: "deployed", installed: "cache_verified", pluginEnabled: true, nextAction: "Open the project and run editor status for a live handshake. Disk verification is not live verification." };
       if (args.reopenEditor) {
         try {
-          await permission(`Launch ${path8.join(engineRoot2, "Engine/Binaries/Win64/UE4Editor.exe")} with project ${project2}; this does not verify the live bridge.`);
+          await permission(`Launch ${path8.join(engineRoot2, "Engine/Binaries/Win64/UE4Editor.exe")} with project ${project2}; this does not verify the live bridge.`, "reopen");
           if (await probeEditors()) fail8(CODES.editorBusy, "An affected or unidentified Editor is running; refusing automatic reopen");
           abort2(signal);
           await ops.reopen({ engineRoot: engineRoot2, project: project2 });
@@ -24007,7 +24008,7 @@ async function discoverTargets(projectPath2) {
     const typeMatch = /TargetType\.([A-Za-z]+)/.exec(content);
     targets.push({ name: name7, type: typeMatch ? typeMatch[1] : name7.endsWith("Editor") ? "Editor" : "Game" });
   }
-  return targets.sort((a, b) => a.name.localeCompare(b.name));
+  return targets.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 }
 async function defaultRegistryEngine(association) {
   if (!association || process.platform !== "win32") return null;
@@ -24367,7 +24368,7 @@ var scalar3 = { oneOf: [
   object13({ type: { enum: ["name", "string"] }, value: { type: "string", maxLength: 1024 } }, ["type", "value"]),
   object13({ type: { enum: ["enum"] }, enumPath: { ...text15, maxLength: 1024 }, value: text15 }, ["type", "enumPath", "value"])
 ] };
-var common = (op) => ({ opId, op: { type: "string", enum: [op] } });
+var common = (op2) => ({ opId, op: { type: "string", enum: [op2] } });
 var placed = { graph: selector2("graph"), x: position3, y: position3 };
 var unluaModule2 = { type: "string", minLength: 1, maxLength: UNLUA_MODULE_MAX_LENGTH, pattern: UNLUA_MODULE_PATTERN };
 var batchSchema = object13({
@@ -24537,7 +24538,7 @@ var observation = {
   material_batch: "Read material.structure for the named parameter. Copy the complete observation to expected. Omit op.",
   actor_batch: "Read world.actors for the active Editor World. Use the exact actor path when available."
 };
-function discoverEdit({ editAction, op, maxOutputBytes }) {
+function discoverEdit({ editAction, op: op2, maxOutputBytes }) {
   const batch = batchSchemas[editAction];
   const items = operations(batch);
   const result = {
@@ -24553,7 +24554,7 @@ function discoverEdit({ editAction, op, maxOutputBytes }) {
       ...editAction === "batch" ? { compileAfter: true } : {}
     }
   };
-  if (op === void 0 && items.length > 1) {
+  if (op2 === void 0 && items.length > 1) {
     result.operations = items.map((item) => ({
       op: nameOf(item),
       required: item.required,
@@ -24561,7 +24562,7 @@ function discoverEdit({ editAction, op, maxOutputBytes }) {
     }));
     result.nextAction = "Repeat discover with the same editAction and one op for its complete operation schema.";
   } else {
-    const item = items.find((item2) => nameOf(item2) === op);
+    const item = items.find((item2) => nameOf(item2) === op2);
     if (!item) throw new TypeError(`Unknown op for ${editAction}. Omit op to discover supported operations.`);
     result.operationSchema = editAction === "data_batch" ? dataOperationSchema(item) : item;
   }
@@ -28295,7 +28296,7 @@ function readCatalog(content) {
       const keys2 = [...required2, ...spec.optional, "target", "asset"];
       const fields8 = Object.fromEntries(keys2.map((k) => [k, readToolDefinition.parameters.properties[k]]));
       const parameters = object28({ ...fields8, content: { const: id }, action: { const: "read" } });
-      const example = { project: "C:/Demo/Demo.uproject", session: "expected-session", content: id, ...spec.example };
+      const example = { project: "C:/Demo/Demo.uproject", session: "demo", content: id, ...spec.example };
       return {
         id,
         availability: "enabled",
@@ -28312,16 +28313,16 @@ function readCatalog(content) {
     if (spec.analysis && spec.relatedSources) properties.relatedSources = readParameters.properties.relatedSources;
     const contentRecipes = Object.entries(selectedRecipes).filter(([, recipe23]) => recipe23.content === id).map(([name7]) => name7);
     if (contentRecipes.length) properties.recipe = { type: "string", enum: contentRecipes };
-    const exampleSource = { receiptPath: "C:/Demo/Saved/UE427EditorBridge/example.json", project: "C:/Demo/Demo.uproject", asset: "/Game/Example.Example", session: "expected-session", build: BUILD_ID, requestId: "expected-request-id", operation: spec.operation, view: spec.view, selection: {} };
+    const exampleSource = { receiptPath: "C:/Demo/receipt.json", project: "C:/Demo/Demo.uproject", asset: "/Game/Example.Example", session: "demo", build: BUILD_ID, requestId: "req-1", operation: spec.operation, view: spec.view, selection: {} };
     if (["discover_registry", "cached_registry_subpaths"].includes(spec.operation)) Object.assign(exampleSource, { asset: "/Game/Example", selection: { packagePath: "/Game/Example", recursive: false } });
-    const offlineExample = { content: id, source: exampleSource, ...spec.mode === "pair" ? { relatedSources: [{ ...exampleSource, receiptPath: "C:/Demo/Saved/UE427EditorBridge/after.json", requestId: "after-request-id" }] } : {}, ...spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map((key4) => [key4, "Example"])) } : {} };
+    const offlineExample = { content: id, source: exampleSource, ...spec.mode === "pair" ? { relatedSources: [{ ...exampleSource, receiptPath: "C:/Demo/after.json", requestId: "req-2" }] } : {}, ...spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map((key4) => [key4, "Example"])) } : {} };
     if (spec.native) delete properties.cursor;
     for (const key4 of Object.keys(properties)) {
       if (["content", "action", "selector", "recipe"].includes(key4)) continue;
       if (content !== void 0) common2[key4] = properties[key4];
       properties[key4] = { $ref: `#/common/${key4}` };
     }
-    return { id, availability: spec.disabled ? "disabled_live_historical_only" : "enabled", ...spec.disabled ? { reason: spec.disabled } : {}, parameters: object28(properties), examples: [spec.analysis || spec.disabled ? offlineExample : { project: "C:/Demo/Demo.uproject", target: "/Game/Example", content: id, ...id === "properties" ? { fields: ["SRGB", "LODBias"] } : id === "cpp.query" ? { query: { version: "ue427-cpp-query-v1", target: { type: "UTexture2D" }, source: 'emit("width", target.GetSizeX());' } } : {} }] };
+    return { id, availability: spec.disabled ? "disabled_live_historical_only" : "enabled", ...spec.disabled ? { reason: spec.disabled } : {}, parameters: object28(properties), examples: [spec.analysis || spec.disabled ? offlineExample : { project: "C:/Demo/Demo.uproject", session: "demo", target: "/Game/Example", content: id, ...id === "properties" ? { fields: ["SRGB", "LODBias"] } : id === "cpp.query" ? { query: { version: "ue427-cpp-query-v1", target: { type: "UTexture2D" }, source: 'emit("width", target.GetSizeX());' } } : {} }] };
   }), recipes: selectedRecipes };
 }
 
@@ -28732,9 +28733,99 @@ function blueprintStructure(args, report, source2, historical) {
   }
   return boundedFailure(result, args);
 }
+function truncateUtf8(value2, maxBytes) {
+  if (typeof value2 !== "string" || maxBytes <= 0) return "";
+  if (Buffer.byteLength(value2, "utf8") <= maxBytes) return value2;
+  const suffix = " [truncated]";
+  const limit = Math.max(0, maxBytes - Buffer.byteLength(suffix, "utf8"));
+  let slice = Buffer.from(value2, "utf8").subarray(0, limit).toString("utf8");
+  while (slice.length > 0 && (slice.endsWith("\uFFFD") || Buffer.byteLength(slice, "utf8") > limit)) {
+    slice = slice.slice(0, -1);
+  }
+  return slice + suffix;
+}
 function boundedFailure(result, args) {
   if (bytes5(result) <= args.maxOutputBytes) return result;
-  return { content: args.content, status: "failed", error: { code: "output_budget", message: "Failure identity, source or diagnostic exceeds maxOutputBytes." }, output: { complete: false, omissions: [{ state: "omitted", reason: "output_budget", fields: ["diagnostic", "source"] }] }, recovery: { automaticRetry: false, nextAction: "Increase maxOutputBytes and pass the unchanged original arguments explicitly." } };
+  const innerRecovery = result.error?.recovery ?? result.recovery;
+  const explicitOutcome = typeof innerRecovery?.outcome === "string" ? innerRecovery.outcome : void 0;
+  const unknownOutcome = explicitOutcome !== void 0 ? explicitOutcome === "unknown" : innerRecovery?.publication === "published" || innerRecovery?.publication === "uncertain";
+  const disallowReplay = unknownOutcome || innerRecovery?.replayAllowed === false || innerRecovery?.publication === "published" || innerRecovery?.mayHaveModifiedAsset === true;
+  const requestId = result.error?.requestId ?? result.requestId ?? result.source?.requestId;
+  const session = result.error?.session ?? result.session ?? result.source?.session ?? args.session;
+  const project2 = result.error?.project ?? result.source?.project ?? args.project;
+  const receiptPath = result.error?.receiptPath ?? result.receiptPath ?? result.source?.receiptPath;
+  const nonReplayNextAction = truncateUtf8(
+    typeof innerRecovery?.nextAction === "string" && innerRecovery.nextAction.trim() ? innerRecovery.nextAction : "Inspect the original receipt and Editor state before explicitly deciding whether a new request is safe. Do not replay automatically.",
+    256
+  );
+  const compact = unknownOutcome ? {
+    content: args.content,
+    status: "failed",
+    error: {
+      code: result.error?.code ?? "outcome_unknown",
+      message: "Published request outcome is unknown; diagnostic truncated to fit maxOutputBytes. Do not replay; look up the original request with ue427_lookup.",
+      recovery: {
+        publication: innerRecovery?.publication ?? "published",
+        outcome: "unknown",
+        mayHaveModifiedAsset: Boolean(innerRecovery?.mayHaveModifiedAsset),
+        replayAllowed: false,
+        nextAction: "Use ue427_lookup with the original project, session, and requestId. Do not replay."
+      }
+    },
+    output: { complete: false, omissions: [{ state: "omitted", reason: "output_budget", fields: ["diagnostic", "report", "source"] }] },
+    recovery: {
+      automaticRetry: false,
+      outcome: "unknown",
+      replayAllowed: false,
+      nextAction: "Use ue427_lookup with the original project, session, and requestId. Do not replay a published request."
+    }
+  } : {
+    content: args.content,
+    status: "failed",
+    error: {
+      code: explicitOutcome ? result.error?.code ?? "read_failed" : "output_budget",
+      message: explicitOutcome ? `Request failed with outcome=${explicitOutcome}; diagnostic truncated to fit maxOutputBytes.` : "Failure identity, source or diagnostic exceeds maxOutputBytes.",
+      ...explicitOutcome || disallowReplay ? {
+        recovery: {
+          ...innerRecovery?.publication ? { publication: innerRecovery.publication } : {},
+          ...explicitOutcome ? { outcome: explicitOutcome } : {},
+          ...typeof innerRecovery?.mayHaveModifiedAsset === "boolean" ? { mayHaveModifiedAsset: innerRecovery.mayHaveModifiedAsset } : {},
+          ...disallowReplay ? { replayAllowed: false, nextAction: nonReplayNextAction } : typeof innerRecovery?.replayAllowed === "boolean" ? { replayAllowed: innerRecovery.replayAllowed } : {}
+        }
+      } : {}
+    },
+    output: { complete: false, omissions: [{ state: "omitted", reason: "output_budget", fields: ["diagnostic", "source"] }] },
+    recovery: {
+      automaticRetry: false,
+      ...explicitOutcome ? { outcome: explicitOutcome } : {},
+      ...disallowReplay ? { replayAllowed: false } : {},
+      nextAction: disallowReplay ? nonReplayNextAction : "Increase maxOutputBytes and pass the unchanged original arguments explicitly."
+    }
+  };
+  const attach = (key4, value2) => {
+    if (value2 === void 0) return;
+    compact.error[key4] = value2;
+    if (bytes5(compact) > args.maxOutputBytes) delete compact.error[key4];
+  };
+  attach("requestId", requestId);
+  attach("session", session);
+  attach("project", project2);
+  if (typeof receiptPath === "string") {
+    compact.error.receiptPath = receiptPath;
+    if (bytes5(compact) > args.maxOutputBytes) {
+      delete compact.error.receiptPath;
+      const remaining = args.maxOutputBytes - bytes5(compact) - 96;
+      if (remaining > 32) {
+        compact.error.receiptPath = truncateUtf8(receiptPath, remaining);
+        compact.error.receiptPathTruncated = true;
+        if (bytes5(compact) > args.maxOutputBytes) {
+          delete compact.error.receiptPath;
+          delete compact.error.receiptPathTruncated;
+        }
+      }
+    }
+  }
+  return compact;
 }
 function recovery(args, error2, queryPlan) {
   const artifactIssue = !args.source && ["query_artifact_unavailable", "query_artifact_ambiguous", "query_artifact_mismatch", "query_runtime_mismatch"].includes(error2.code);
@@ -28849,6 +28940,75 @@ async function executeRead(plan, { acquire, readReceipt, prepareQuery }, { signa
     return boundedFailure(recovery(args, error2, plan.queryPlan), args);
   }
 }
+
+// src/contract/operations.mjs
+var ann = (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) => Object.freeze({ readOnlyHint, destructiveHint, idempotentHint, openWorldHint });
+var MCP_TOOL_ANNOTATIONS = Object.freeze({
+  // 7 read-only / offline observation tools
+  ue427_read: ann(true, false, true, false),
+  ue427_search: ann(true, false, true, false),
+  ue427_inspect_runtime: ann(true, false, true, false),
+  ue427_bridge: ann(true, false, true, false),
+  ue427_build: ann(true, false, true, false),
+  ue427_lookup: ann(true, false, true, false),
+  ue427_performance: ann(true, false, true, false),
+  // 1 load tool (memory-only asset loading / PostLoad side effects)
+  ue427_load: ann(false, false, false, false),
+  // 3 local side-effect / destructive tools (screenshot disk write / in-memory edit / persist)
+  ue427_screenshot: ann(false, true, false, false),
+  ue427_edit: ann(false, true, false, false),
+  ue427_save: ann(false, true, false, false),
+  // 5 execution / open-world / maintenance tools (play / compile / bridge maintain / native / python)
+  ue427_play: ann(false, true, false, true),
+  ue427_compile: ann(false, true, false, true),
+  ue427_bridge_maintain: ann(false, true, false, true),
+  ue427_native: ann(false, true, false, true),
+  ue427_python: ann(false, true, false, true)
+});
+var op = (opId3, mcpTool, effect, { layer = "core", wireOperation = null, viewOnly = false, requiresProject = false, requiresSession = false } = {}) => Object.freeze({ opId: opId3, mcpTool, effect, layer, wireOperation, viewOnly, requiresProject, requiresSession });
+var OPERATIONS2 = Object.freeze({
+  "read.offline": op("read.offline", "ue427_read", "offline", { viewOnly: true }),
+  "search.assets": op("search.assets", "ue427_search", "read", { wireOperation: "search_assets", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "search.inventory": op("search.inventory", "ue427_search", "offline", { viewOnly: true, requiresProject: true }),
+  "inspect.logs": op("inspect.logs", "ue427_inspect_runtime", "read", { wireOperation: "inspect_runtime", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "inspect.state": op("inspect.state", "ue427_inspect_runtime", "read", { wireOperation: "inspect_runtime", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "play.pie_status": op("play.pie_status", "ue427_inspect_runtime", "read", { wireOperation: "play_control", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "play.automation_list": op("play.automation_list", "ue427_inspect_runtime", "read", { wireOperation: "play_control", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "play.automation_status": op("play.automation_status", "ue427_inspect_runtime", "read", { wireOperation: "play_control", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "bridge.status": op("bridge.status", "ue427_bridge", "read", { wireOperation: "status", viewOnly: true, requiresProject: true }),
+  "bridge.preflight": op("bridge.preflight", "ue427_bridge", "read", { wireOperation: "status", viewOnly: true, requiresProject: true }),
+  "bridge.check": op("bridge.check", "ue427_bridge", "disk", { viewOnly: true, requiresProject: true }),
+  "bridge.verify": op("bridge.verify", "ue427_bridge", "read", { wireOperation: "status", viewOnly: true, requiresProject: true }),
+  "build.plan": op("build.plan", "ue427_build", "local_read", { viewOnly: true, requiresProject: true }),
+  "build.check": op("build.check", "ue427_build", "local_read", { viewOnly: true, requiresProject: true }),
+  "build.diagnose_log": op("build.diagnose_log", "ue427_build", "offline", { viewOnly: true }),
+  "lookup.request": op("lookup.request", "ue427_lookup", "read", { layer: "adapter", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "performance.verify": op("performance.verify", "ue427_performance", "offline", { layer: "adapter", viewOnly: true }),
+  "performance.summarize": op("performance.summarize", "ue427_performance", "offline", { layer: "adapter", viewOnly: true }),
+  "load.blueprint_structure": op("load.blueprint_structure", "ue427_load", "load", { wireOperation: "read_blueprint_structure", requiresProject: true, requiresSession: true }),
+  "load.data_structure": op("load.data_structure", "ue427_load", "load", { wireOperation: "read_data_structure", requiresProject: true, requiresSession: true }),
+  "load.material_structure": op("load.material_structure", "ue427_load", "load", { wireOperation: "read_material_structure", requiresProject: true, requiresSession: true }),
+  "load.graph": op("load.graph", "ue427_load", "load", { wireOperation: "discover_blueprint_graph", requiresProject: true, requiresSession: true }),
+  "inspect.screenshot": op("inspect.screenshot", "ue427_screenshot", "write_disk", { wireOperation: "inspect_runtime", requiresProject: true, requiresSession: true }),
+  "edit.create_blueprint": op("edit.create_blueprint", "ue427_edit", "write_memory", { wireOperation: "create_blueprint", requiresProject: true, requiresSession: true }),
+  "edit.blueprint_batch": op("edit.blueprint_batch", "ue427_edit", "write_memory", { wireOperation: "blueprint_batch", requiresProject: true, requiresSession: true }),
+  "edit.data_batch": op("edit.data_batch", "ue427_edit", "write_memory", { wireOperation: "data_batch", requiresProject: true, requiresSession: true }),
+  "edit.material_batch": op("edit.material_batch", "ue427_edit", "write_memory", { wireOperation: "material_batch", requiresProject: true, requiresSession: true }),
+  "edit.actor_batch": op("edit.actor_batch", "ue427_edit", "write_memory", { wireOperation: "actor_batch", requiresProject: true, requiresSession: true }),
+  "edit.save_packages": op("edit.save_packages", "ue427_save", "write_disk", { wireOperation: "save_packages", requiresProject: true, requiresSession: true }),
+  "play.pie_start": op("play.pie_start", "ue427_play", "control", { wireOperation: "play_control", requiresProject: true, requiresSession: true }),
+  "play.pie_stop": op("play.pie_stop", "ue427_play", "control", { wireOperation: "play_control", requiresProject: true, requiresSession: true }),
+  "play.automation_run": op("play.automation_run", "ue427_play", "control", { wireOperation: "play_control", requiresProject: true, requiresSession: true }),
+  "play.automation_stop": op("play.automation_stop", "ue427_play", "control", { wireOperation: "play_control", requiresProject: true, requiresSession: true }),
+  "build.compile": op("build.compile", "ue427_compile", "exec", { wireOperation: "live_coding", requiresProject: true }),
+  "bridge.prepare": op("bridge.prepare", "ue427_bridge_maintain", "exec", { requiresProject: true }),
+  "bridge.deploy": op("bridge.deploy", "ue427_bridge_maintain", "write_disk", { requiresProject: true }),
+  "bridge.enable_project": op("bridge.enable_project", "ue427_bridge_maintain", "write_disk", { layer: "bridge_substep", requiresProject: true }),
+  "bridge.reopen": op("bridge.reopen", "ue427_bridge_maintain", "control", { layer: "bridge_substep", requiresProject: true }),
+  "native.query": op("native.query", "ue427_native", "exec", { wireOperation: "query", viewOnly: true, requiresProject: true, requiresSession: true }),
+  "native.action": op("native.action", "ue427_native", "exec", { layer: "adapter", wireOperation: "native_action", requiresProject: true, requiresSession: true }),
+  "python.exec": op("python.exec", "ue427_python", "exec", { wireOperation: "exec_python", requiresProject: true, requiresSession: true })
+});
 
 // src/core/tools.js
 var project = { type: "string", description: "Absolute path to the active local .uproject." };
@@ -29028,7 +29188,7 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
     args = snapshot(args);
     if (!args || typeof args !== "object" || Array.isArray(args)) throw new TypeError("invalid maintenance arguments");
     for (const key4 of Object.keys(args)) {
-      if (!["project", "action", "engineRoot", "cacheRoot", "closeEditor", "reopenEditor"].includes(key4)) throw new TypeError(`Unsupported argument: ${key4}`);
+      if (!["project", "action", "engineRoot", "cacheRoot", "closeEditor", "reopenEditor", "enableProject"].includes(key4)) throw new TypeError(`Unsupported argument: ${key4}`);
     }
     const action = args.action ?? "check";
     let error2;
@@ -29040,18 +29200,37 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
         break;
       }
     }
-    if (!error2) for (const key4 of ["closeEditor", "reopenEditor"]) {
+    if (!error2) for (const key4 of ["closeEditor", "reopenEditor", "enableProject"]) {
       if (args[key4] !== void 0 && typeof args[key4] !== "boolean") {
         error2 = key4 + " must be boolean";
         break;
       }
     }
     if (error2) return { action, liveVerified: false, outcome: "failed", errorCode: CODES.invalidArgs, error: error2, nextAction: "Resolve the error and run check again; retained build logs/backups are diagnostic evidence." };
+    const ALLOWED_BRIDGE_STEPS = Object.freeze({
+      verify: /* @__PURE__ */ new Set(["verify"]),
+      prepare: /* @__PURE__ */ new Set(["prepare"]),
+      deploy: /* @__PURE__ */ new Set(["prepare", "deploy", "enable_project", "reopen"])
+    });
     const verifyRequest = action === "verify" ? statusRequest(args.project) : void 0;
-    if (action === "prepare" || action === "deploy") await assertWritable({ toolName: "ue427_bridge_manage", operation: "maintain", action });
-    const approve = (reason, viewOnly = false) => authorize({ toolName: "ue427_bridge_manage", operation: "maintain", reason, denial: "Bridge maintenance not approved", viewOnly, signal });
+    if (action === "prepare" || action === "deploy") await assertWritable({ opId: `bridge.${action}`, toolName: "ue427_bridge", operation: "maintain", action });
+    const approve = (reason, step, viewOnly = false) => {
+      if (typeof step !== "string" || !ALLOWED_BRIDGE_STEPS[action]?.has(step)) {
+        throw Object.assign(new Error(`Invalid bridge approval step ${JSON.stringify(step)} for action ${action}`), { code: CODES.approvalDenied });
+      }
+      return authorize({
+        opId: `bridge.${step}`,
+        toolName: "ue427_bridge",
+        operation: "maintain",
+        action: step,
+        reason,
+        denial: "Bridge maintenance not approved",
+        viewOnly,
+        signal
+      });
+    };
     if (action === "verify") {
-      await approve(`Verify the running UE4.27 bridge for ${args.project}. Write request/receipt communication files only; do not load or save assets.`, true);
+      await approve(`Verify the running UE4.27 bridge for ${args.project}. Write request/receipt communication files only; do not load or save assets.`, "verify", true);
       const result = await editorRequest2(verifyRequest, { signal });
       const report = result.report;
       const compatible = isCompatibleBridge(report);
@@ -29066,18 +29245,59 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
         nextAction: compatible ? "inspect" : "check"
       };
     }
-    return manageBridge2(args, { signal, approve });
+    const { enableProject: _enableProject, ...bridgeArgs } = args;
+    return manageBridge2(bridgeArgs, { signal, approve });
+  }
+  async function runStatus(args, { signal }) {
+    const request = publicRequest("ue427_editor_status", args);
+    await authorize({
+      opId: "bridge.status",
+      toolName: "ue427_bridge",
+      request,
+      signal,
+      operation: "status",
+      viewOnly: true,
+      denial: "Mailbox access not approved",
+      reason: `Read UE4.27 status for ${request.project}. Write local bridge communication files; never automatically prepare or deploy.`
+    });
+    return autoMaintenance(request, { signal });
+  }
+  async function runPreflight(args, { signal }) {
+    const input = snapshot(args);
+    if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some((key4) => !["project", "session", "expectedPluginPath"].includes(key4))) throw new TypeError("invalid runtime preflight arguments");
+    if (input.expectedPluginPath !== void 0 && (typeof input.expectedPluginPath !== "string" || !path16.isAbsolute(input.expectedPluginPath))) throw new TypeError("expectedPluginPath must be absolute");
+    const request = statusRequest(input.project, input.session);
+    await authorize({
+      opId: "bridge.preflight",
+      toolName: "ue427_bridge",
+      request,
+      signal,
+      operation: "status",
+      viewOnly: true,
+      denial: "Runtime handshake not approved",
+      reason: `Read the running UE4.27 bridge for ${request.project}. Write status communication files only; no disk installation check, asset inspection, build or deployment.`
+    });
+    const runtime = await runtimePreflight(request, { editorRequest: editorRequest2, pluginPath: input.expectedPluginPath, signal });
+    return { ...runtime.receipt, report: { ...runtime.receipt.report, runtimePreflight: {
+      compatible: runtime.compatible,
+      expectedBuildId: BUILD_ID,
+      identity: runtime.identity,
+      installationCheck: "not_performed",
+      limitations: ["Compatibility and path agreement do not prove the absence of duplicate plugins, on-disk bytes, freshness beyond this handshake, or authorization for an asset operation. Blueprint structure reads use runtime identity and capability checks; legacy query, source and editor status retain disk checks."]
+    } } };
   }
   async function execute2(toolName, args, { signal } = {}) {
     if (toolName === "ue427_build") {
       const parsed = parseBuildParams(args);
       const readOnly = BUILD_READ_ACTIONS.includes(parsed.action);
-      if (!readOnly) await assertWritable({ toolName, operation: "build", action: parsed.action });
+      const opId3 = `build.${parsed.action}`;
+      if (!readOnly) await assertWritable({ opId: opId3, toolName, operation: "build", action: parsed.action });
       const enginePreview = !readOnly ? await resolveBuildEngineRoot(parsed, buildDependencies).catch(() => ({ engineRoot: null, buildBat: null, error: null })) : void 0;
       if (enginePreview?.error) {
         return { action: parsed.action, ok: false, stage: "preflight", route: "blocked", errorCode: enginePreview.error.code, message: enginePreview.error.message };
       }
       await authorize({
+        opId: opId3,
         toolName,
         operation: "build",
         action: parsed.action,
@@ -29095,12 +29315,12 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
       const action = input.action ?? "status";
       if (action === "status") {
         if (Object.keys(input).some((k) => !["action", "project"].includes(k))) throw new TypeError("invalid bridge status arguments");
-        return execute2("ue427_editor_status", { project: input.project }, { signal });
+        return runStatus({ project: input.project }, { signal });
       }
       if (action === "preflight") {
         if (Object.keys(input).some((k) => !["action", "project", "session", "expectedPluginPath"].includes(k))) throw new TypeError("invalid bridge preflight arguments");
         const { action: _a3, ...rest } = input;
-        return execute2("ue427_runtime_preflight", rest, { signal });
+        return runPreflight(rest, { signal });
       }
       if (["check", "verify", "prepare", "deploy"].includes(action)) {
         return maintain({ ...input, action }, { signal });
@@ -29121,7 +29341,9 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
       }
       if (plan.structureTool) return execute2(plan.structureTool, plan.params, { signal });
       return executeRead(plan, { readReceipt, prepareQuery: resolveQuery, async acquire(request2) {
+        const opId3 = plan.native ? "load.blueprint_structure" : "native.query";
         await authorize({
+          opId: opId3,
           toolName,
           request: request2,
           signal,
@@ -29142,35 +29364,14 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
       } }, { signal });
     }
     if (toolName === "ue427_asset_inventory") return inventoryAssets(args, { readReceipt, listDirectory }, { signal });
-    if (toolName === "ue427_runtime_preflight") {
-      const input = snapshot(args);
-      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some((key4) => !["project", "session", "expectedPluginPath"].includes(key4))) throw new TypeError("invalid runtime preflight arguments");
-      if (input.expectedPluginPath !== void 0 && (typeof input.expectedPluginPath !== "string" || !path16.isAbsolute(input.expectedPluginPath))) throw new TypeError("expectedPluginPath must be absolute");
-      const request2 = statusRequest(input.project, input.session);
-      await authorize({
-        toolName,
-        request: request2,
-        signal,
-        operation: "status",
-        viewOnly: true,
-        denial: "Runtime handshake not approved",
-        reason: `Read the running UE4.27 bridge for ${request2.project}. Write status communication files only; no disk installation check, asset inspection, build or deployment.`
-      });
-      const runtime = await runtimePreflight(request2, { editorRequest: editorRequest2, pluginPath: input.expectedPluginPath, signal });
-      return { ...runtime.receipt, report: { ...runtime.receipt.report, runtimePreflight: {
-        compatible: runtime.compatible,
-        expectedBuildId: BUILD_ID,
-        identity: runtime.identity,
-        installationCheck: "not_performed",
-        limitations: ["Compatibility and path agreement do not prove the absence of duplicate plugins, on-disk bytes, freshness beyond this handshake, or authorization for an asset operation. Blueprint structure reads use runtime identity and capability checks; legacy query, source and editor status retain disk checks."]
-      } } };
-    }
+    if (toolName === "ue427_runtime_preflight") return runPreflight(args, { signal });
     if (toolName === "ue427_editor_edit_schema") return editSchemaLookup(args);
     if (toolName === "ue427_bridge_manage") return maintain(args, { signal });
     const request = publicRequest(toolName, args);
     if (request.operation === "exec_python") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "python.exec", toolName, request, signal, operation: request.operation });
       await authorize({
+        opId: "python.exec",
         toolName,
         request,
         signal,
@@ -29188,12 +29389,15 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
     }
     if (request.operation === "play_control") {
       const mutating = PLAY_MUTATING_ACTIONS.includes(request.play.action);
-      if (mutating) await assertWritable({ toolName, request, signal, operation: request.operation });
+      const opId3 = `play.${request.play.action}`;
+      if (mutating) await assertWritable({ opId: opId3, toolName, request, signal, operation: request.operation });
       await authorize({
+        opId: opId3,
         toolName,
         request,
         signal,
         operation: request.operation,
+        viewOnly: !mutating,
         effects: Object.freeze({ modify: mutating, executeGameplayOrTests: mutating, save: false }),
         denial: "Play control not approved",
         reason: mutating ? `Execute ${request.play.action} in UE4.27 Editor. Bridge only stops PIE sessions it owns; cancellation or stop requests do not guarantee immediate termination.` : `Query UE4.27 Editor ${request.play.action} status without starting or stopping PIE or tests.`
@@ -29207,8 +29411,10 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
     }
     if (request.operation === "inspect_runtime") {
       const isScreenshot = request.runtime.action === "screenshot";
-      if (isScreenshot) await assertWritable({ toolName, request, signal, operation: request.operation });
+      const opId3 = `inspect.${request.runtime.action}`;
+      if (isScreenshot) await assertWritable({ opId: opId3, toolName, request, signal, operation: request.operation });
       await authorize({
+        opId: opId3,
         toolName,
         request,
         signal,
@@ -29233,8 +29439,9 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
       return editorRequest2(request, { signal });
     }
     if (request.operation === "save_packages") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "edit.save_packages", toolName, request, signal, operation: request.operation });
       await authorize({
+        opId: "edit.save_packages",
         toolName,
         request,
         signal,
@@ -29251,10 +29458,10 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
       return editorRequest2(request, { signal });
     }
     if (request.operation === "actor_batch") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "edit.actor_batch", toolName, request, signal, operation: request.operation });
       const effects = Object.freeze({ loadTarget: false, loadDependenciesAndPostLoad: false, modify: true, editorCallbacks: true, save: false });
       const reason = `Edit actors in active Editor World ${request.asset} in one Undo group when the transaction remains active. Does not load worlds or save. Editor callbacks may alter state or cancel the transaction. First failure stops later operations; partial changes remain. No automatic retry.`;
-      await authorize({ toolName, request, signal, operation: request.operation, effects, denial: "Actor batch not approved", reason });
+      await authorize({ opId: "edit.actor_batch", toolName, request, signal, operation: request.operation, effects, denial: "Actor batch not approved", reason });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.actor_batch)) throw new Error("Editor session or actor batch capability mismatch; request not published");
       if (signal?.aborted) throw Object.assign(new Error("Actor batch cancelled before publication"), { code: CODES.cancelled });
@@ -29262,53 +29469,54 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
     }
     if (request.operation === "read_material_structure" || request.operation === "material_batch") {
       const write = request.operation === "material_batch";
-      if (write) await assertWritable({ toolName, request, signal, operation: request.operation });
+      const opId3 = write ? "edit.material_batch" : "load.material_structure";
+      if (write) await assertWritable({ opId: opId3, toolName, request, signal, operation: request.operation });
       const reason = write ? "Edit material instance " + request.asset + " in one Undo group when its transaction remains active. Target and dependencies may load and run PostLoad; static switches update permutation resources, and callbacks may alter state or cancel the transaction. First failure stops later operations; partial changes remain. Undo does not unload dependencies or reverse all callbacks. No save or retry." : "Read material parameter " + request.name + " in " + request.asset + ". Target and dependencies may load and run PostLoad, which can modify other assets or state. No save or retry.";
       const effects = Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: write, editorCallbacks: true, save: false });
-      await authorize({ toolName, request, signal, operation: request.operation, effects, denial: "Material operation not approved", reason });
+      await authorize({ opId: opId3, toolName, request, signal, operation: request.operation, effects, denial: "Material operation not approved", reason });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES[request.operation])) throw new Error("Editor session or material capability mismatch; request not published");
       if (signal?.aborted) throw Object.assign(new Error("Material operation cancelled before publication"), { code: CODES.cancelled });
       return editorRequest2(request, { signal });
     }
     if (request.operation === "read_data_structure") {
-      await authorize({ toolName, request, signal, operation: request.operation, denial: "Data inspection not approved", reason: `Read reflected fields and current values from data asset ${request.asset}. The target and dependencies may load and run PostLoad, which can modify other assets or state.` });
+      await authorize({ opId: "load.data_structure", toolName, request, signal, operation: request.operation, denial: "Data inspection not approved", reason: `Read reflected fields and current values from data asset ${request.asset}. The target and dependencies may load and run PostLoad, which can modify other assets or state.` });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.read_data_structure)) throw new Error("Editor session or data structure capability mismatch; request not published");
       if (signal?.aborted) throw Object.assign(new Error("Data inspection cancelled before publication"), { code: CODES.cancelled });
       return editorRequest2(request, { signal });
     }
     if (request.operation === "data_batch") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "edit.data_batch", toolName, request, signal, operation: request.operation });
       const effects = Object.freeze({ loadTarget: true, loadDependenciesAndPostLoad: true, modify: true, editorCallbacks: true, save: false });
       const reason = `Edit data asset ${request.asset} in one Undo group when the transaction remains active. The target and dependencies may load and run PostLoad, which can modify other assets or state. Editor callbacks may change state or cancel the transaction, including on failure. The first failure stops the batch; partial changes remain. Undo does not reverse loading or all callback effects. No save or automatic retry.`;
-      await authorize({ toolName, request, signal, operation: request.operation, effects, denial: "Data batch not approved", reason });
+      await authorize({ opId: "edit.data_batch", toolName, request, signal, operation: request.operation, effects, denial: "Data batch not approved", reason });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.data_batch)) throw new Error("Editor session or data batch capability mismatch; request not published");
       if (signal?.aborted) throw Object.assign(new Error("Data batch cancelled before publication"), { code: CODES.cancelled });
       return editorRequest2(request, { signal });
     }
     if (request.operation === "blueprint_batch") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "edit.blueprint_batch", toolName, request, signal, operation: request.operation });
       const effects = batchEffects(request.batch);
       const reason = `Edit Blueprint ${request.asset} in one Undo group. Target and type dependencies may load and run PostLoad. ${effects.widgetCreationCallbacks ? "Widget creation runs palette callbacks. " : ""}Structural edits can compile implicitly${effects.explicitCompile ? " and an explicit compile follows" : ""}. Compilation can reinstance objects and callbacks can modify state. The first failure stops later operations; dependency loading may have side effects even before any edit. Partial edits remain; Undo does not reverse loading or all compilation effects. No save and no automatic retry.`;
-      await authorize({ toolName, request, signal, operation: request.operation, effects, denial: "Blueprint batch not approved", reason });
+      await authorize({ opId: "edit.blueprint_batch", toolName, request, signal, operation: request.operation, effects, denial: "Blueprint batch not approved", reason });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !blueprintBatchCapabilities(request.batch).every((capability2) => live.capabilities.includes(capability2))) throw new Error("Editor session or Blueprint batch capability mismatch; update the bridge through ue427_bridge before retrying; request not published");
       if (signal?.aborted) throw Object.assign(new Error("Blueprint batch cancelled before publication"), { code: CODES.cancelled });
       return editorRequest2(request, { signal });
     }
     if (request.operation === "create_blueprint") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "edit.create_blueprint", toolName, request, signal, operation: request.operation });
       const reason = `Create ${request.kind} ${request.asset} with parent ${request.parentClass}. The parent class and its dependencies may be loaded, running PostLoad. Creation performs a full compile, may reinstance objects, and runs engine and plugin callbacks. No save; Undo does not guarantee removal of the new asset. A failure may still modify state; do not replay an unknown result.`;
-      await authorize({ toolName, request, signal, operation: request.operation, denial: "Blueprint creation not approved", reason });
+      await authorize({ opId: "edit.create_blueprint", toolName, request, signal, operation: request.operation, denial: "Blueprint creation not approved", reason });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.create_blueprint)) throw new Error("Editor session or Blueprint creation capability mismatch; update the bridge through ue427_bridge before retrying; request not published");
       if (signal?.aborted) throw Object.assign(new Error("Blueprint creation cancelled before publication"), { code: CODES.cancelled });
       return editorRequest2(request, { signal });
     }
     if (request.operation === "discover_blueprint_graph") {
-      await authorize({ toolName, request, signal, operation: request.operation, denial: "Blueprint graph discovery not approved", reason: `Discover up to ${request.limit} nodes or functions in ${request.asset}, graph ${request.graph.name ?? request.graph.guid}, owner ${request.owner ?? "self"}, matching ${request.query || "all"}. The Blueprint, owner and dependencies may load and run PostLoad or compilation callbacks. No save or automatic retry.` });
+      await authorize({ opId: "load.graph", toolName, request, signal, operation: request.operation, denial: "Blueprint graph discovery not approved", reason: `Discover up to ${request.limit} nodes or functions in ${request.asset}, graph ${request.graph.name ?? request.graph.guid}, owner ${request.owner ?? "self"}, matching ${request.query || "all"}. The Blueprint, owner and dependencies may load and run PostLoad or compilation callbacks. No save or automatic retry.` });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.discover_blueprint_graph)) throw new Error("Editor session or graph discovery capability mismatch; update the bridge through ue427_bridge before retrying; request not published");
       if (signal?.aborted) throw Object.assign(new Error("Blueprint graph discovery cancelled before publication"), { code: CODES.cancelled });
@@ -29316,22 +29524,21 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
     }
     if (request.operation === "search_assets") {
       const reason = `Search the UE4.27 AssetRegistry disk index under ${request.packagePath}. The result may be incomplete or stale. No asset is loaded or saved.`;
-      await authorize({ toolName, request, signal, operation: request.operation, viewOnly: true, denial: "Asset search not approved", reason });
+      await authorize({ opId: "search.assets", toolName, request, signal, operation: request.operation, viewOnly: true, denial: "Asset search not approved", reason });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       if (!isCompatibleBridge(live) || live.session !== request.session || !live.capabilities.includes(OPERATION_CAPABILITIES.search_assets)) throw new Error("Editor session or asset search capability mismatch; request not published");
       return editorRequest2(request, { signal });
     }
     if (request.operation === "edit_data_table") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "edit.legacy_data_table", toolName, request, signal, operation: request.operation });
       rejectLive("toolExecute", { operation: request.operation });
-      throw new Error("DataTable write approval is not implemented; edit not published");
     }
     if (request.operation === "edit_blueprint") {
-      await assertWritable({ toolName, request, signal, operation: request.operation });
+      await assertWritable({ opId: "edit.legacy_blueprint", toolName, request, signal, operation: request.operation });
       rejectLive("toolExecute", { operation: request.operation, editOp: request.operations[0].op });
       const details = JSON.stringify({ project: request.project, asset: request.asset, session: request.session, operations: request.operations });
-      const reason = `Edit UE4.27 Blueprint: ${details}. Only an already-loaded asset matching expected_dirty may be edited; additions require the target name to be absent. expected_dirty=true modifies existing unsaved work. This is not a full-asset version check. Structural changes may compile the skeleton and affect child Blueprints and instances. Explicit compile may reinstance objects and execute Blueprint side effects. Renaming may affect references in other Blueprints, cause broken links or data loss. Graph connection, disconnection and pin changes may invoke node callbacks and modify other state. No save or reload; failure may still modify the asset and rollback is not guaranteed. Do not retry an unknown result.`;
-      await authorize({ toolName, request, signal, operation: request.operation, denial: "Blueprint edit not approved", reason, displayReason: { en: reason, zh: `\u7F16\u8F91\u84DD\u56FE\uFF1A${details}\u3002\u4EC5\u5DF2\u52A0\u8F7D\u8D44\u4EA7\u4E14 dirty \u72B6\u6001\u5339\u914D\u65F6\u6267\u884C\uFF0C\u65B0\u589E\u8981\u6C42\u76EE\u6807\u540D\u79F0\u4E0D\u5B58\u5728\uFF1Bexpected_dirty=true \u5C06\u4FEE\u6539\u73B0\u6709\u672A\u4FDD\u5B58\u5DE5\u4F5C\u3002\u6761\u4EF6\u4E0D\u4FDD\u8BC1\u6574\u4E2A\u8D44\u4EA7\u72B6\u6001\u672A\u53D8\u5316\u3002\u7ED3\u6784\u7F16\u8F91\u53EF\u80FD\u7F16\u8BD1\u9AA8\u67B6\u5E76\u5F71\u54CD\u5B50\u84DD\u56FE\u6216\u91CD\u5EFA\u5B9E\u4F8B\uFF1B\u663E\u5F0F\u7F16\u8BD1\u53EF\u80FD\u91CD\u5EFA\u5BF9\u8C61\u5E76\u89E6\u53D1\u84DD\u56FE\u526F\u4F5C\u7528\uFF1B\u91CD\u547D\u540D\u53EF\u80FD\u5F71\u54CD\u5176\u4ED6\u84DD\u56FE\u5F15\u7528\u3001\u9020\u6210\u65AD\u7EBF\u6216\u6570\u636E\u4E22\u5931\uFF1B\u8FDE\u7EBF\u3001\u65AD\u7EBF\u548C\u4FEE\u6539\u5F15\u811A\u53EF\u80FD\u8C03\u7528\u8282\u70B9\u56DE\u8C03\u5E76\u4FEE\u6539\u5176\u4ED6\u72B6\u6001\u3002\u4E0D\u4FDD\u5B58\u3001\u4E0D\u91CD\u8F7D\u3002\u5931\u8D25\u53EF\u80FD\u4ECD\u6709\u4FEE\u6539\uFF0C\u4E0D\u4FDD\u8BC1\u56DE\u6EDA\uFF1B\u7ED3\u679C\u672A\u77E5\u65F6\u4E0D\u8981\u91CD\u8BD5\u3002` } });
+      const reason = `Edit UE4.27 Blueprint: ${details}. Only an already-loaded asset matching expected_dirty may be edited; no save or automatic retry.`;
+      await authorize({ opId: "edit.legacy_blueprint", toolName, request, signal, operation: request.operation, denial: "Blueprint edit not approved", reason });
       if (signal?.aborted) throw Object.assign(new Error("Blueprint edit cancelled before publication"), { code: CODES.cancelled });
       const live = (await editorRequest2(statusRequest(request.project, request.session), { signal })).report;
       const capability2 = editCapability(request.operations[0].op);
@@ -29340,23 +29547,125 @@ function createUE427Service({ editorRequest: editorRequest2 = editorRequest, man
       return editorRequest2(request, { signal });
     }
     if (request.operation !== "status") throw new TypeError("Unsupported operation");
-    const policyEn = "Read the Editor bridge status.";
-    const policyZh = "\u8BFB\u53D6\u7F16\u8F91\u5668\u6865\u63A5\u72B6\u6001\u3002";
-    const maintenanceEn = "The read checks the bridge but never automatically prepares or deploys it; maintenance requires a separate explicit tool call.";
-    const maintenanceZh = "\u8BFB\u53D6\u65F6\u4F1A\u68C0\u67E5\u6865\u63A5\uFF0C\u4F46\u7EDD\u4E0D\u4F1A\u81EA\u52A8\u51C6\u5907\u6216\u90E8\u7F72\u6865\u63A5\uFF1B\u7EF4\u62A4\u9700\u8981\u5355\u72EC\u663E\u5F0F\u8C03\u7528\u5DE5\u5177\u3002";
-    await authorize({
-      toolName,
-      request,
-      signal,
-      operation: request.operation,
-      viewOnly: true,
-      denial: "Mailbox access not approved",
-      reason: `Read UE4.27 status for ${request.project}. ${policyEn} Write local bridge communication files; do not explicitly compile or save assets. ${maintenanceEn}`,
-      displayReason: { en: `${policyEn} Project: ${request.project}. Write local bridge communication files; no explicit asset compile or save. ${maintenanceEn}`, zh: `${policyZh} \u9879\u76EE\uFF1A${request.project}\u3002\u5199\u5165\u672C\u5730\u6865\u63A5\u901A\u4FE1\u6587\u4EF6\uFF0C\u4E0D\u4E3B\u52A8\u7F16\u8BD1\u6216\u4FDD\u5B58\u8D44\u4EA7\u3002${maintenanceZh}` }
-    });
-    return autoMaintenance(request, { signal });
+    return runStatus(args, { signal });
   }
-  return { execute: execute2 };
+  async function run(opId3, args, { signal } = {}) {
+    const opSpec = typeof opId3 === "string" && Object.hasOwn(OPERATIONS2, opId3) && OPERATIONS2[opId3].layer === "core" ? OPERATIONS2[opId3] : null;
+    if (!opSpec) {
+      throw new TypeError(`Unsupported domain operation: ${String(opId3)}`);
+    }
+    const input = snapshot(args, 0, "operation arguments", 32);
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new TypeError("Expected operation arguments object");
+    }
+    if (opSpec.requiresSession && (typeof input.session !== "string" || !input.session.trim())) {
+      throw new TypeError(`${opId3} requires a non-empty session`);
+    }
+    const bindAction = (expectedAction) => {
+      if (input.action !== void 0 && input.action !== expectedAction) {
+        throw new TypeError(`${opId3} conflicts with action=${JSON.stringify(input.action)}`);
+      }
+      return { ...input, action: expectedAction };
+    };
+    const bindStructureLoad = (expectedContent) => {
+      if (input.source !== void 0) throw new TypeError(`${opId3} does not accept offline source`);
+      if (input.action !== void 0 && input.action !== "read") throw new TypeError(`${opId3} conflicts with action=${JSON.stringify(input.action)}`);
+      if (input.content !== void 0 && input.content !== expectedContent) {
+        throw new TypeError(`${opId3} conflicts with content=${JSON.stringify(input.content)}`);
+      }
+      return { ...input, content: expectedContent, action: "read" };
+    };
+    switch (opId3) {
+      case "read.offline": {
+        let plan;
+        try {
+          plan = planRead(input);
+        } catch (error2) {
+          if (error2.name === "QueryError" && error2.diagnostic) return execute2("ue427_read", input, { signal });
+          throw error2;
+        }
+        if (plan.structureTool || !plan.offline) {
+          throw new TypeError("read.offline only accepts offline discovery, receipt expansion, validate_edit, or validate_query");
+        }
+        return execute2("ue427_read", input, { signal });
+      }
+      case "load.blueprint_structure":
+        return execute2("ue427_read", bindStructureLoad("blueprint.structure"), { signal });
+      case "load.data_structure":
+        return execute2("ue427_read", bindStructureLoad("data.structure"), { signal });
+      case "load.material_structure":
+        return execute2("ue427_read", bindStructureLoad("material.structure"), { signal });
+      case "native.query": {
+        if (input.source !== void 0) throw new TypeError("native.query does not accept offline source");
+        if (input.action !== void 0 && !["read", "discover"].includes(input.action)) {
+          throw new TypeError(`native.query conflicts with action=${JSON.stringify(input.action)}`);
+        }
+        if (["blueprint.structure", "data.structure", "material.structure"].includes(input.content) || input.recipe === "blueprint.structure") {
+          throw new TypeError("native.query does not accept structure load contents");
+        }
+        if (input.target === void 0) throw new TypeError("native.query requires target");
+        return execute2("ue427_read", input, { signal });
+      }
+      case "search.assets":
+        return execute2("ue427_search", bindAction("assets"), { signal });
+      case "search.inventory":
+        return execute2("ue427_search", bindAction("inventory"), { signal });
+      case "load.graph":
+        return execute2("ue427_search", bindAction("graph"), { signal });
+      case "inspect.logs":
+      case "inspect.state":
+      case "inspect.screenshot":
+        return execute2("ue427_inspect_runtime", bindAction(opId3.slice("inspect.".length)), { signal });
+      case "play.pie_status":
+      case "play.automation_list":
+      case "play.automation_status":
+      case "play.pie_start":
+      case "play.pie_stop":
+      case "play.automation_run":
+      case "play.automation_stop":
+        return execute2("ue427_play", bindAction(opId3.slice("play.".length)), { signal });
+      case "bridge.status": {
+        const bound = bindAction("status");
+        if (Object.keys(bound).some((k) => !["action", "project"].includes(k))) {
+          throw new TypeError("invalid bridge status arguments");
+        }
+        return runStatus({ project: bound.project }, { signal });
+      }
+      case "bridge.preflight": {
+        const bound = bindAction("preflight");
+        if (Object.keys(bound).some((k) => !["action", "project", "session", "expectedPluginPath"].includes(k))) {
+          throw new TypeError("invalid bridge preflight arguments");
+        }
+        const { action: _a3, ...rest } = bound;
+        return runPreflight(rest, { signal });
+      }
+      case "bridge.check":
+      case "bridge.verify":
+      case "bridge.prepare":
+      case "bridge.deploy":
+        return maintain(bindAction(opId3.slice("bridge.".length)), { signal });
+      case "build.plan":
+      case "build.check":
+      case "build.compile":
+      case "build.diagnose_log":
+        return execute2("ue427_build", bindAction(opId3.slice("build.".length)), { signal });
+      case "edit.create_blueprint":
+      case "edit.data_batch":
+      case "edit.material_batch":
+      case "edit.actor_batch":
+        return execute2("ue427_edit", bindAction(opId3.slice("edit.".length)), { signal });
+      case "edit.blueprint_batch":
+        return execute2("ue427_edit", bindAction("batch"), { signal });
+      case "edit.save_packages":
+        return execute2("ue427_edit", bindAction("save"), { signal });
+      case "python.exec":
+        if (input.action !== void 0) throw new TypeError(`python.exec conflicts with action=${JSON.stringify(input.action)}`);
+        return execute2("ue427_python", input, { signal });
+      default:
+        throw new TypeError(`Unsupported domain operation: ${String(opId3)}`);
+    }
+  }
+  return { execute: execute2, run };
 }
 
 // mcp/ue427/live.mjs
@@ -29590,46 +29899,37 @@ async function waitForDecision(signal, decide) {
     signal.removeEventListener("abort", abort3);
   }
 }
-async function effectPolicy(group, coreToolName, args) {
-  const { action } = args;
-  if (group === "play" && action.endsWith("_stop") && !args.run_id?.trim()) throw new TypeError("Stopping requires the original run_id");
+async function effectPolicy(opId3, args) {
+  if ((opId3 === "play.pie_stop" || opId3 === "play.automation_stop") && !args.run_id?.trim()) {
+    throw new TypeError("Stopping requires the original run_id");
+  }
   let verifiedScreenshot;
-  if (group === "screenshot") {
+  if (opId3 === "inspect.screenshot") {
     verifiedScreenshot = await screenshotPath(args);
     args.output_path = verifiedScreenshot;
   }
-  if (group === "bridge_maintain" && args.closeEditor) throw new TypeError("Bridge deployment cannot close Editors");
-  const tool = group === "bridge_maintain" ? "ue427_bridge_manage" : group === "load" && args.content === "data.structure" ? "ue427_data_inspect" : group === "load" && args.content === "material.structure" ? "ue427_material_inspect" : coreToolName;
-  const expected = {
-    load: {
-      graph: "discover_blueprint_graph",
-      "blueprint.structure": "read_blueprint_structure",
-      "material.structure": "read_material_structure",
-      "data.structure": "read_data_structure"
-    }[args.content],
-    screenshot: "inspect_runtime",
-    edit: { batch: "blueprint_batch" }[action] ?? action,
-    save: "save_packages",
-    play: "play_control",
-    compile: "build",
-    bridge_maintain: "maintain",
-    python: "exec_python"
-  }[group];
+  if ((opId3 === "bridge.prepare" || opId3 === "bridge.deploy") && args.closeEditor) {
+    throw new TypeError("Bridge deployment cannot close Editors");
+  }
+  const allowedOpIds = /* @__PURE__ */ new Set([opId3]);
+  if (opId3 === "bridge.deploy") {
+    if (args.enableProject === true) allowedOpIds.add("bridge.enable_project");
+    if (args.reopenEditor === true) allowedOpIds.add("bridge.reopen");
+  }
+  const isLoad = opId3.startsWith("load.");
+  const isLocalMaintainOrBuild = opId3 === "bridge.prepare" || opId3 === "bridge.deploy" || opId3 === "build.compile";
   function matches2(req) {
-    if (!expected || req.toolName !== tool || req.operation !== expected || req.viewOnly) return false;
-    if (group === "bridge_maintain") return ["prepare", "deploy"].includes(action) && (req.action === void 0 || req.action === action);
-    if (group === "compile") return action === "compile" && req.action === action;
+    if (!allowedOpIds.has(req.opId) || req.viewOnly) return false;
+    if (isLocalMaintainOrBuild) return true;
     const request = req.request;
-    if (request?.project !== args.project || request.session !== args.session || request.operation !== expected) return false;
-    if (group === "play") return request.play.action === action;
-    if (group === "screenshot") return request.runtime.action === "screenshot";
-    return true;
+    return request?.project === args.project && request?.session === args.session;
   }
   return {
-    assertWritable: (req) => group !== "load" && matches2(req),
+    verifiedScreenshot,
+    assertWritable: (req) => !isLoad && matches2(req),
     async authorize(req) {
       if (!matches2(req)) return false;
-      if (group === "screenshot") {
+      if (opId3 === "inspect.screenshot") {
         const rechecked = await screenshotPath(args);
         if (relative5(verifiedScreenshot, rechecked)) throw new TypeError("Screenshot path changed before dispatch");
         if (req.request?.runtime?.output_path && relative5(rechecked, req.request.runtime.output_path)) {
@@ -29829,25 +30129,24 @@ function deny3(message) {
   throw Object.assign(new Error(message), { code: "approval_denied" });
 }
 async function executeLive(route, args, signal, options, policyArgs = args) {
-  const { kind, group, coreTool } = route;
-  const { action } = policyArgs;
+  const { kind, group, opId: opId3 } = route;
   if (kind !== "disk" && options.ipc !== true) deny3("Editor communication requires IPC permission, including writing transport files");
   if (kind === "native_action") {
     if (!args.session?.trim()) throw new TypeError("Specify the session from bridge status");
     return executeAction(args, signal, options);
   }
-  const approval = kind === "effect" ? await effectPolicy(group, coreTool, policyArgs) : void 0;
+  const approval = kind === "effect" ? await effectPolicy(opId3, policyArgs) : void 0;
+  if (approval?.verifiedScreenshot) route.verifiedScreenshot = approval.verifiedScreenshot;
   const needsSession = !["disk", "bridge", "bridge_maintain", "compile"].includes(group);
   if (needsSession && !args.session?.trim()) throw new TypeError("Specify the session from bridge status");
   if (kind === "lookup") {
     if (!args.requestId?.trim()) throw new TypeError("Lookup requires requestId");
     return (options.lookup ?? lookupEditorRequest)(args, { signal });
   }
-  const expectedTool = group === "bridge" ? { status: "ue427_editor_status", preflight: "ue427_runtime_preflight", verify: "ue427_bridge_manage" }[action] : coreTool;
   const policy = approval ?? {
     authorize: (req) => {
-      if (kind === "native_query") return req.toolName === "ue427_read" && req.operation === "query" && req.viewOnly === true;
-      return kind === "live_read" && req.toolName === expectedTool && (req.viewOnly === true || coreTool === "ue427_play" && req.request.play.action === action && req.effects.modify === false);
+      if (kind === "native_query") return req.opId === "native.query" && req.viewOnly === true;
+      return kind === "live_read" && req.opId === opId3 && req.viewOnly === true;
     },
     assertWritable: () => false
   };
@@ -29861,7 +30160,7 @@ async function executeLive(route, args, signal, options, policyArgs = args) {
   } : options.manageBridge;
   const query = kind === "native_query" ? sessionQueries(args, options) : { editorRequest: options.editorRequest };
   const service = createUE427Service({ ...query, manageBridge: manageBridge2, policy, buildDependencies: options.buildDependencies });
-  return service.execute(coreTool, args, { signal });
+  return service.run(opId3, args, { signal });
 }
 
 // mcp/ue427/offline.mjs
@@ -30435,6 +30734,134 @@ async function performance(args, root, signal) {
 }
 
 // mcp/ue427/result.mjs
+import { lstat as lstat5, open as open4 } from "node:fs/promises";
+import { dirname as dirname6, relative as relative8 } from "node:path";
+var PNG_MAGIC = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+var MIN_PNG_BYTES = 57;
+var MAX_INLINE_IMAGE_BYTES = 4 * 1024 * 1024;
+var CRC32_TABLE = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+  CRC32_TABLE[i] = c >>> 0;
+}
+function crc32(buf) {
+  let c = 4294967295;
+  for (let i = 0; i < buf.length; i++) c = CRC32_TABLE[(c ^ buf[i]) & 255] ^ c >>> 8;
+  return (c ^ 4294967295) >>> 0;
+}
+function sameFileIdentity(a, b) {
+  if (typeof a?.ino !== "number" || typeof b?.ino !== "number" || a.ino <= 0 || b.ino <= 0) return false;
+  if (typeof a?.dev !== "number" || typeof b?.dev !== "number" || a.dev <= 0 || b.dev <= 0) return false;
+  if (typeof a?.mtimeMs !== "number" || typeof b?.mtimeMs !== "number" || !Number.isFinite(a.mtimeMs) || !Number.isFinite(b.mtimeMs) || a.mtimeMs <= 0 || b.mtimeMs <= 0) return false;
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
+}
+function isValidPngBuffer(bytes6, report) {
+  if (bytes6.length < MIN_PNG_BYTES) return false;
+  if (!bytes6.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) return false;
+  let offset = PNG_MAGIC.length;
+  let sawIhdr = false;
+  let sawIdat = false;
+  let sawIend = false;
+  while (offset + 12 <= bytes6.length) {
+    const len = bytes6.readUInt32BE(offset);
+    if (len > bytes6.length - offset - 12) return false;
+    const type = bytes6.subarray(offset + 4, offset + 8).toString("latin1");
+    if (!/^[A-Za-z]{4}$/.test(type)) return false;
+    const expectedCrc = bytes6.readUInt32BE(offset + 8 + len);
+    if (crc32(bytes6.subarray(offset + 4, offset + 8 + len)) !== expectedCrc) return false;
+    const dataStart = offset + 8;
+    if (!sawIhdr) {
+      if (type !== "IHDR" || len !== 13) return false;
+      const width = bytes6.readUInt32BE(dataStart);
+      const height = bytes6.readUInt32BE(dataStart + 4);
+      if (width <= 0 || height <= 0) return false;
+      if (Number.isInteger(report?.width) && width !== report.width) return false;
+      if (Number.isInteger(report?.height) && height !== report.height) return false;
+      sawIhdr = true;
+    } else if (type === "IHDR") {
+      return false;
+    } else if (type === "IDAT") {
+      if (len > 0) sawIdat = true;
+    } else if (type === "IEND") {
+      if (len !== 0) return false;
+      sawIend = true;
+      offset += 12;
+      break;
+    }
+    offset += 12 + len;
+  }
+  return sawIhdr && sawIdat && sawIend && offset === bytes6.length;
+}
+async function readInlineScreenshot(result, { project: project2, verifiedPath, maxBytes = MAX_INLINE_IMAGE_BYTES } = {}) {
+  const report = result?.report;
+  const outputPath = report?.output_path;
+  if (report?.status !== "ok" || typeof outputPath !== "string" || !verifiedPath || !project2) {
+    return { media: [], omittedReason: "screenshot_unavailable" };
+  }
+  if (Number.isInteger(report.bytes)) {
+    if (report.bytes > maxBytes) return { media: [], omittedReason: "image_exceeds_budget" };
+    if (report.bytes < MIN_PNG_BYTES) return { media: [], omittedReason: "invalid_png" };
+  }
+  try {
+    const resolved = await localPath(outputPath, dirname6(project2));
+    if (relative8(verifiedPath, resolved)) {
+      return { media: [], omittedReason: "path_mismatch" };
+    }
+    const preStat = await lstat5(resolved);
+    if (preStat.isSymbolicLink() || !preStat.isFile() || preStat.nlink > 1) {
+      return { media: [], omittedReason: "unsafe_file" };
+    }
+    const handle = await open4(resolved, "r");
+    let bytes6;
+    let info;
+    try {
+      info = await handle.stat();
+      if (!info.isFile() || info.nlink > 1 || !sameFileIdentity(preStat, info)) {
+        return { media: [], omittedReason: "unsafe_file" };
+      }
+      if (info.size > maxBytes) {
+        return { media: [], omittedReason: "image_exceeds_budget" };
+      }
+      if (info.size < MIN_PNG_BYTES) {
+        return { media: [], omittedReason: "invalid_png" };
+      }
+      if (Number.isInteger(report.bytes) && info.size !== report.bytes) {
+        return { media: [], omittedReason: "size_mismatch" };
+      }
+      const buf = Buffer.allocUnsafe(info.size + 1);
+      let offset = 0;
+      while (offset < buf.length) {
+        const { bytesRead } = await handle.read(buf, offset, buf.length - offset);
+        if (!bytesRead) break;
+        offset += bytesRead;
+      }
+      if (offset !== info.size) {
+        return { media: [], omittedReason: "size_changed" };
+      }
+      bytes6 = buf.subarray(0, offset);
+    } finally {
+      await handle.close();
+    }
+    const postResolved = await localPath(outputPath, dirname6(project2));
+    if (relative8(verifiedPath, postResolved)) {
+      return { media: [], omittedReason: "path_changed" };
+    }
+    const postStat = await lstat5(postResolved);
+    if (postStat.isSymbolicLink() || !postStat.isFile() || postStat.nlink > 1 || !sameFileIdentity(info, postStat)) {
+      return { media: [], omittedReason: "path_changed" };
+    }
+    if (!isValidPngBuffer(bytes6, report)) {
+      return { media: [], omittedReason: "invalid_png" };
+    }
+    return {
+      media: [{ type: "image", mimeType: "image/png", data: bytes6.toString("base64") }],
+      omittedReason: void 0
+    };
+  } catch {
+    return { media: [], omittedReason: "read_failed" };
+  }
+}
 var dependencies = /* @__PURE__ */ new Set([
   "ENOENT",
   "ENOTDIR",
@@ -30489,12 +30916,13 @@ function outcome(result, group) {
   }
   return { category: "ok" };
 }
-function formatResult(context, status, result, maxBytes = 1048576) {
+function formatResult(context, status, result, maxBytes = 1048576, media = []) {
   const { category, ...details } = status;
   const body = { ok: category === "ok", ...context, ...details, result };
   const json2 = JSON.stringify(body);
   const bytes6 = Buffer.byteLength(json2);
-  if (bytes6 <= maxBytes) return { category, json: json2 };
+  const content = (text41) => [{ type: "text", text: text41 }, ...media];
+  if (bytes6 <= maxBytes) return { category, json: json2, content: content(json2) };
   const info = status.error ?? (typeof result?.error === "object" ? result.error : void 0) ?? result ?? {};
   const report = result?.report ?? result?.receipt ?? result?.identity ?? info.report ?? info;
   const recovery2 = info.recovery ?? result?.recovery;
@@ -30533,7 +30961,8 @@ function formatResult(context, status, result, maxBytes = 1048576) {
     brief[key4] = value2;
     if (Buffer.byteLength(JSON.stringify(brief)) > maxBytes) delete brief[key4];
   }
-  return { category, json: JSON.stringify(brief) };
+  const compact = JSON.stringify(brief);
+  return { category, json: compact, content: content(compact) };
 }
 
 // mcp/ue427/run.mjs
@@ -30542,7 +30971,7 @@ var string4 = { type: "string" };
 var integer5 = { type: "integer" };
 var projectProp = (description) => ({ type: "string", description });
 var pick2 = (obj4, keys2) => Object.fromEntries(keys2.filter((key4) => Object.hasOwn(obj4, key4)).map((key4) => [key4, structuredClone(obj4[key4])]));
-var ann = (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) => Object.freeze({ readOnlyHint, destructiveHint, idempotentHint, openWorldHint });
+var annFor = (name7) => MCP_TOOL_ANNOTATIONS[name7];
 var structureContents = ["blueprint.structure", "data.structure", "material.structure"];
 var loadContents = [...structureContents, "graph"];
 var nativeQueryContents = Object.keys(contents).filter((id) => !contents[id].native && !contents[id].analysis);
@@ -30559,7 +30988,7 @@ var toolDefinitions = [
   // 7 read-only / offline observation tools
   {
     name: "ue427_read",
-    annotations: ann(true, false, true, false),
+    annotations: annFor("ue427_read"),
     description: "Pure offline UE4.27 read catalog discovery (action=discover without target), edit schema lookup (editAction/op), offline edit/query preflight (validate_edit/validate_query), and historical receipt expansion/analysis/projection (source). Does not access the Editor or execute native DLLs. Use ue427_load for fixed structure reads and ue427_native mode=query for live resident queries.",
     parameters: {
       type: "object",
@@ -30594,14 +31023,14 @@ var toolDefinitions = [
   },
   {
     name: "ue427_search",
-    annotations: ann(true, false, true, false),
+    annotations: annFor("ue427_search"),
     description: "Search the bounded AssetRegistry disk index (action=assets, live IPC read without loading assets) or enumerate offline .uasset/.umap inventory under explicit content roots with optional receipt matching (action=inventory; offline, no Editor IPC). Use ue427_load content=graph for Blueprint graph discovery.",
     parameters: {
       type: "object",
       additionalProperties: false,
       required: ["project"],
       properties: {
-        ...pick2(searchProps, ["project", "session", "packagePath", "recursive", "roots", "receipts", "maxDepth", "maxEntries", "maxCandidates", "maxOutputBytes"]),
+        ...pick2(searchProps, ["project", "session", "packagePath", "recursive", "limit", "roots", "receipts", "maxDepth", "maxEntries", "maxCandidates", "maxOutputBytes"]),
         action: { type: "string", enum: ["assets", "inventory"] },
         project: projectProp("Absolute local .uproject path.")
       }
@@ -30609,7 +31038,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_inspect_runtime",
-    annotations: ann(true, false, true, false),
+    annotations: annFor("ue427_inspect_runtime"),
     description: "Read-only Editor runtime inspection: bounded log entries with sequence cursor (action=logs), runtime state with dirty_packages and existing in-memory Blueprint compile diagnostics (action=state), PIE status (action=pie_status), Automation test list (action=automation_list), and Automation status (action=automation_status). Never compiles, loads assets, or starts PIE. Safe while PIE is active. Use ue427_screenshot to capture PNGs and ue427_play to control PIE/Automation.",
     parameters: {
       type: "object",
@@ -30625,7 +31054,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_bridge",
-    annotations: ann(true, false, true, false),
+    annotations: annFor("ue427_bridge"),
     description: "Inspect the UE4.27 Editor bridge without modifying files: status (live Editor handshake), preflight (live runtime identity/capability check without disk checks), check (disk and Editor scope, no IPC required), or verify (live compatibility check). Use ue427_bridge_maintain for prepare or deploy.",
     parameters: {
       type: "object",
@@ -30641,7 +31070,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_build",
-    annotations: ann(true, false, true, false),
+    annotations: annFor("ue427_build"),
     description: "Read-only UE4.27 build helpers: action=plan (offline target/engine/Live Coding discovery), action=check (fast static C++ and Runtime module boundary preflight on project source), or action=diagnose_log (offline structured first-causal-error extraction for UHT/UBT/MSVC/Clang/Linker/Cook/UAT/Gradle logs). Use ue427_compile to run a build.",
     parameters: {
       type: "object",
@@ -30660,7 +31089,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_lookup",
-    annotations: ann(true, false, true, false),
+    annotations: annFor("ue427_lookup"),
     description: "Look up the state or retained receipt of an existing Editor request by its original project, session and requestId. Never replay the request.",
     parameters: {
       type: "object",
@@ -30675,7 +31104,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_performance",
-    annotations: ann(true, false, true, false),
+    annotations: annFor("ue427_performance"),
     description: "Verify existing local CSV, engine log and capture metadata, or summarize an existing frame CSV offline.",
     parameters: {
       type: "object",
@@ -30696,10 +31125,10 @@ var toolDefinitions = [
       else: { required: ["log", "metadata"], not: { required: ["trimEdgeMs"] } }
     }
   },
-  // 4 personal-use auto-allow operational tools + 5 high-impact prompt tools
+  // 9 side-effect / loading / execution tools (truthful annotations; configure personal allowlists in host)
   {
     name: "ue427_load",
-    annotations: ann(true, false, false, false),
+    annotations: annFor("ue427_load"),
     description: "Load-capable fixed native UE4.27 inspections: blueprint.structure, data.structure, material.structure, and Blueprint graph discovery (content=graph). May load targets/dependencies and trigger PostLoad, compilation, or plugin callbacks. Does not save assets or execute dynamic native query DLLs.",
     parameters: {
       type: "object",
@@ -30718,8 +31147,8 @@ var toolDefinitions = [
   },
   {
     name: "ue427_screenshot",
-    annotations: ann(true, false, false, false),
-    description: "Capture an Editor or PIE PNG screenshot to an explicit absolute output_path inside the project directory and return its path in the receipt. Disk write side effect; refuses symbolic links/junctions, refuses overwriting unless overwrite=true, and is unavailable under -NullRHI.",
+    annotations: annFor("ue427_screenshot"),
+    description: "Capture an Editor or PIE PNG screenshot to an explicit absolute output_path inside the project directory and return its path in the receipt (set inlineImage=true to also attach the verified PNG as an MCP image content block). Disk write side effect; refuses symbolic links/junctions, refuses overwriting unless overwrite=true, and is unavailable under -NullRHI.",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -30727,13 +31156,14 @@ var toolDefinitions = [
       properties: {
         project: projectProp("Absolute local .uproject path."),
         session: string4,
-        ...pick2(inspectProps, ["output_path", "target", "overwrite"])
+        ...pick2(inspectProps, ["output_path", "target", "overwrite"]),
+        inlineImage: { type: "boolean", default: false, description: "Optional. When true, attach the verified PNG as an MCP image content block (default false to save context tokens). Fails soft without retrying if omitted." }
       }
     }
   },
   {
     name: "ue427_edit",
-    annotations: ann(true, false, false, false),
+    annotations: annFor("ue427_edit"),
     description: "Create a Blueprint or apply one ordered in-memory undo group (batch for Blueprint/UMG, data_batch, material_batch or actor_batch) outside PIE. Does NOT save to disk \u2014 use ue427_save separately. Inspect first and copy exact expected values including raw binary32 floats. Blueprint compilation updates the CDO before defaults match. Loading and compilation may run callbacks. Failure stops later operations and may leave changes. No automatic save or retry. Use ue427_read action=validate_edit for offline checks.",
     parameters: {
       type: "object",
@@ -30749,7 +31179,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_save",
-    annotations: ann(false, true, false, false),
+    annotations: annFor("ue427_save"),
     description: "Persist explicit /Game/... UE4.27 packages to disk outside PIE (no blind save_all). Always separate from ue427_edit; inspect dirty state and edit results before saving.",
     parameters: {
       type: "object",
@@ -30764,7 +31194,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_play",
-    annotations: ann(true, false, false, false),
+    annotations: annFor("ue427_play"),
     description: "Control Play-In-Editor (PIE) sessions and Automation runs (pie_start, pie_stop, automation_run, automation_stop). Refuses to start over or stop a user-owned PIE session. Stop requests report stop_requested and stopped honestly. Use ue427_inspect_runtime for pie_status, automation_list and automation_status.",
     parameters: {
       type: "object",
@@ -30779,7 +31209,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_compile",
-    annotations: ann(false, true, false, true),
+    annotations: annFor("ue427_compile"),
     description: "Run a project-locked UE4.27 UBT or native Live Coding compile. Refuses unsafe Hot Reload fallback and refuses Live Coding when headerChanged=true. Requires explicit closeEditor/reopenEditor to close or reopen a running Editor. Use ue427_build for plan, check or diagnose_log.",
     parameters: {
       type: "object",
@@ -30794,8 +31224,8 @@ var toolDefinitions = [
   },
   {
     name: "ue427_bridge_maintain",
-    annotations: ann(false, true, false, true),
-    description: "Build cached UE4.27 bridge binaries (action=prepare; running Editor may stay open) or deploy the shared plugin into the engine directory affecting ALL projects using that engine (action=deploy; refuses closeEditor). Use ue427_bridge for check/status/preflight/verify.",
+    annotations: annFor("ue427_bridge_maintain"),
+    description: "Build cached UE4.27 bridge binaries (action=prepare; running Editor may stay open) or deploy the prepared cache into the shared engine plugin directory affecting ALL projects using that engine (action=deploy; requires an already-prepared cache, refuses closeEditor, and requires explicit enableProject=true if the .uproject must be modified to enable the plugin). Use ue427_bridge for check/status/preflight/verify.",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -30804,13 +31234,14 @@ var toolDefinitions = [
         ...pick2(bridgeProps, ["project", "engineRoot", "cacheRoot", "reopenEditor"]),
         action: { type: "string", enum: ["prepare", "deploy"] },
         project: projectProp("Absolute local .uproject path."),
-        engineRoot: { ...structuredClone(bridgeProps.engineRoot), description: "Optional absolute UE4.27 engine root override. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup." }
+        engineRoot: { ...structuredClone(bridgeProps.engineRoot), description: "Optional absolute UE4.27 engine root override. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup." },
+        enableProject: { type: "boolean", description: "Explicitly authorize modifying the target .uproject to enable UE427EditorBridge when engine plugins are disabled by default or this plugin is explicitly disabled. Only applies to action=deploy." }
       }
     }
   },
   {
     name: "ue427_native",
-    annotations: ann(false, true, false, true),
+    annotations: annFor("ue427_native"),
     description: "Execute a compiled native UE4.27 DLL inside the Editor process (full Editor process privileges). mode=query runs a resident cpp_module query or constrained cpp.query (pass queryCandidate to stage/pin a new DLL, omit to reuse a session pin). mode=action runs a synchronous edit.*/write.*/control.* action DLL (pass actionCandidate to add/replace code, omit to reuse a session pin). No automatic compilation. Writes short-lived host grants verified by the C++ bridge.",
     parameters: {
       type: "object",
@@ -30837,7 +31268,7 @@ var toolDefinitions = [
   },
   {
     name: "ue427_python",
-    annotations: ann(false, true, false, true),
+    annotations: annFor("ue427_python"),
     description: core.get("ue427_python").description,
     parameters: {
       type: "object",
@@ -30891,25 +31322,25 @@ function routeRequest(name7, rawArgs, options) {
       if (!isOfflineRead(args)) {
         throw new TypeError("ue427_read only supports offline discovery, receipt expansion, validate_edit and validate_query. Use ue427_load for structure reads or ue427_native mode=query for live resident queries.");
       }
-      return { kind: "offline", group: "read", coreTool: "ue427_read", args, options: nextOptions };
+      return { kind: "offline", group: "read", opId: "read.offline", coreTool: "ue427_read", args, options: nextOptions };
     }
     case "ue427_search": {
       args.action ??= "assets";
       if (!["assets", "inventory"].includes(args.action)) {
         throw new TypeError("ue427_search only accepts action=assets or inventory. Use ue427_load content=graph for Blueprint graph discovery.");
       }
-      rejectKeys(args, ["asset", "graph", "owner", "query", "limit"], "ue427_search");
-      if (args.action === "inventory") return { kind: "offline", group: "search", coreTool: "ue427_search", args, options: nextOptions };
-      return { kind: "live_read", group: "search", coreTool: "ue427_search", args, options: nextOptions };
+      rejectKeys(args, ["asset", "graph", "owner", "query", ...args.action === "inventory" ? ["limit"] : []], "ue427_search");
+      if (args.action === "inventory") return { kind: "offline", group: "search", opId: "search.inventory", coreTool: "ue427_search", args, options: nextOptions };
+      return { kind: "live_read", group: "search", opId: "search.assets", coreTool: "ue427_search", args, options: nextOptions };
     }
     case "ue427_inspect_runtime": {
       if (["logs", "state"].includes(args.action)) {
         rejectKeys(args, ["output_path", "target", "overwrite", "filter", "limit", "simulate", "run_id", "tests", "match_prefix"], "ue427_inspect_runtime");
-        return { kind: "live_read", group: "inspect", coreTool: "ue427_inspect_runtime", args, options: nextOptions };
+        return { kind: "live_read", group: "inspect", opId: `inspect.${args.action}`, coreTool: "ue427_inspect_runtime", args, options: nextOptions };
       }
       if (["pie_status", "automation_list", "automation_status"].includes(args.action)) {
         rejectKeys(args, ["cursor", "max_entries", "max_bytes", "min_verbosity", "categories", "contains", "package_prefix", "max_blueprints", "only_with_issues", "output_path", "target", "overwrite", "simulate", "run_id", "tests", "match_prefix"], "ue427_inspect_runtime");
-        return { kind: "live_read", group: "play", coreTool: "ue427_play", args, options: nextOptions };
+        return { kind: "live_read", group: "play", opId: `play.${args.action}`, coreTool: "ue427_play", args, options: nextOptions };
       }
       throw new TypeError("ue427_inspect_runtime only accepts logs, state, pie_status, automation_list or automation_status. Use ue427_screenshot for screenshots.");
     }
@@ -30919,19 +31350,19 @@ function routeRequest(name7, rawArgs, options) {
         throw new TypeError("ue427_bridge only accepts status, preflight, check or verify. Use ue427_bridge_maintain for prepare/deploy.");
       }
       rejectKeys(args, ["closeEditor", "reopenEditor"], "ue427_bridge");
-      return { kind: args.action === "check" ? "disk" : "live_read", group: "bridge", coreTool: "ue427_bridge", args, options: nextOptions };
+      return { kind: args.action === "check" ? "disk" : "live_read", group: "bridge", opId: `bridge.${args.action}`, coreTool: "ue427_bridge", args, options: nextOptions };
     }
     case "ue427_build": {
       args.action ??= "plan";
       if (!["plan", "check", "diagnose_log"].includes(args.action)) {
         throw new TypeError("ue427_build only accepts plan, check or diagnose_log. Use ue427_compile to compile.");
       }
-      return { kind: "local_build", group: "build", coreTool: "ue427_build", args, options: nextOptions };
+      return { kind: "local_build", group: "build", opId: `build.${args.action}`, coreTool: "ue427_build", args, options: nextOptions };
     }
     case "ue427_lookup":
-      return { kind: "lookup", group: "lookup", coreTool: "ue427_lookup", args, options: nextOptions };
+      return { kind: "lookup", group: "lookup", opId: "lookup.request", coreTool: "ue427_lookup", args, options: nextOptions };
     case "ue427_performance":
-      return { kind: "performance", group: "performance", coreTool: "ue427_performance", args, options: nextOptions };
+      return { kind: "performance", group: "performance", opId: args.action === "summarize" ? "performance.summarize" : "performance.verify", coreTool: "ue427_performance", args, options: nextOptions };
     case "ue427_load": {
       if (!loadContents.includes(args.content)) throw new TypeError("ue427_load requires content in blueprint.structure, data.structure, material.structure or graph");
       if (args.asset !== void 0 && args.target !== void 0) throw new TypeError("Choose either asset or target for ue427_load");
@@ -30942,57 +31373,67 @@ function routeRequest(name7, rawArgs, options) {
         delete args.target;
         args.action = "graph";
         if (asset !== void 0) args.asset = asset;
-        return { kind: "effect", group: "load", coreTool: "ue427_search", args: { ...args, content: "graph" }, options: nextOptions, forwardArgs: args };
+        return { kind: "effect", group: "load", opId: "load.graph", coreTool: "ue427_search", args: { ...args, content: "graph" }, options: nextOptions, forwardArgs: args };
       }
       rejectKeys(args, graphOnlyKeys, "ue427_load structure read");
+      const loadOp = { "blueprint.structure": "load.blueprint_structure", "data.structure": "load.data_structure", "material.structure": "load.material_structure" }[args.content];
       if (args.content === "blueprint.structure" && args.asset !== void 0) {
         args.target = args.asset;
         delete args.asset;
       }
       args.action = "read";
-      return { kind: "effect", group: "load", coreTool: "ue427_read", args, options: nextOptions };
+      return { kind: "effect", group: "load", opId: loadOp, coreTool: "ue427_read", args, options: nextOptions };
     }
     case "ue427_screenshot": {
       rejectKeys(args, ["action"], "ue427_screenshot");
+      if (args.inlineImage !== void 0 && typeof args.inlineImage !== "boolean") {
+        throw new TypeError("ue427_screenshot inlineImage must be a boolean");
+      }
+      const inlineImage = args.inlineImage === true;
+      delete args.inlineImage;
       args.action = "screenshot";
-      return { kind: "effect", group: "screenshot", coreTool: "ue427_inspect_runtime", args, options: nextOptions };
+      return { kind: "effect", group: "screenshot", opId: "inspect.screenshot", coreTool: "ue427_inspect_runtime", args, options: nextOptions, inlineImage };
     }
     case "ue427_edit": {
       if (!["create_blueprint", "batch", "data_batch", "material_batch", "actor_batch"].includes(args.action)) {
         throw new TypeError("ue427_edit does not accept save or native. Use ue427_save to save packages or ue427_native mode=action for native actions.");
       }
       rejectKeys(args, ["packages", "slot", "target", "params", "actionCandidate"], "ue427_edit");
-      return { kind: "effect", group: "edit", coreTool: "ue427_edit", args, options: nextOptions };
+      const editOp = args.action === "batch" ? "edit.blueprint_batch" : `edit.${args.action}`;
+      return { kind: "effect", group: "edit", opId: editOp, coreTool: "ue427_edit", args, options: nextOptions };
     }
     case "ue427_save": {
       rejectKeys(args, ["action", "asset", "parentClass", "kind", "batch", "slot", "target", "params", "actionCandidate"], "ue427_save");
       args.action = "save";
-      return { kind: "effect", group: "save", coreTool: "ue427_edit", args, options: nextOptions };
+      return { kind: "effect", group: "save", opId: "edit.save_packages", coreTool: "ue427_edit", args, options: nextOptions };
     }
     case "ue427_play": {
       if (!["pie_start", "pie_stop", "automation_run", "automation_stop"].includes(args.action)) {
         throw new TypeError("ue427_play only accepts pie_start, pie_stop, automation_run or automation_stop. Use ue427_inspect_runtime for status/list or ue427_native mode=action for native control actions.");
       }
       rejectKeys(args, ["filter", "limit", "slot", "target", "params", "actionCandidate"], "ue427_play");
-      return { kind: "effect", group: "play", coreTool: "ue427_play", args, options: nextOptions };
+      return { kind: "effect", group: "play", opId: `play.${args.action}`, coreTool: "ue427_play", args, options: nextOptions };
     }
     case "ue427_compile": {
       rejectKeys(args, ["action", "logPath"], "ue427_compile");
       args.action = "compile";
-      return { kind: "effect", group: "compile", coreTool: "ue427_build", args, options: nextOptions };
+      return { kind: "effect", group: "compile", opId: "build.compile", coreTool: "ue427_build", args, options: nextOptions };
     }
     case "ue427_bridge_maintain": {
       if (!["prepare", "deploy"].includes(args.action)) {
         throw new TypeError("ue427_bridge_maintain only accepts prepare or deploy.");
       }
       if (args.closeEditor) throw new TypeError("Bridge deployment cannot close Editors");
-      return { kind: "effect", group: "bridge_maintain", coreTool: "ue427_bridge", args, options: nextOptions };
+      if (args.action === "prepare") {
+        rejectKeys(args, ["reopenEditor", "enableProject"], "ue427_bridge_maintain action=prepare");
+      }
+      return { kind: "effect", group: "bridge_maintain", opId: `bridge.${args.action}`, coreTool: "ue427_bridge", args, options: nextOptions };
     }
     case "ue427_native": {
       if (args.mode === "action") {
         rejectKeys(args, queryOnlyKeys, "ue427_native mode=action");
         delete args.mode;
-        return { kind: "native_action", group: "native_action", coreTool: "ue427_native", args, options: nextOptions };
+        return { kind: "native_action", group: "native_action", opId: "native.action", coreTool: "ue427_native", args, options: nextOptions };
       }
       if (args.mode === "query") {
         rejectKeys(args, [...actionOnlyKeys, "source", "edit", "editAction", "op", "cursor", "relatedSources"], "ue427_native mode=query");
@@ -31011,19 +31452,87 @@ function routeRequest(name7, rawArgs, options) {
           delete args.queryCandidate;
         }
         delete args.mode;
-        return { kind: "native_query", group: "native_query", coreTool: "ue427_read", args, options: nextOptions };
+        return { kind: "native_query", group: "native_query", opId: "native.query", coreTool: "ue427_read", args, options: nextOptions };
       }
       throw new TypeError("ue427_native requires mode=query or action");
     }
     case "ue427_python":
-      return { kind: "effect", group: "python", coreTool: "ue427_python", args, options: nextOptions };
+      return { kind: "effect", group: "python", opId: "python.exec", coreTool: "ue427_python", args, options: nextOptions };
     default:
       throw new TypeError("Unknown UE4.27 tool");
   }
 }
+function mcpCatalogToolFor(entry2) {
+  if (structureContents.includes(entry2.id)) return "ue427_load";
+  if (entry2.availability === "disabled_live_historical_only" || contents[entry2.id]?.analysis) return "ue427_read";
+  return "ue427_native";
+}
+var mcpToolPropsByName = new Map(toolDefinitions.map((t) => [t.name, t.parameters?.properties ?? {}]));
+function projectCatalogParameters(tool, parameters) {
+  if (!parameters || typeof parameters !== "object") return parameters;
+  const targetProps = mcpToolPropsByName.get(tool) ?? {};
+  const props = {};
+  for (const [key4, schema] of Object.entries(parameters.properties ?? {})) {
+    if (!Object.hasOwn(targetProps, key4)) continue;
+    if (key4 === "action" && Array.isArray(schema?.enum) && Array.isArray(targetProps.action?.enum)) {
+      const allowed = schema.enum.filter((v) => targetProps.action.enum.includes(v));
+      if (allowed.length) props[key4] = { ...schema, enum: allowed };
+      continue;
+    }
+    props[key4] = schema;
+  }
+  let required2 = Array.isArray(parameters.required) ? parameters.required.filter((k) => Object.hasOwn(props, k)) : [];
+  if (tool === "ue427_native") {
+    if (!required2.includes("mode")) required2 = ["mode", ...required2];
+    return {
+      ...parameters,
+      required: required2,
+      properties: { mode: { const: "query" }, ...props }
+    };
+  }
+  return {
+    ...parameters,
+    ...required2.length ? { required: required2 } : {},
+    properties: props
+  };
+}
+function projectMcpDiscover(result, maxOutputBytes = 16384) {
+  if (!result || result.action !== "discover" || !Array.isArray(result.contents)) return result;
+  const projectedContents = result.contents.map((entry2) => {
+    const tool = mcpCatalogToolFor(entry2);
+    if (!Array.isArray(entry2.examples)) return { ...entry2, tool };
+    return {
+      ...entry2,
+      tool,
+      ...entry2.parameters ? { parameters: projectCatalogParameters(tool, entry2.parameters) } : {},
+      examples: entry2.examples.map((example) => tool === "ue427_native" ? { mode: "query", ...example } : example)
+    };
+  });
+  const projected = { ...result, contents: projectedContents };
+  const byteSize = (value2) => Buffer.byteLength(JSON.stringify(value2), "utf8");
+  if (byteSize(projected) <= maxOutputBytes) return projected;
+  const omittedFields = ["parameter_schemas", "examples", "recipe_fields"];
+  const summary = {
+    action: "discover",
+    freshness: "offline_catalog",
+    contents: projectedContents.map(({ id, tool, availability }) => ({ id, tool, availability })),
+    recipes: Array.isArray(result.recipes) ? result.recipes : Object.keys(result.recipes ?? {}),
+    output: { complete: false, omissions: [{ state: "omitted", reason: "output_budget", fields: omittedFields }] },
+    recovery: { automaticRetry: false, nextAction: "Discover with a specific content and maxOutputBytes:65536 for its complete parameter schema and examples." }
+  };
+  if (byteSize(summary) <= maxOutputBytes) return summary;
+  summary.recipes = [];
+  omittedFields.push("recipes");
+  if (byteSize(summary) <= maxOutputBytes) return summary;
+  omittedFields.push("contents_tail");
+  while (summary.contents.length > 0 && byteSize(summary) > maxOutputBytes) {
+    summary.contents.pop();
+  }
+  return summary;
+}
 async function execute(route, signal) {
   const { kind, group, coreTool, args, options } = route;
-  const root = options.receiptRoot ?? (args.project ? dirname6(args.project) : options.root);
+  const root = options.receiptRoot ?? (args.project ? dirname7(args.project) : options.root);
   if (kind === "performance") return performance(args, options.root, signal);
   if (coreTool === "ue427_build" && args.action === "diagnose_log") {
     if (Object.keys(args).some((key4) => !["logPath", "action"].includes(key4))) throw new TypeError("diagnose_log only accepts logPath");
@@ -31033,13 +31542,14 @@ async function execute(route, signal) {
   if (coreTool === "ue427_build" && args.action === "plan" && args.session !== void 0) throw new TypeError("Offline plan does not accept a session");
   if (kind === "offline" || kind === "local_build") {
     const io = kind === "offline" && (args.source || group === "search") ? offlineIO(root) : {};
-    const policy = { authorize: (req) => kind === "local_build" && req.toolName === coreTool && req.viewOnly === true, assertWritable: () => false };
+    const policy = { authorize: (req) => kind === "local_build" && req.opId === route.opId && req.viewOnly === true, assertWritable: () => false };
     const unavailable = () => {
       throw new Error("Offline operation attempted live access");
     };
-    const prepareQuery = coreTool === "ue427_read" && args.action === "validate_query" ? queryResolver(options, args.session, args.project) : unavailable;
+    const prepareQuery = route.opId === "read.offline" && args.action === "validate_query" ? queryResolver(options, args.session, args.project) : unavailable;
     const service = createUE427Service({ ...io, policy, editorRequest: unavailable, manageBridge: unavailable, prepareQuery, buildDependencies: options.buildDependencies });
-    return service.execute(coreTool, args, { signal });
+    const value2 = await service.run(route.opId, args, { signal });
+    return route.opId === "read.offline" && args.action === "discover" ? projectMcpDiscover(value2, args.maxOutputBytes ?? 16384) : value2;
   }
   if (group === "load" && route.forwardArgs) {
     return executeLive(route, route.forwardArgs, signal, options, args);
@@ -31072,11 +31582,11 @@ async function callTool(name7, input, options = {}) {
     let receiptRoot = localRoot;
     if (needsProject || args.project !== void 0) {
       const project2 = await projectPath(args.project, localRoot);
-      receiptRoot = dirname6(project2);
-      args.project = name7 === "ue427_read" && typeof args.source?.project === "string" && isStrictAbsolute(args.source.project) && !relative8(project2, args.source.project) ? args.source.project : project2;
+      receiptRoot = dirname7(project2);
+      args.project = name7 === "ue427_read" && typeof args.source?.project === "string" && isStrictAbsolute(args.source.project) && !relative9(project2, args.source.project) ? args.source.project : project2;
     } else if (name7 === "ue427_read" && args.source !== void 0 && localRoot === void 0) {
       const sourceProject = await projectPath(args.source?.project, void 0);
-      receiptRoot = dirname6(sourceProject);
+      receiptRoot = dirname7(sourceProject);
     }
     const acceptsEngineRoot = name7 === "ue427_bridge" && args.action === "check" || name7 === "ue427_bridge_maintain" || name7 === "ue427_build" && args.action === "plan" || name7 === "ue427_compile";
     if (acceptsEngineRoot && args.engineRoot === void 0 && engineRoot2 !== void 0) {
@@ -31099,8 +31609,19 @@ async function callTool(name7, input, options = {}) {
       if (args.session !== void 0) route.forwardArgs.session = args.session;
       if (route.forwardArgs.asset === void 0 && args.asset !== void 0) route.forwardArgs.asset = args.asset;
     }
-    const result = await execute({ ...route, options: { ...route.options, root: localRoot, receiptRoot, engineRoot: engineRoot2 } }, signal);
-    return formatResult(context, outcome(result, context.command), result, maxBytes);
+    const activeRoute = { ...route, options: { ...route.options, root: localRoot, receiptRoot, engineRoot: engineRoot2 } };
+    const result = await execute(activeRoute, signal);
+    const status = outcome(result, context.command);
+    let media = [];
+    let finalResult = result;
+    if (name7 === "ue427_screenshot" && activeRoute.inlineImage === true && status.category === "ok") {
+      const inline = await readInlineScreenshot(result, { project: args.project, verifiedPath: activeRoute.verifiedScreenshot });
+      media = inline.media;
+      if (inline.omittedReason) {
+        finalResult = { ...result, inlineImageOmitted: { reason: inline.omittedReason } };
+      }
+    }
+    return formatResult(context, status, finalResult, maxBytes, media);
   } catch (error2) {
     return formatResult(context, failure2(error2, signal), void 0, maxBytes);
   } finally {
@@ -31109,7 +31630,7 @@ async function callTool(name7, input, options = {}) {
 }
 
 // mcp/server.mjs
-var SERVER_VERSION = "1.0.2" ? "1.0.2" : "0.0.0-dev";
+var SERVER_VERSION = "1.1.0" ? "1.1.0" : "0.0.0-dev";
 var { UE427_ROOT, UE427_IPC, UE427_MANIFEST, UE427_ARTIFACT_ROOT } = process.env;
 var engineRoot;
 if (UE427_ROOT !== void 0 && UE427_ROOT !== "") {
@@ -31139,14 +31660,14 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) =
     const validateBatch = ajv.compile(batchSchemas[edit.action]);
     if (!validateBatch(edit.batch)) return result(`Invalid ${edit.action}. ${ajv.errorsText(validateBatch.errors?.slice(0, 4))}. Use ue427_read with action=discover and editAction=${edit.action}.`, true);
   }
-  const { json: json2, category } = await callTool(params.name, args, {
+  const { content, category } = await callTool(params.name, args, {
     engineRoot,
     signal,
     ipc: UE427_IPC !== "0",
     manifest: UE427_MANIFEST,
     artifactRoot: UE427_ARTIFACT_ROOT
   });
-  return result(json2, category !== "ok");
+  return { content, isError: category !== "ok" };
 });
 process.stdin.once("end", () => server.close());
 await server.connect(new StdioServerTransport());

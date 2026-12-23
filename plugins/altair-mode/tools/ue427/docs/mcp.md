@@ -50,26 +50,56 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 
 用 `tools/list` 查参数和 `annotations`，按原字段名提交 JSON 对象。成功响应的业务字段位于 `result` 内，下文省略此前缀。注解列为 `R/D/I/O`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`）。
 
-| 工具 | 注解 (`R/D/I/O`) | 宿主建议 | 用途 |
-| --- | --- | --- | --- |
-| `ue427_read` | `true/false/true/false` | Allow | 纯离线：`discover`、回执展开、`validate_edit`、`validate_query` |
-| `ue427_search` | `true/false/true/false` | Allow | `assets`（AssetRegistry 索引）或离线 `inventory` 盘点 |
-| `ue427_inspect_runtime` | `true/false/true/false` | Allow | 只读 `logs`、`state`、`pie_status`、`automation_list`、`automation_status` |
-| `ue427_bridge` | `true/false/true/false` | Allow | 只读 `status`、`preflight`、`check`、`verify` |
-| `ue427_build` | `true/false/true/false` | Allow | 只读 `plan`、`check`、`diagnose_log` |
-| `ue427_lookup` | `true/false/true/false` | Allow | 用 `project`、`session`、`requestId` 回查原请求状态和回执 |
-| `ue427_performance` | `true/false/true/false` | Allow | 离线性能证据 `verify` 或帧耗 CSV `summarize` |
-| `ue427_load` | `true/false/false/false` | Allow | 固定结构加载读（`blueprint.structure`、`data.structure`、`material.structure`）与蓝图 `graph` 发现 |
-| `ue427_screenshot` | `true/false/false/false` | Allow | 截图落盘（项目内绝对 PNG 路径，显式 `overwrite`） |
-| `ue427_edit` | `true/false/false/false` | Allow | 创建蓝图及四类内存批次（`batch`/`data_batch`/`material_batch`/`actor_batch`），不落盘 |
-| `ue427_save` | `false/true/false/false` | Ask | 显式 `packages[]` 持久化保存，禁 PIE |
-| `ue427_play` | `true/false/false/false` | Allow | PIE 启停与 Automation 执行/停止 |
-| `ue427_compile` | `false/true/false/true` | Ask | 项目锁 UBT / Live Coding 编译（显式 `closeEditor`/`reopenEditor`） |
-| `ue427_bridge_maintain` | `false/true/false/true` | Ask | 桥接缓存 `prepare` 与引擎共享插件 `deploy`（禁 `closeEditor`） |
-| `ue427_native` | `false/true/false/true` | 始终 Ask | 原生 DLL 查询（`mode: "query"`）与动作（`mode: "action"`） |
-| `ue427_python` | `false/true/false/true` | 始终 Ask | 在启用 PythonScriptPlugin 的 Editor 内运行 Python（无沙箱） |
+| 工具 | 注解 (`R/D/I/O`) | 严格默认 | 个人 11/5 策略 | 用途 |
+| --- | --- | --- | --- | --- |
+| `ue427_read` | `true/false/true/false` | Allow | Allow | 纯离线：`discover`、回执展开、`validate_edit`、`validate_query` |
+| `ue427_search` | `true/false/true/false` | Allow | Allow | `assets`（AssetRegistry 索引，支持 `limit`）或离线 `inventory` 盘点 |
+| `ue427_inspect_runtime` | `true/false/true/false` | Allow | Allow | 只读 `logs`、`state`、`pie_status`、`automation_list`、`automation_status` |
+| `ue427_bridge` | `true/false/true/false` | Allow | Allow | 只读 `status`、`preflight`、`check`、`verify` |
+| `ue427_build` | `true/false/true/false` | Allow | Allow | 只读 `plan`、`check`、`diagnose_log` |
+| `ue427_lookup` | `true/false/true/false` | Allow | Allow | 用 `project`、`session`、`requestId` 回查原请求状态和回执 |
+| `ue427_performance` | `true/false/true/false` | Allow | Allow | 离线性能证据 `verify` 或帧耗 CSV `summarize` |
+| `ue427_load` | `false/false/false/false` | Ask | Allow | 固定结构加载读（`blueprint.structure`、`data.structure`、`material.structure`）与蓝图 `graph` 发现 |
+| `ue427_screenshot` | `false/true/false/false` | Ask | Allow | 截图落盘（项目内绝对 PNG 路径，显式 `overwrite`；默认仅返路径 JSON，可选 `inlineImage: true` 附带经校验 PNG） |
+| `ue427_edit` | `false/true/false/false` | Ask | Allow | 创建蓝图及四类内存批次（`batch`/`data_batch`/`material_batch`/`actor_batch`），不落盘 |
+| `ue427_play` | `false/true/false/true` | Ask | Allow | PIE 启停与 Automation 执行/停止 |
+| `ue427_save` | `false/true/false/false` | Ask | Ask | 显式 `packages[]` 持久化保存，禁 PIE |
+| `ue427_compile` | `false/true/false/true` | Ask | Ask | 项目锁 UBT / Live Coding 编译（显式 `closeEditor`/`reopenEditor`） |
+| `ue427_bridge_maintain` | `false/true/false/true` | Ask | Ask | 桥接缓存 `prepare` 与引擎共享插件 `deploy`（需先 `prepare`、禁 `closeEditor`、改 `.uproject` 需 `enableProject: true`） |
+| `ue427_native` | `false/true/false/true` | 始终 Ask | 始终 Ask | 原生 DLL 查询（`mode: "query"`）与动作（`mode: "action"`） |
+| `ue427_python` | `false/true/false/true` | 始终 Ask | 始终 Ask | 在启用 PythonScriptPlugin 的 Editor 内运行 Python（无沙箱） |
 
-> 升级提示：请保留 5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）的调用前审批，不要给 `ue427/*` 整体开启自动放行；若宿主中保留旧的独立 `ue427` stdio MCP 配置，请先禁用或移除，以免遮蔽插件自带的 `ue427` 服务。
+> 升级提示：请始终保留 5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）的调用前审批，不要给 `ue427/*` 整体开启自动放行；若此前安装过旧版 `agent-playbook` 插件或旧的独立 `ue427` stdio MCP 配置，请先卸载或移除以免冲突。
+
+### 宿主审批配置模板
+
+服务本身按真实副作用声明 `ToolAnnotations`（不通过伪造 `readOnlyHint: true` 绕过审批或影响并行调度）。如需启用个人 11/5 顺滑模式（自动放行 7 个只读工具 + `ue427_load`/`ue427_screenshot`/`ue427_edit`/`ue427_play`，保留 5 个高影响工具审批），请在宿主侧显式配置：
+
+- **Codex（`~/.codex/config.toml`）**：
+  - **通过插件安装（推荐：`altair-mode@altair-mode`）**：插件内置的 MCP 工具使用 `plugins."<plugin>".mcp_servers.<server>.tools.<tool>` 命名空间：
+    - 个人 11/5 模板（仅显式放行 4 个日常操作工具，5 个高影响工具保持审批）：
+
+      ```toml
+      [plugins."altair-mode@altair-mode".mcp_servers.ue427.tools.ue427_load]
+      approval_mode = "approve"
+      [plugins."altair-mode@altair-mode".mcp_servers.ue427.tools.ue427_screenshot]
+      approval_mode = "approve"
+      [plugins."altair-mode@altair-mode".mcp_servers.ue427.tools.ue427_edit]
+      approval_mode = "approve"
+      [plugins."altair-mode@altair-mode".mcp_servers.ue427.tools.ue427_play]
+      approval_mode = "approve"
+      ```
+
+    - 严格模式模板（Codex 在 `on-request` 下默认放行 `destructiveHint: false` 的 `ue427_load`，需显式加提示）：
+
+      ```toml
+      [plugins."altair-mode@altair-mode".mcp_servers.ue427.tools.ue427_load]
+      approval_mode = "prompt"
+      ```
+
+  - **独立注册 stdio MCP（未使用插件安装时）**：使用顶层 `[mcp_servers.ue427.tools.<tool>]`（个人 11/5 放行 `ue427_load`/`ue427_screenshot`/`ue427_edit`/`ue427_play`，或严格模式给 `ue427_load` 设 `approval_mode = "prompt"`）。
+
+- **Antigravity**：在插件/MCP 工具权限规则中对 `altair-mode_ue427` 逐工具设置 Allow（个人 11/5 放行 `ue427_load`/`ue427_screenshot`/`ue427_edit`/`ue427_play`；严格模式仅放行 7 个只读工具），并对 `ue427_save`、`ue427_compile`、`ue427_bridge_maintain`、`ue427_native`、`ue427_python` 始终保持 Ask。
 
 ## 离线使用
 
@@ -235,7 +265,7 @@ node tools/ue427/dev/prepare-action.mjs --slot write.note --file tools/ue427/nat
 
 1. 用 `ue427_bridge` 的 `check` 检查磁盘安装。默认允许访问运行中的 Editor（仅在设置 `UE427_IPC=0` 时强制离线）。用 `status` 或 `preflight` 核对项目、能力与会话，`verify` 核对已加载的桥。
 2. 实时查询、编辑和运行控制带上项目与握手返回的 `session`。例如给 `ue427_search` 传 `{"action":"assets","packagePath":"/Game","project":"C:/Projects/Demo/Demo.uproject","session":"替换为本次握手返回的会话"}`。
-3. 宿主根据 16 个工具的拆分边界与 `ToolAnnotations` 在调用前审批。当前默认自动放行 11 个只读/日常开发工具，5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）保持调用前审批。
+3. 宿主根据 16 个工具的拆分边界与真实 `ToolAnnotations` 在调用前审批（7 个只读工具 `readOnlyHint: true`，9 个副作用工具 `readOnlyHint: false`）。个人 11/5 放行偏好请按[宿主审批配置模板](#宿主审批配置模板)配置，始终保持 5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）调用前审批。
 
 `ue427_load` 的 `graph`、`blueprint.structure`、`data.structure` 和 `material.structure` 可能加载目标与依赖并触发 PostLoad 或回调。常驻对象 DLL 查询与原生动作统一走 `ue427_native`。`registry` 族和 `static_mesh` 禁用实时读取。
 
@@ -277,8 +307,8 @@ node tools/ue427/dev/prepare-action.mjs --slot write.note --file tools/ue427/nat
 ## 执行边界与恢复
 
 1. 编辑前重读目标，使用实际观测值、精确浮点值与脏状态。批次在首错处停止，检查已生效的部分。撤销组不保证完整回滚。保存用 `ue427_save` 并明列 `packages`，例如 `["/Game/BP_Demo"]`，随后读回。
-2. 截图用 `ue427_screenshot`，在 `output_path` 提供项目内的绝对 PNG 路径。替换文件需 `overwrite: true`。启动 PIE 或 Automation 用 `ue427_play` 并保留 `run_id`，状态查询用 `ue427_inspect_runtime`。`ue427_python` 在 Editor 中无沙箱。
+2. 截图用 `ue427_screenshot`，在 `output_path` 提供项目内的绝对 PNG 路径。替换文件需 `overwrite: true`。默认仅返回 JSON 路径；需要客户端直接看图时传 `inlineImage: true`，服务仅对同一校验路径下 `<= 4 MiB` 的常规 PNG 文件附带 `image/png` 内容块，读取/校验不通过时软降级保留 `ok: true` 并在 `inlineImageOmitted.reason` 说明原因（不重拍）。启动 PIE 或 Automation 用 `ue427_play` 并保留 `run_id`，状态查询用 `ue427_inspect_runtime`。`ue427_python` 在 Editor 中无沙箱。
 3. `ue427_compile` 在项目文件旁创建 `.ue427-build.lock` 后缀的锁目录，多会话间共享互斥。`mode: "live_coding"` 与 `headerChanged: true` 冲突。构建结果不明时检查 `lockPath`、所有者、构建进程树与回执，在确认结束前保留锁。
-4. `ue427_bridge_maintain` 的 `prepare` 只构建缓存，`deploy` 影响使用同一引擎的所有项目且拒绝 `closeEditor: true`。按[编辑器归属](#保持编辑器会话)判断阻塞。
+4. `ue427_bridge_maintain` 的 `prepare` 只构建缓存；`deploy` 要求缓存已通过 `prepare` 就绪、影响使用同一引擎的所有项目、拒绝 `closeEditor: true`，且在需要改写 `.uproject` 启用插件时须显式传 `enableProject: true`。按[编辑器归属](#保持编辑器会话)判断阻塞。
 
 请求已发出但结果不明时，保留 `project`、`session`、`requestId`、`receiptPath` 和 `recovery`。调用 `ue427_lookup` 时沿用原项目、原会话和请求 ID，即使 Editor 已重启。禁止自动重放编辑、保存、脚本、构建或部署。

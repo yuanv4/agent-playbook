@@ -14,26 +14,28 @@
 
 ## 工具清单（16 个）
 
-| 工具 | 宿主建议 | 用途 |
-| --- | --- | --- |
-| `ue427_read` | Allow | 纯离线：`discover`、`validate_edit`、`validate_query`、历史回执续读与投影 |
-| `ue427_search` | Allow | AssetRegistry 搜索（`assets`）、离线资产盘点（`inventory`） |
-| `ue427_inspect_runtime` | Allow | 只读 `logs`、`state`、`pie_status`、`automation_list`、`automation_status` |
-| `ue427_bridge` | Allow | 只读 `check`、`status`、`preflight`、`verify` |
-| `ue427_build` | Allow | 只读 `plan`、`check`、`diagnose_log` |
-| `ue427_lookup` | Allow | 按 `project`、`session`、`requestId` 回查不明请求的状态与回执 |
-| `ue427_performance` | Allow | 离线性能证据核验（`verify`）或单份帧耗 CSV 汇总（`summarize`） |
-| `ue427_load` | Allow | 固定结构加载读（`blueprint.structure`/`data.structure`/`material.structure`）与蓝图 `graph` 发现 |
-| `ue427_screenshot` | Allow | 落盘 PNG 截图（项目内绝对路径，显式 `overwrite`） |
-| `ue427_edit` | Allow | 创建蓝图与四类内存批次（不落盘） |
-| `ue427_save` | Ask | 显式 `packages[]` 保存到磁盘，禁 PIE |
-| `ue427_play` | Allow | PIE 启停与 Automation 执行/停止 |
-| `ue427_compile` | Ask | 项目锁 UBT / Live Coding 编译 |
-| `ue427_bridge_maintain` | Ask | 桥接缓存 `prepare` 与共享插件 `deploy`（禁 `closeEditor`） |
-| `ue427_native` | 始终 Ask | 原生 DLL 查询（`mode="query"`）与动作（`mode="action"`） |
-| `ue427_python` | 始终 Ask | 启用 PythonScriptPlugin 的 Editor 内执行 Python（无沙箱，PIE 期间禁用） |
+服务按真实副作用声明 `ToolAnnotations`（7 个只读/离线工具标 `readOnlyHint: true`，9 个副作用工具标 `readOnlyHint: false`）；下表“个人 11/5 策略”需在宿主审批配置中显式放行中间 4 项，始终保留 5 项高影响工具审批：
 
-> 升级后请不要给 `ue427/*` 整体开启自动放行；当前默认放行上述 11 个只读/日常开发工具，保持 5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）调用前审批。
+| 工具 | 注解 (`R/D/I/O`) | 个人 11/5 策略 | 用途 |
+| --- | --- | --- | --- |
+| `ue427_read` | `true/false/true/false` | Allow | 纯离线：`discover`、`validate_edit`、`validate_query`、历史回执续读与投影 |
+| `ue427_search` | `true/false/true/false` | Allow | AssetRegistry 搜索（`assets`，支持 `limit`）、离线资产盘点（`inventory`） |
+| `ue427_inspect_runtime` | `true/false/true/false` | Allow | 只读 `logs`、`state`、`pie_status`、`automation_list`、`automation_status` |
+| `ue427_bridge` | `true/false/true/false` | Allow | 只读 `check`、`status`、`preflight`、`verify` |
+| `ue427_build` | `true/false/true/false` | Allow | 只读 `plan`、`check`、`diagnose_log` |
+| `ue427_lookup` | `true/false/true/false` | Allow | 按 `project`、`session`、`requestId` 回查不明请求的状态与回执 |
+| `ue427_performance` | `true/false/true/false` | Allow | 离线性能证据核验（`verify`）或单份帧耗 CSV 汇总（`summarize`） |
+| `ue427_load` | `false/false/false/false` | Allow（宿主配置） | 固定结构加载读（`blueprint.structure`/`data.structure`/`material.structure`）与蓝图 `graph` 发现 |
+| `ue427_screenshot` | `false/true/false/false` | Allow（宿主配置） | 落盘 PNG 截图（项目内绝对路径，显式 `overwrite`；默认仅返路径 JSON，可选 `inlineImage: true` 附带 `<= 4 MiB` 校验 PNG） |
+| `ue427_edit` | `false/true/false/false` | Allow（宿主配置） | 创建蓝图与四类内存批次（不落盘） |
+| `ue427_play` | `false/true/false/true` | Allow（宿主配置） | PIE 启停与 Automation 执行/停止 |
+| `ue427_save` | `false/true/false/false` | Ask | 显式 `packages[]` 保存到磁盘，禁 PIE |
+| `ue427_compile` | `false/true/false/true` | Ask | 项目锁 UBT / Live Coding 编译 |
+| `ue427_bridge_maintain` | `false/true/false/true` | Ask | 桥接缓存 `prepare` 与共享插件 `deploy`（需已备缓存、禁 `closeEditor`、改 `.uproject` 需 `enableProject: true`） |
+| `ue427_native` | `false/true/false/true` | 始终 Ask | 原生 DLL 查询（`mode="query"`）与动作（`mode="action"`） |
+| `ue427_python` | `false/true/false/true` | 始终 Ask | 启用 PythonScriptPlugin 的 Editor 内执行 Python（无沙箱，PIE 期间禁用） |
+
+> 升级后请不要给 `ue427/*` 整体开启自动放行；始终保留 5 个高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）调用前审批，并在宿主配置中按需放行 `ue427_load`/`ue427_screenshot`/`ue427_edit`/`ue427_play`（详见仓库 `tools/ue427/docs/mcp.md` 模板）。
 
 ## 关键边界
 

@@ -1,6 +1,6 @@
 ---
 name: skill-eval
-description: "评测技能的触发、执行和越界行为，复跑 evals.json，比较新旧技能，组织隔离消融实验。/skill-eval 默认做行为回归，full 做隔离盲评。文档精简和选组用 doc-ablation，创建或改写技能用 skill-creator。"
+description: "评测技能的触发、执行和越界行为，复跑 evals.json，比较新旧技能，组织隔离消融实验。/skill-eval 默认做行为回归，full 做隔离盲评。文档精简和选组用 doc-ablation。"
 ---
 
 # Skill Eval
