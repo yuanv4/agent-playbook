@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { repoRoot } from '../../scripts/build-paths.mjs';
-import { discoverSkills, extractReadmeIndexedSkills, parseSkillMarkdown, validateSkillDirectory } from '../../scripts/skill-discovery.mjs';
+import { compareCodeUnits, discoverSkills, extractReadmeIndexedSkills, parseSkillMarkdown, validateSkillDirectory } from '../../scripts/skill-discovery.mjs';
 import { allSkills, manualSkills, retiredSkillNames } from '../fixtures/bundled-skills.mjs';
 
 test('parseSkillMarkdown handles frontmatter quoting, comments, block scalars, BOM, and strict booleans', () => {
@@ -41,8 +41,8 @@ test('discoverSkills matches independent expected set, manual policy, README ind
     assert.equal(existsSync(join(repoRoot, 'skills', retired)), false, `retired skill must not exist: ${retired}`);
   }
 
-  const readme = readFileSync(join(repoRoot, 'skills/README.md'), 'utf8');
-  assert.deepEqual(extractReadmeIndexedSkills(readme), allSkills);
+  const index = readFileSync(join(repoRoot, 'skills/AGENTS.md'), 'utf8');
+  assert.deepEqual(extractReadmeIndexedSkills(index), allSkills);
 });
 
 test('validateSkillDirectory enforces real dirs, no symlinks/.git/nested SKILL.md, and unique names', t => {
@@ -71,4 +71,10 @@ test('validateSkillDirectory enforces real dirs, no symlinks/.git/nested SKILL.m
   const empty = join(temp, 'empty');
   mkdirSync(empty);
   assert.throws(() => validateSkillDirectory(empty, 'empty'), /missing SKILL\.md/);
+});
+
+test('compareCodeUnits and extractReadmeIndexedSkills produce deterministic locale-independent order', () => {
+  assert.deepEqual(['z', 'ab', 'a-b', 'A', 'a'].sort(compareCodeUnits), ['A', 'a', 'a-b', 'ab', 'z']);
+  const md = '[`z-skill`](z-skill/SKILL.md) [`ab`](ab/SKILL.md) [`a-b`](a-b/SKILL.md) [`a`](a/SKILL.md)';
+  assert.deepEqual(extractReadmeIndexedSkills(md), ['a', 'a-b', 'ab', 'z-skill']);
 });

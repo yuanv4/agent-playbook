@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { ue427BridgeFiles, ue427StandaloneFiles } from './runtime-files.mjs';
 
 const ueRoot = fileURLToPath(new URL('../', import.meta.url));
-const STRICT_SEMVER_RE = /^\d+\.\d+\.\d+$/;
+const STRICT_SEMVER_RE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+const isStrictSemver = version => typeof version === 'string' && STRICT_SEMVER_RE.test(version)
+  && version.split('.').every(raw => { const n = Number(raw); return Number.isSafeInteger(n) && String(n) === raw; });
 
 function collectDependencyLicenses(metaFile) {
   const { outputs } = JSON.parse(readFileSync(metaFile, 'utf8'));
@@ -27,7 +29,7 @@ function collectDependencyLicenses(metaFile) {
 }
 
 export function buildRuntime({ outputDir, version } = {}) {
-  if (typeof version !== 'string' || !STRICT_SEMVER_RE.test(version)) {
+  if (!isStrictSemver(version)) {
     throw new Error(`buildRuntime requires strict X.Y.Z version, got ${JSON.stringify(version)}`);
   }
   if (!outputDir || !isAbsolute(outputDir) || /^\\\\[?.]\\/.test(outputDir)) {

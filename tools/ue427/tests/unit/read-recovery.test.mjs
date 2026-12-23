@@ -305,3 +305,97 @@ test('native failed report remains intact and causes no retry', async () => {
   assertGap(result.recovery);
   assert.deepEqual(calls, ['authorize', 'check', 'status', 'query']);
 });
+
+test('published unknown outcome retains lookup identity and replayAllowed=false even at 4096-byte budget', async () => {
+  const { withRecovery } = await import('../../src/errors.mjs');
+  const project = path.resolve('Fixture.uproject');
+  const longReceipt = path.resolve('Saved', 'UE427EditorBridge', 'receipt-' + 'x'.repeat(300) + '.json');
+  const makeErr = () => {
+    const err = withRecovery(Object.assign(new Error('Editor timed out after publication: ' + 'd'.repeat(3500)), {
+      code: 'timeout', session: 'sess-unknown', diagnostic: { detail: 'z'.repeat(6000) },
+    }), { published: true, operation: 'read_blueprint_structure', requestId: 'req-unknown-4096', receiptPath: longReceipt });
+    return err;
+  };
+  for (const maxOutputBytes of [4096, 16384]) {
+    const service = createUE427Service({
+      prepareQuery,
+      policy: { authorize: () => true, assertWritable: forbidden },
+      manageBridge: async () => ({ outcome: 'checked', installed: 'current_unverified', pluginEnabled: true, editorCount: 1, conflicts: [] }),
+      editorRequest: async request => {
+        if (request.operation === 'status') return { report: { status: 'ready', build_id: BUILD_ID, session: 'sess-unknown', capabilities: [...BASE_CAPABILITIES, 'cpp_query_v1', 'property_read_v1'] } };
+        throw makeErr();
+      },
+      readReceipt: forbidden,
+    });
+    const result = await service.execute('ue427_read', { project, target: '/Game/Textures/T_Test', fields: ['SRGB'], session: 'sess-unknown', maxOutputBytes });
+    assert.ok(Buffer.byteLength(JSON.stringify(result), 'utf8') <= maxOutputBytes, `exceeded ${maxOutputBytes}`);
+    assert.equal(result.error.requestId, 'req-unknown-4096');
+    assert.equal(result.error.session, 'sess-unknown');
+    assert.equal(result.error.receiptPath, longReceipt);
+    assert.equal(result.error.recovery.outcome, 'unknown');
+    assert.equal(result.error.recovery.replayAllowed, false);
+    assert.equal(result.recovery.automaticRetry, false);
+    if (maxOutputBytes === 4096) {
+      assert.equal(result.recovery.outcome, 'unknown');
+      assert.equal(result.recovery.replayAllowed, false);
+      assert.match(result.recovery.nextAction, /ue427_lookup/);
+      assert.doesNotMatch(result.recovery.nextAction, /unchanged original arguments/i);
+    }
+  }
+});
+
+test('boundedFailure preserves explicit published+rejected outcome as failed and uncertain+unknown as unknown', async () => {
+  const { outcome } = await import('../../mcp/ue427/result.mjs');
+  const project = path.resolve('Fixture.uproject');
+  const makeService = err => createUE427Service({
+    prepareQuery,
+    policy: { authorize: () => true, assertWritable: forbidden },
+    manageBridge: async () => ({ outcome: 'checked', installed: 'current_unverified', pluginEnabled: true, editorCount: 1, conflicts: [] }),
+    editorRequest: async request => {
+      if (request.operation === 'status') return { report: { status: 'ready', build_id: BUILD_ID, session: 's', capabilities: [...BASE_CAPABILITIES, 'cpp_query_v1', 'property_read_v1'] } };
+      throw err;
+    },
+    readReceipt: forbidden,
+  });
+
+  // Explicit published + rejected + mayHaveModifiedAsset must stay 'rejected' AND preserve replayAllowed=false without re-submit advice.
+  const rejectedErr = Object.assign(new Error('Receipt rejected: ' + 'r'.repeat(5000)), {
+    code: 'operation_failed',
+    requestId: 'req-rejected-1',
+    session: 's',
+    receiptPath: path.resolve('rejected.json'),
+    recovery: {
+      publication: 'published',
+      outcome: 'rejected',
+      mayHaveModifiedAsset: true,
+      replayAllowed: false,
+      nextAction: 'Inspect the original receipt and Editor state before deciding on any new load.',
+    },
+  });
+  const rejectedRes = await makeService(rejectedErr).execute('ue427_read', { project, target: '/Game/Textures/T_Test', fields: ['SRGB'], session: 's', maxOutputBytes: 4096 });
+  assert.ok(Buffer.byteLength(JSON.stringify(rejectedRes), 'utf8') <= 4096);
+  assert.equal(rejectedRes.error.requestId, 'req-rejected-1');
+  assert.equal(rejectedRes.error.recovery.outcome, 'rejected');
+  assert.equal(rejectedRes.error.recovery.mayHaveModifiedAsset, true);
+  assert.equal(rejectedRes.error.recovery.replayAllowed, false);
+  assert.equal(rejectedRes.recovery.outcome, 'rejected');
+  assert.equal(rejectedRes.recovery.replayAllowed, false);
+  assert.doesNotMatch(rejectedRes.recovery.nextAction, /unchanged original arguments/i);
+  assert.match(rejectedRes.recovery.nextAction, /Inspect the original receipt/);
+  assert.equal(outcome(rejectedRes, 'read').category, 'failed');
+
+  // Uncertain + unknown must remain 'unknown' / MCP 'unknown' when compressed to 4096 bytes.
+  const uncertainErr = Object.assign(new Error('Publication uncertain: ' + 'u'.repeat(5000)), {
+    code: 'timeout',
+    requestId: 'req-uncertain-1',
+    session: 's',
+    receiptPath: path.resolve('uncertain.json'),
+    recovery: { publication: 'uncertain', outcome: 'unknown', mayHaveModifiedAsset: false, replayAllowed: false },
+  });
+  const uncertainRes = await makeService(uncertainErr).execute('ue427_read', { project, target: '/Game/Textures/T_Test', fields: ['SRGB'], session: 's', maxOutputBytes: 4096 });
+  assert.ok(Buffer.byteLength(JSON.stringify(uncertainRes), 'utf8') <= 4096);
+  assert.equal(uncertainRes.error.requestId, 'req-uncertain-1');
+  assert.equal(uncertainRes.error.recovery.outcome, 'unknown');
+  assert.equal(uncertainRes.recovery.outcome, 'unknown');
+  assert.equal(outcome(uncertainRes, 'read').category, 'unknown');
+});

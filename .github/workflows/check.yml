@@ -77,18 +77,41 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build unified plugin once and run out-of-tree smoke test
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           WORK=$(mktemp -d)
           OUT="$WORK/release-tree"
+          REL_WT="$WORK/release-ref"
           ARTIFACT_DIR="$RUNNER_TEMP/altair-mode-artifact"
-          trap 'rm -rf "$WORK"' EXIT
+          trap 'git worktree remove --force "$REL_WT" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
           mkdir -p "$ARTIFACT_DIR"
 
           npm run build:plugin -- --output "$OUT"
           test -f "$OUT/.agents/plugins/marketplace.json"
           test -x "$OUT/plugins/altair-mode/tools/ue427/bin/server.mjs"
           node tools/ue427/dev/verify-mcp-release.mjs "$OUT"
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            AUTH_B64=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+            git_origin() {
+              git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" "$@"
+            }
+            set +e
+            git_origin ls-remote --exit-code --heads origin refs/heads/release >/dev/null
+            LS_STATUS=$?
+            set -e
+            if [ "$LS_STATUS" -eq 0 ]; then
+              git_origin fetch origin +refs/heads/release:refs/remotes/origin/release
+              git worktree add --detach "$REL_WT" refs/remotes/origin/release
+              node scripts/check-release-version.mjs --built-dir "$OUT" --release-dir "$REL_WT" --json
+            elif [ "$LS_STATUS" -ne 2 ]; then
+              echo "Failed to query refs/heads/release during PR preflight (exit $LS_STATUS)." >&2
+              exit "$LS_STATUS"
+            fi
+          fi
 
           tar -cf "$ARTIFACT_DIR/altair-mode-release.tar" -C "$OUT" .
           (cd "$ARTIFACT_DIR" && sha256sum altair-mode-release.tar > altair-mode-release.tar.sha256)
@@ -99,8 +122,45 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  verify-release-windows:
+    needs: [build-and-smoke]
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: altair-mode-release
+          path: ${{ runner.temp }}/altair-mode-artifact
+      - name: Verify release artifact on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARTIFACT_DIR="$(cygpath -u "$RUNNER_TEMP")/altair-mode-artifact"
+          WORK=$(mktemp -d)
+          OUT="$WORK/release-tree"
+          trap 'rm -rf "$WORK"' EXIT
+          mkdir -p "$OUT"
+          tar --version
+          (cd "$ARTIFACT_DIR" && sha256sum -c altair-mode-release.tar.sha256)
+          tar -xf "$ARTIFACT_DIR/altair-mode-release.tar" -C "$OUT"
+          WIN_OUT=$(cygpath -w "$OUT")
+          node tools/ue427/dev/verify-mcp-release.mjs "$WIN_OUT"
+          ALTAIR_RELEASE_ROOT="$WIN_OUT" npm --prefix tools/ue427 run test:package
+
   release:
-    needs: [check-repo, check-ue427, build-and-smoke]
+    needs: [check-repo, check-ue427, build-and-smoke, verify-release-windows]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:

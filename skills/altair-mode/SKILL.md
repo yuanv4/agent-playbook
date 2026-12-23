@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 双模式协同（与 `/ue427` 接力）
 
-- 遇到 UE4.27 资产、蓝图、UMG、PIE、原生桥或 UBT/Cook/Shipping 打包任务时，按 [检查点与交接](procedures/checkpoint-resume.md) 保存 9 字段检查点后切入 `/ue427` 对应主剧本，完成后返回 `resume_phase` 核对原验收标准。
+- 遇到 UE4.27 资产、蓝图、UMG、PIE、原生桥或 UBT/Cook/Shipping 打包任务时，按 [检查点与交接](procedures/checkpoint-resume.md) 保存 9 字段检查点后切入 `/ue427` 对应主剧本（位于同级路径 `../ue427/SKILL.md`），完成后返回 `resume_phase` 核对原验收标准；若 `/ue427` 缺失，按本模式红线做只读/离线调查并明确标出未验证的 UE 运行项，不放宽审批与禁重放边界。
 - **禁止互相递归**：`/altair-mode` 与 `/ue427` 不得来回递归启动；进入 UE4.27 域后一律服从 `/ue427` 安全红线（冲突时取更严格规则）。
 
 ## 剧本路由
@@ -43,10 +43,10 @@ disable-model-invocation: true
 
 ## 插件内按需技能与原则索引
 
-只在命中场景时读取对应技能全文；回复中仅引用本次实际读取并改变了决策的原则。
+插件内同级技能位于本 `SKILL.md` 所在目录的同级路径 `../<name>/SKILL.md`（相对本文件）。只在命中场景时读取对应技能全文；若运行环境缺少该同级技能，则直接按本模式剧本独立完成，不放宽安全与验收红线。回复中仅引用本次实际读取并改变了决策的原则。
 
 | 类别 | 触发场景与技能 |
 | --- | --- |
-| 自动原子技能 | 开放设计决策 `grilling`；深模块与边界 `codebase-design`；领域术语/ADR/状态图 `domain-modeling`；复杂缺陷排查 `diagnosing-bugs`；文档整理 `doc-gardening`；指令精简 `doc-ablation`；技能评测 `skill-eval`；经验沉淀 `experience-capture`；工作区洁净 `file-hygiene`；运维 Compose `ops-compose` |
+| 自动原子技能 | 开放设计决策 `grilling`；深模块与边界 `codebase-design`；领域术语/ADR/状态图 `domain-modeling`；复杂缺陷排查 `diagnosing-bugs`；文档整理 `doc-gardening`；指令精简 `doc-ablation`；技能评测 `skill-eval`；经验沉淀 `experience-capture`；工作区洁净 `file-hygiene` |
 | 手动原子技能 | 性能数字核验 `benchmark-checklist`；影响面验证 `blast-radius`；对抗式审查 `interrogate`；低成本回归测试 `tdd`；技术写作与去冗余 `technical-writing`；清理 Git worktree `worktree-cleanup` |
 | 按需工程原则 | `principle-boundary-discipline`、`principle-model-the-domain`、`principle-fix-root-causes`、`principle-prove-it-works`、`principle-build-the-lever`、`principle-sequence-verifiable-units`、`principle-minimize-reader-load`、`principle-make-operations-idempotent` |

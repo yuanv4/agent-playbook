@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { queryReceipt, RECEIPT_QUERY_LIMITS } from '../../src/receipt-query.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions } from '../../src/core/index.js';
+import { createUE427Service, toolDefinitions } from '../../src/core/index.js';
 import { dataAsset, full } from '../fixtures/receipts.mjs';
 
 const args = { domain: 'data', project: dataAsset.project, asset: dataAsset.asset, session: dataAsset.session, build: dataAsset.build_id, requestId: dataAsset.request_id, receiptPath: path.resolve('data-receipt.json'), propertyName: 'Speed' };
@@ -20,7 +20,6 @@ test('public dispatcher and tool expose graph and data without live access', asy
   }).execute('ue427_read', readArgs);
   assert.equal(reads, 1);
   assert.equal(result.facts['data.asset'].properties[0].value, 1.5);
-  assert.deepEqual(JSON.parse(renderToolResult('ue427_read', readArgs, result)[0].text), JSON.parse(JSON.stringify(result)));
   assert.equal(toolDefinitions.find(definition => definition.name === 'ue427_read').effect, 'read');
   const report = { ...structuredClone(full), graphs: [{ path: '/G', guid: '1'.repeat(32), nodes: [] }], graph_count: 1, node_count: 0, pin_count: 0 };
   const graphArgs = { domain: 'graph', project: report.project, asset: report.asset, session: report.session, build: report.build_id, requestId: report.request_id, receiptPath: args.receiptPath, graphPath: '/G' };

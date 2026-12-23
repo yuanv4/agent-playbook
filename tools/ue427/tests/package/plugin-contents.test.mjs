@@ -12,9 +12,11 @@ const ueRoot = fileURLToPath(new URL('../../', import.meta.url));
 const repoRoot = resolve(ueRoot, '../..');
 const configDir = join(repoRoot, 'config', 'plugin');
 
+const compareCodeUnits = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 function listAllFiles(dir, prefix = '') {
   const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => compareCodeUnits(a.name, b.name))) {
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) out.push(...listAllFiles(full, rel));

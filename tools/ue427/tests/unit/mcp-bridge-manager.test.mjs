@@ -623,7 +623,7 @@ test('tree refuses nested junctions in owned source', async t => {
   finally { if (process.platform === 'win32') await fs.rmdir(link); else await fs.unlink(link); }
 });
 
-test('Bridge maintain enforces closeEditor refusal and routes prepare/deploy without server elicitation', async t => {
+test('Bridge maintain enforces closeEditor refusal, independent sub-operation gates, and explicit enableProject', async t => {
   const f = await fixture(t);
   const original = { EngineAssociation: '4.27', DisableEnginePluginsByDefault: true, Keep: 'untouched' };
   await f.put(f.project, original);
@@ -635,11 +635,29 @@ test('Bridge maintain enforces closeEditor refusal and routes prepare/deploy wit
     return JSON.parse(json).result;
   };
   await invoke('deploy', 'invalid', { closeEditor: true });
+  await invoke('prepare', 'invalid', { enableProject: true });
+  await invoke('prepare', 'invalid', { reopenEditor: true });
+  // Cold cache deploy must not implicitly approve prepare (zero build or disk writes).
+  const coldDeploy = await invoke('deploy', 'denied');
+  assert.equal(coldDeploy.errorCode, 'approval_denied');
   assert.equal(f.counters.builds, 0);
+  await assert.rejects(fs.stat(f.cacheRoot), { code: 'ENOENT' });
+
+  // Prepare builds isolated cache only.
   assert.equal((await invoke('prepare', 'ok')).outcome, 'prepared');
-  assert.equal((await invoke('deploy', 'ok', { reopenEditor: true })).outcome, 'deployed');
+  assert.equal(f.counters.builds, 1);
+
+  // Deploy without enableProject=true refuses modifying .uproject and leaves engine & project untouched.
+  const noEnable = await invoke('deploy', 'denied');
+  assert.equal(noEnable.errorCode, 'approval_denied');
+  await assert.rejects(fs.stat(path.join(f.engineRoot, 'Engine/Plugins/UE427EditorBridge')), { code: 'ENOENT' });
+  assert.deepEqual(JSON.parse(await fs.readFile(f.project, 'utf8')), original);
+
+  // Explicit enableProject=true + reopenEditor=true succeeds after prepare.
+  assert.equal((await invoke('deploy', 'ok', { enableProject: true, reopenEditor: true })).outcome, 'deployed');
   assert.equal(f.counters.reopens, 1);
   assert.equal(f.counters.builds, 1);
+  assert.equal(JSON.parse(await fs.readFile(f.project, 'utf8')).Plugins.find(p => p.Name === 'UE427EditorBridge').Enabled, true);
 });
 
 test('accepts Windows 8.3 short-name aliases while rejecting same-parent junctions', { skip: process.platform !== 'win32' }, async t => {

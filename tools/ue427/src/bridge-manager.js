@@ -64,11 +64,13 @@ async function extensionPluginRoots(base) {
   await visit(base);
   return roots;
 }
+const compareCodeUnits = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 async function tree(root) {
   await safePath(root);
   const files = {};
   async function visit(dir) {
-    for (const entry of (await fs.readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of (await fs.readdir(dir, { withFileTypes: true })).sort((a, b) => compareCodeUnits(a.name, b.name))) {
       const p = path.join(dir, entry.name);
       if (entry.isSymbolicLink()) fail(CODES.unsafePath, `Link refused: ${p}`);
       await safePath(p);
@@ -134,7 +136,7 @@ function maintenancePlan(state) {
     : 'Keep working. With approval, run prepare now for cache only. Defer deployment until affected Editors exit naturally and unknown processes are resolved.' };
   return { deployment: 'available', nextAction: state.cacheValid
     ? 'Cache ready. Run deploy with separate approval, then start the project Editor and verify.'
-    : 'Run prepare for cache only or deploy with approval.' };
+    : 'Run prepare for cache only, then run deploy with separate approval.' };
 }
 const defaults = {
   sourceRoot: OWNED_SOURCE,
@@ -185,9 +187,9 @@ export function createBridgeManager(overrides = {}) {
     const action = args.action ?? 'check';
     let state = { action, liveVerified: false, nextAction: 'Resolve the reported error and run check again.' };
     let unlock;
-    async function permission(reason) {
+    async function permission(reason, step) {
       abort(signal);
-      if (typeof approve !== 'function' || await approve(reason) !== true) fail(CODES.approvalDenied, 'Approval required: ' + reason);
+      if (typeof approve !== 'function' || await approve(reason, step) !== true) fail(CODES.approvalDenied, 'Approval required: ' + reason);
       abort(signal);
     }
     try {
@@ -313,7 +315,7 @@ export function createBridgeManager(overrides = {}) {
       if (action === 'deploy' && additionalCopies.length) fail(CODES.duplicatePluginConflict, `Competing additional plugin copies exist: ${additionalCopies.join(', ')}. Manually inspect and relocate duplicates before retrying; no copies were changed.`);
       if (action === 'deploy' && state.editorScope.blocking) fail(CODES.editorBusy, 'Deployment deferred: affected or unidentified Editor processes are running.');
       if (!validated) {
-        await permission(`Prepare native bridge: write isolated cache under ${cacheRoot} and run Unreal BuildPlugin using ${engineRoot}. Cancellation waits for UAT to exit; no force kill.`);
+        await permission(`Prepare native bridge: write isolated cache under ${cacheRoot} and run Unreal BuildPlugin using ${engineRoot}. Cancellation waits for UAT to exit; no force kill.`, 'prepare');
         await safePath(cacheRoot);
         await fs.mkdir(cacheRoot, { recursive: true });
         const work = path.join(cacheRoot, 'build-' + randomUUID());
@@ -369,8 +371,8 @@ export function createBridgeManager(overrides = {}) {
       if (action === 'prepare') return { ...state, outcome: 'prepared', ...maintenancePlan(state) };
       const backupRoot = path.join(engineRoot, 'DSHBridgeBackups');
       const enableProjectOverride = !state.pluginEnabled;
-      await permission(`Deploy shared engine-level ${NAME} to ${plugin}, affecting ALL projects using this engine; preserve any prior engine plugin and project file outside Plugins in ${backupRoot}.`);
-      if (enableProjectOverride) await permission(`Enable ${NAME} for ${project} by writing an explicit project override, preserving all other project keys and backing up the original project file. This separately approved override is required because engine plugins are disabled by default or explicitly disabled here.`);
+      await permission(`Deploy shared engine-level ${NAME} to ${plugin}, affecting ALL projects using this engine; preserve any prior engine plugin and project file outside Plugins in ${backupRoot}.`, 'deploy');
+      if (enableProjectOverride) await permission(`Enable ${NAME} for ${project} by writing an explicit project override, preserving all other project keys and backing up the original project file. This separately approved override is required because engine plugins are disabled by default or explicitly disabled here.`, 'enable_project');
       await safePath(project);
       await safePath(plugin);
       await safePath(projectPlugin);
@@ -426,7 +428,7 @@ export function createBridgeManager(overrides = {}) {
       state = { ...state, outcome: 'deployed', installed: 'cache_verified', pluginEnabled: true, nextAction: 'Open the project and run editor status for a live handshake. Disk verification is not live verification.' };
       if (args.reopenEditor) {
         try {
-          await permission(`Launch ${path.join(engineRoot, 'Engine/Binaries/Win64/UE4Editor.exe')} with project ${project}; this does not verify the live bridge.`);
+          await permission(`Launch ${path.join(engineRoot, 'Engine/Binaries/Win64/UE4Editor.exe')} with project ${project}; this does not verify the live bridge.`, 'reopen');
           if (await probeEditors()) fail(CODES.editorBusy, 'An affected or unidentified Editor is running; refusing automatic reopen');
           abort(signal);
           await ops.reopen({ engineRoot, project });

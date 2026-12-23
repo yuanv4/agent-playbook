@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { createUE427Service, editSchemaLookup, planRead, renderToolResult, toolDefinitions } from '../../src/core/index.js';
+import { createUE427Service, editSchemaLookup, planRead, toolDefinitions } from '../../src/core/index.js';
 import { BUNDLED_BUILD_ID } from '../../src/bridge-compatibility.js';
 import { CODES } from '../../src/errors.mjs';
 import { createRequest, publicRequest } from '../../src/request.mjs';
@@ -20,13 +20,13 @@ function createTestPolicy(ctx, exec) {
       }
       return true;
     },
-    async authorize({ toolName, reason, displayReason, denial, effects, viewOnly = false, signal }) {
+    async authorize({ opId, toolName, reason, denial, effects, viewOnly = false, signal }) {
       if (signal?.aborted) throw Object.assign(new Error('UE4.27 bridge operation cancelled'), { code: CODES.cancelled });
       if (preset === 'read-only' && !viewOnly) {
         throw Object.assign(new Error('Asset loading and bridge maintenance are unavailable in the read-only preset.'), { code: CODES.approvalDenied });
       }
       if (preset !== 'danger-full-access' && preset !== 'auto') {
-        const decision = await ctx.approval.request({ agent, toolName, callId, signal, reason, effects, displayReason: displayReason ?? { en: reason, zh: reason } });
+        const decision = await ctx.approval.request({ agent, opId, toolName, callId, signal, reason, effects, viewOnly });
         if (decision !== 'allowed-once') {
           throw Object.assign(new Error(`${denial}: ${decision}`), { code: CODES.approvalDenied });
         }
@@ -93,7 +93,7 @@ export function mount(outcome = 'allowed-once', dependencies, preset) {
   for (const definition of toolDefinitions) {
     ctx.effect(() => ctx.tools.register({
       ...definition,
-      output: { ...definition.output, render: (args, value) => renderToolResult(definition.name, args, value) },
+      output: { ...definition.output, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
       async execute(args, exec) {
         const service = createUE427Service({
           editorRequest: dependencies?.editorRequest,
@@ -133,7 +133,7 @@ export function tool(mounted, name) {
   if (LEGACY_INTERNAL_TOOLS.has(name) && mounted._ctx) {
     return {
       name,
-      output: { render: (args, value) => renderToolResult(name, args, value) },
+      output: { render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
       async execute(args, exec) {
         if (name === 'ue427_editor_edit_schema') return editSchemaLookup(args);
         const service = createUE427Service({

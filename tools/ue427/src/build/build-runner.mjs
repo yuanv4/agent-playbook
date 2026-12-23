@@ -167,7 +167,7 @@ export async function discoverTargets(projectPath) {
     const typeMatch = /TargetType\.([A-Za-z]+)/.exec(content);
     targets.push({ name, type: typeMatch ? typeMatch[1] : (name.endsWith('Editor') ? 'Editor' : 'Game') });
   }
-  return targets.sort((a, b) => a.name.localeCompare(b.name));
+  return targets.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 async function defaultRegistryEngine(association) {

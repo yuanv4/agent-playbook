@@ -12,7 +12,6 @@ const walkMd = dir => readdirSync(dir, { recursive: true })
 
 const documents = [
   join(root, 'AGENTS.md'),
-  join(root, 'README.md'),
   join(root, 'config/plugin/README.md'),
   ...walkMd(join(root, 'tools/ue427/docs')),
   ...walkMd(join(root, 'tools/ue427/scripts')),

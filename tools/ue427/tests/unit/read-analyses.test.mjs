@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { createUE427Service, renderToolResult } from '../../src/core/index.js';
+import { createUE427Service } from '../../src/core/index.js';
 import { READ_ANALYSES, validateAnalysisSelection } from '../../src/read-analyses.mjs';
 import { contents, readArguments } from '../../src/reading/registry.mjs';
 import { dataAsset, dataTable, full, materialInstance, material, niagaraSystem } from '../fixtures/receipts.mjs';
@@ -84,7 +84,7 @@ test('analysis reads typed source identity once and preserves the existing conse
   const raw = result.facts[args.content];
   const { indexDataAssetFields } = await import('../../src/reading/recipes/offline/data-asset-field-index.mjs');
   assert.deepEqual(raw, indexDataAssetFields({ text: JSON.stringify(dataAsset), project: source.project, session: source.session, asset: source.asset, build: source.build, requestId: source.requestId, maxInputBytes: 67108864, maxFields: 4096 }));
-  assert.ok(Buffer.byteLength(renderToolResult('ue427_read', args, result)[0].text, 'utf8') <= 16384);
+  assert.ok(Buffer.byteLength(JSON.stringify(result), 'utf8') <= 16384);
 });
 
 test('multi-source analysis validates each expected identity and preserves parent-chain unknowns', async () => {

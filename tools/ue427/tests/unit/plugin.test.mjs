@@ -71,7 +71,8 @@ test('status tool approves once, performs one handshake, and returns the ready r
   });
   const result = await tool(mounted, 'ue427_bridge').execute({ project: 'C:/Test.uproject', action: 'status' }, { agent: { id: 'test' } });
   assert.equal(mounted.requests.length, 1);
-  assert.equal(mounted.requests[0].toolName, 'ue427_editor_status');
+  assert.equal(mounted.requests[0].toolName, 'ue427_bridge');
+  assert.equal(mounted.requests[0].opId, 'bridge.status');
   assert.match(mounted.requests[0].reason, /C:\/Test\.uproject/);
   assert.deepEqual(calls, ['manager:check', 'editor:status']);
   assert.equal(result.report.status, 'ready');

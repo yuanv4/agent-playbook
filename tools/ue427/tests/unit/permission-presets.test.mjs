@@ -12,7 +12,7 @@ function fixture(preset, { healthy = true, outcome = 'rejected' } = {}) {
     async manageBridge({ action }, { approve }) {
       calls.push(action);
       if (action === 'check') return { outcome: 'checked', installed: healthy ? 'cache_verified' : 'missing', pluginEnabled: healthy, editorCount: healthy ? 1 : 0, conflicts: [] };
-      await approve(action);
+      await approve(action, action);
       return { outcome: action === 'prepare' ? 'prepared' : 'deployed', editorCount: 0 };
     },
     async editorRequest(request) {
@@ -50,16 +50,18 @@ for (const [content, operation] of [['blueprint', 'inspect'], ['niagara.structur
 test('status approval does not claim asset loading', async () => {
   const f = fixture('read-only', { outcome: 'allowed-once' });
   await f.run('bridge', { project, action: 'status' });
-  assert.match(f.requests[0].displayReason.en, /Read the Editor bridge status/);
-  assert.doesNotMatch(f.requests[0].displayReason.en, /load/i);
-  assert.match(f.requests[0].displayReason.en, /Write local bridge communication files.*checks the bridge but never automatically prepares or deploys/);
-  assert.match(f.requests[0].displayReason.zh, /写入本地桥接通信文件.*会检查桥接.*绝不会自动准备或部署/);
-  assert.doesNotMatch(f.requests[0].displayReason.en, /Asset:/);
-  assert.doesNotMatch(f.requests[0].displayReason.zh, /资产：/);
+  assert.equal(f.requests[0].opId, 'bridge.status');
+  assert.equal(f.requests[0].viewOnly, true);
+  assert.match(f.requests[0].reason, /Read UE4\.27 status/);
+  assert.doesNotMatch(f.requests[0].reason, /load/i);
+  assert.match(f.requests[0].reason, /never automatically prepare or deploy/);
+  assert.doesNotMatch(f.requests[0].reason, /Asset:/);
   const writable = fixture('workspace-write', { outcome: 'allowed-once' });
   await writable.run('bridge', { project, action: 'status' });
-  assert.match(writable.requests[0].displayReason.en, /Write local bridge communication files.*checks the bridge but never automatically prepares or deploys/);
-  assert.match(writable.requests[0].displayReason.zh, /写入本地桥接通信文件.*会检查桥接.*绝不会自动准备或部署/);
+  assert.equal(writable.requests[0].opId, 'bridge.status');
+  assert.equal(writable.requests[0].viewOnly, true);
+  assert.match(writable.requests[0].reason, /Read UE4\.27 status/);
+  assert.match(writable.requests[0].reason, /never automatically prepare or deploy/);
 });
 
 test('workspace write honors the explicit approval decision', async () => {

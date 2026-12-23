@@ -63,10 +63,21 @@ test('built plugin runtime passes isolated out-of-tree G3/G5 smoke and live simu
   writeFileSync(join(engineRoot, 'Engine', 'Build', 'Build.version'), JSON.stringify({ MajorVersion: 4, MinorVersion: 27, PatchVersion: 2 }));
 
   const operations = [];
-  const capabilities = [...BASE_CAPABILITIES, OPERATION_CAPABILITIES.exec_python];
+  // Minimal valid 1x1 transparent PNG (67 bytes, >= 24 bytes wire minimum).
+  const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const capabilities = [...BASE_CAPABILITIES, OPERATION_CAPABILITIES.exec_python, OPERATION_CAPABILITIES.inspect_runtime];
   await installTransport(t, project, 'example', req => {
     operations.push(req.operation);
     if (req.operation === 'status') return { status: 'ready', build_id: BUILD_ID, capabilities };
+    if (req.operation === 'inspect_runtime' && req.runtime?.action === 'screenshot') {
+      writeFileSync(req.runtime.output_path, pngBytes);
+      return {
+        status: 'ok', build_id: BUILD_ID, capabilities,
+        action: 'screenshot', compiled_by_request: false, loaded_by_request: false, pie_started_by_request: false,
+        wrote_file: true, output_path: req.runtime.output_path, captured_target: 'editor', capture_source: 'slate_viewport',
+        width: 1, height: 1, bytes: pngBytes.length, format: 'png',
+      };
+    }
     return {
       status: 'ok', build_id: BUILD_ID, capabilities, executed: true, succeeded: true,
       execution_mode: 'execute_statement', undo_group_used: true, command_result: '',
@@ -156,7 +167,19 @@ test('built plugin runtime passes isolated out-of-tree G3/G5 smoke and live simu
   const python = { project, session: 'example', code: 'pass' };
   const approved = await invoke('ue427_python', python);
   assert.equal(approved.result.report.succeeded, true);
-  assert.deepEqual(operations, ['status', 'status', 'exec_python']);
+  const shotPathDefault = join(dirname(project), 'shot-default.png');
+  const shotDefault = await client.callTool({ name: 'ue427_screenshot', arguments: { project, session: 'example', output_path: shotPathDefault } });
+  assert.equal(shotDefault.isError, false, shotDefault.content[0].text);
+  assert.equal(shotDefault.content.length, 1);
+  assert.equal(shotDefault.content[0].type, 'text');
+  const shotPathInline = join(dirname(project), 'shot-inline.png');
+  const shotInline = await client.callTool({ name: 'ue427_screenshot', arguments: { project, session: 'example', output_path: shotPathInline, inlineImage: true } });
+  assert.equal(shotInline.isError, false, shotInline.content[0].text);
+  assert.equal(shotInline.content.length, 2);
+  assert.equal(shotInline.content[1].type, 'image');
+  assert.equal(shotInline.content[1].mimeType, 'image/png');
+  assert.equal(shotInline.content[1].data, pngBytes.toString('base64'));
+  assert.deepEqual(operations, ['status', 'status', 'exec_python', 'status', 'inspect_runtime', 'status', 'inspect_runtime']);
   await client.ping();
 
   // Startup rejects junction, file, UNC, and drive-less UE427_ROOT values.

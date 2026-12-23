@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { validateBuiltinPlaybooks } from '../skills/ue427/scripts/check-playbooks.mjs';
 import { repoRoot as root } from './build-paths.mjs';
@@ -64,7 +64,7 @@ for (const mdFile of mdFiles) {
   check(!/ConvertFrom-Json|JSON\.parse\(await readFile/.test(text), `${rel}: contains forbidden raw receipt parsing anti-pattern`);
 }
 
-// 4. Full directory discovery under skills/, bidirectional README index parity, playbook integrity, and invocation policy.
+// 4. Full directory discovery under skills/, bidirectional skills/AGENTS.md index parity, playbook integrity, and invocation policy.
 let discovered = [];
 try {
   discovered = discoverSkills(['skills'], root);
@@ -72,10 +72,14 @@ try {
   errors.push(error.message);
 }
 const discoveredNames = discovered.map(entry => entry.name);
-const readmeIndexedNames = extractReadmeIndexedSkills(readFileSync(join(root, 'skills/README.md'), 'utf8'));
+const skillsIndexPath = join(root, 'skills/AGENTS.md');
+check(existsSync(skillsIndexPath), 'skills/AGENTS.md is missing');
+const readmeIndexedNames = existsSync(skillsIndexPath)
+  ? extractReadmeIndexedSkills(readFileSync(skillsIndexPath, 'utf8'))
+  : [];
 check(
   JSON.stringify(readmeIndexedNames) === JSON.stringify(discoveredNames),
-  `skills/README.md index mismatch with skills/ directory (dir: ${discoveredNames.join(', ')}; readme: ${readmeIndexedNames.join(', ')})`
+  `skills/AGENTS.md index mismatch with skills/ directory (dir: ${discoveredNames.join(', ')}; index: ${readmeIndexedNames.join(', ')})`
 );
 
 try {
@@ -89,9 +93,6 @@ const retiredModeRef = /\b(?:poteto-mode|grill-me)\b/;
 for (const path of walk(join(root, 'skills'), () => true)) {
   const rel = relative(root, path).replaceAll('\\', '/');
   if (rel.includes('/evals/')) continue;
-  if (/^skills\/[^/]+\/(playbooks|procedures)\/.*\.md$/.test(rel)) {
-    check(statSync(path).size <= 8192, `${rel}: exceeds 8192 bytes`);
-  }
   const source = readFileSync(path, 'utf8');
   if (/^skills\/[^/]+\/playbooks\/.*\.md$/.test(rel)) {
     check(!/`\.\.\/[a-z0-9-]+\/SKILL\.md`/.test(source), `${rel}: playbook must not hardcode one-level ../<name>/SKILL.md sibling path`);
@@ -104,8 +105,6 @@ for (const path of walk(join(root, 'skills'), () => true)) {
 
 for (const entry of discovered) {
   const rel = entry.skillFile;
-  const bytes = statSync(entry.dir + sep + 'SKILL.md').size;
-  check(bytes <= 8192, `${rel}: exceeds 8192 byte conciseness cap (${bytes} bytes)`);
   const text = readFileSync(entry.dir + sep + 'SKILL.md', 'utf8');
   const parsed = parseSkillMarkdown(text);
   check(Boolean(parsed), `${rel}: invalid skill, metadata or invocation policy`);

@@ -9,7 +9,10 @@ const PLUGIN_MANIFEST_REL = join('plugins', 'altair-mode', 'plugin.json');
 
 export function parseStrictSemver(version) {
   if (typeof version !== 'string' || !STRICT_SEMVER_RE.test(version)) return null;
-  return version.split('.').map(Number);
+  const rawParts = version.split('.');
+  const parsed = rawParts.map(Number);
+  if (parsed.some((n, i) => !Number.isSafeInteger(n) || String(n) !== rawParts[i])) return null;
+  return parsed;
 }
 
 export function compareSemver(a, b) {
@@ -79,7 +82,64 @@ function diffTreeFiles(builtFiles, releaseFiles) {
   return changed;
 }
 
-export function evaluateReleaseVersion({ builtDir, releaseDir } = {}) {
+function hasReleaseEntries(dir) {
+  for (const name of readdirSync(dir)) {
+    if (!IGNORED_ROOT_ENTRIES.has(name)) return true;
+  }
+  return false;
+}
+
+function isRealFile(filePath) {
+  try {
+    const st = lstatSync(filePath);
+    return !st.isSymbolicLink() && st.isFile();
+  } catch {
+    return false;
+  }
+}
+
+function isRealDir(dirPath) {
+  try {
+    const st = lstatSync(dirPath);
+    return !st.isSymbolicLink() && st.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+const EXPECTED_PLUGIN_NAME = 'altair-mode';
+const LEGACY_FLAT_PACKAGE_NAMES = new Set(['playbook-ue427-mcp', 'agent-playbook', 'altair-mode']);
+
+function matchesLegacyMigration(releaseDir, legacyName) {
+  if (typeof legacyName !== 'string' || !legacyName) return false;
+  if (legacyName === 'legacy-flat') {
+    const pkgPath = join(releaseDir, 'package.json');
+    if (!isRealFile(pkgPath) || !isRealDir(join(releaseDir, 'skills'))) return false;
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+      return Boolean(pkg && typeof pkg === 'object' && !Array.isArray(pkg)
+        && LEGACY_FLAT_PACKAGE_NAMES.has(pkg.name)
+        && parseStrictSemver(pkg.version) !== null);
+    } catch {
+      return false;
+    }
+  }
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(legacyName)) return false;
+  const pluginsDir = join(releaseDir, 'plugins');
+  const legacyDir = join(pluginsDir, legacyName);
+  const manifestPath = join(legacyDir, 'plugin.json');
+  if (!isRealDir(pluginsDir) || !isRealDir(legacyDir) || !isRealFile(manifestPath)) return false;
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    return Boolean(manifest && typeof manifest === 'object' && !Array.isArray(manifest)
+      && manifest.name === legacyName
+      && parseStrictSemver(manifest.version) !== null);
+  } catch {
+    return false;
+  }
+}
+
+export function evaluateReleaseVersion({ builtDir, releaseDir, allowMigrationFrom } = {}) {
   if (!builtDir) {
     throw new Error('builtDir is required');
   }
@@ -89,6 +149,9 @@ export function evaluateReleaseVersion({ builtDir, releaseDir } = {}) {
     throw new Error(`Missing built plugin manifest: ${builtPluginPath}`);
   }
   const builtManifest = JSON.parse(readFileSync(builtPluginPath, 'utf8'));
+  if (builtManifest?.name !== EXPECTED_PLUGIN_NAME) {
+    throw new Error(`Built plugin.json name must be ${JSON.stringify(EXPECTED_PLUGIN_NAME)}, got ${JSON.stringify(builtManifest?.name)}`);
+  }
   const builtVersion = builtManifest?.version;
   if (!parseStrictSemver(builtVersion)) {
     throw new Error(`Built plugin.json version must be strict X.Y.Z semver, got ${JSON.stringify(builtVersion)}`);
@@ -96,8 +159,8 @@ export function evaluateReleaseVersion({ builtDir, releaseDir } = {}) {
 
   const { digest: builtDigest, files: builtFiles } = computeReleaseTreeDigest(resolvedBuilt);
 
-  const releasePluginPath = releaseDir ? join(resolve(releaseDir), PLUGIN_MANIFEST_REL) : null;
-  if (!releaseDir || !existsSync(resolve(releaseDir)) || !existsSync(releasePluginPath)) {
+  const resolvedRelease = releaseDir ? resolve(releaseDir) : null;
+  if (!resolvedRelease || !existsSync(resolvedRelease) || !hasReleaseEntries(resolvedRelease)) {
     return {
       ok: true,
       decision: 'publish',
@@ -110,10 +173,40 @@ export function evaluateReleaseVersion({ builtDir, releaseDir } = {}) {
     };
   }
 
+  const releasePluginPath = join(resolvedRelease, PLUGIN_MANIFEST_REL);
+  if (!existsSync(releasePluginPath)) {
+    if (allowMigrationFrom && matchesLegacyMigration(resolvedRelease, allowMigrationFrom)) {
+      return {
+        ok: true,
+        decision: 'publish',
+        reason: 'explicit_migration',
+        builtVersion,
+        releaseVersion: null,
+        builtDigest,
+        releaseDigest: null,
+        changedFiles: [],
+      };
+    }
+    return {
+      ok: false,
+      decision: 'reject_invalid_release',
+      reason: 'missing_release_manifest',
+      builtVersion,
+      releaseVersion: null,
+      builtDigest,
+      releaseDigest: null,
+      changedFiles: [],
+    };
+  }
+
   let releaseVersion = null;
   try {
+    if (!isRealFile(releasePluginPath)) throw new Error('release plugin manifest must be a regular file');
     const releaseManifest = JSON.parse(readFileSync(releasePluginPath, 'utf8'));
-    releaseVersion = releaseManifest?.version ?? null;
+    if (!releaseManifest || typeof releaseManifest !== 'object' || Array.isArray(releaseManifest) || releaseManifest.name !== EXPECTED_PLUGIN_NAME) {
+      throw new Error('release plugin manifest name mismatch');
+    }
+    releaseVersion = releaseManifest.version ?? null;
   } catch {
     return {
       ok: false,
@@ -195,6 +288,7 @@ export function evaluateReleaseVersion({ builtDir, releaseDir } = {}) {
 function parseCliArgs(argv) {
   let builtDir;
   let releaseDir;
+  let allowMigrationFrom;
   let json = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -204,6 +298,9 @@ function parseCliArgs(argv) {
     } else if (arg === '--release-dir') {
       if (!argv[i + 1]) throw new Error('Missing path after --release-dir');
       releaseDir = argv[++i];
+    } else if (arg === '--allow-migration-from') {
+      if (!argv[i + 1]) throw new Error('Missing legacy source after --allow-migration-from');
+      allowMigrationFrom = argv[++i];
     } else if (arg === '--json') {
       json = true;
     } else {
@@ -211,9 +308,9 @@ function parseCliArgs(argv) {
     }
   }
   if (!builtDir) {
-    throw new Error('Usage: node scripts/check-release-version.mjs --built-dir <dir> [--release-dir <dir>] [--json]');
+    throw new Error('Usage: node scripts/check-release-version.mjs --built-dir <dir> [--release-dir <dir>] [--allow-migration-from <legacy>] [--json]');
   }
-  return { builtDir, releaseDir, json };
+  return { builtDir, releaseDir, allowMigrationFrom, json };
 }
 
 function formatFailure(result) {
@@ -231,6 +328,9 @@ function formatFailure(result) {
   }
   if (result.decision === 'reject_downgrade') {
     return `Release rejected: built version ${result.builtVersion} is lower than existing release version ${result.releaseVersion}.`;
+  }
+  if (result.reason === 'missing_release_manifest') {
+    return `Release rejected (${result.decision}): existing non-empty release directory is missing ${PLUGIN_MANIFEST_REL}. Pass --allow-migration-from <legacy> only for an explicit layout or plugin rename migration.`;
   }
   return `Release rejected (${result.decision}): existing release manifest is invalid (version=${JSON.stringify(result.releaseVersion)}).`;
 }

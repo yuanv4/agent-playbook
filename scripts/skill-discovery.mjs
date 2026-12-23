@@ -2,6 +2,10 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { repoRoot } from './build-paths.mjs';
 
+export function compareCodeUnits(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function isSkillName(name) {
   return typeof name === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);
 }
@@ -160,7 +164,7 @@ export function discoverSkills(roots = ['skills'], baseDir = repoRoot) {
     if (!existsSync(rootDir)) continue;
     const children = readdirSync(rootDir, { withFileTypes: true })
       .filter(entry => entry.isDirectory() || entry.isSymbolicLink())
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => compareCodeUnits(a.name, b.name));
     for (const child of children) {
       if (!isSkillName(child.name)) {
         throw new Error(`Invalid skill directory name in ${root}/: ${child.name}`);
@@ -186,7 +190,7 @@ export function discoverSkills(roots = ['skills'], baseDir = repoRoot) {
       });
     }
   }
-  return entries.sort((a, b) => a.name.localeCompare(b.name));
+  return entries.sort((a, b) => compareCodeUnits(a.name, b.name));
 }
 
 export function extractReadmeIndexedSkills(readmeText) {
@@ -194,5 +198,5 @@ export function extractReadmeIndexedSkills(readmeText) {
   for (const match of readmeText.matchAll(/\[`([a-z0-9]+(?:-[a-z0-9]+)*)`\]\(\1\/SKILL\.md\)/g)) {
     names.add(match[1]);
   }
-  return [...names].sort((a, b) => a.localeCompare(b));
+  return [...names].sort(compareCodeUnits);
 }

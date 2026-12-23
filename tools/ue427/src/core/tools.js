@@ -1,6 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
 import { readToolDefinition, readParameters } from '../reading/registry.mjs';
-import { summarize } from '../presentation.mjs';
 import { INVENTORY_LIMITS } from '../asset-inventory.mjs';
 import { batchParameters } from '../edit-catalog.mjs';
 import { runtimeInspectSchema } from '../runtime-inspect.mjs';
@@ -13,36 +11,6 @@ const reportOutput = {
   schema: { type: 'object', properties: { report: { type: 'object', additionalProperties: true }, receiptPath: { type: 'string' }, elapsedMs: { type: 'number' } }, required: ['report', 'receiptPath', 'elapsedMs'], additionalProperties: false },
 };
 const jsonOutput = { schema: { type: 'object', additionalProperties: true } };
-
-export function summaryHint(toolName, args) {
-  if (toolName === 'ue427_bridge' && (args?.action === 'status' || args?.action === 'preflight')) return { operation: 'status', view: 'full' };
-  if (toolName === 'ue427_editor_status' || toolName === 'ue427_runtime_preflight') return { operation: 'status', view: 'full' };
-
-  return { operation: 'inspect', view: args?.view ?? 'full' };
-}
-
-export function renderToolResult(toolName, args, value) {
-  if (toolName === 'ue427_bridge' && (args?.action === 'status' || args?.action === 'preflight')) {
-    return [{ type: 'text', text: summarize(value, summaryHint(toolName, args)) }];
-  }
-  if (toolName === 'ue427_inspect_runtime' && args?.action === 'screenshot') {
-    const parts = [{ type: 'text', text: JSON.stringify(value) }];
-    const imgPath = value?.report?.output_path;
-    if (value?.report?.status === 'ok' && typeof imgPath === 'string' && existsSync(imgPath)) {
-      try {
-        const st = statSync(imgPath);
-        if (st.isFile() && st.size > 0 && st.size <= 8 * 1024 * 1024) {
-          parts.push({ type: 'image', mimeType: 'image/png', data: readFileSync(imgPath).toString('base64') });
-        }
-      } catch {}
-    }
-    return parts;
-  }
-  if (toolName === 'ue427_search' || toolName === 'ue427_read' || toolName === 'ue427_inspect_runtime' || toolName === 'ue427_edit' || toolName === 'ue427_play' || toolName === 'ue427_python' || toolName === 'ue427_bridge' || toolName === 'ue427_build' || toolName === 'ue427_data_batch' || toolName === 'ue427_data_inspect' || toolName === 'ue427_material_inspect' || toolName === 'ue427_material_batch' || toolName === 'ue427_actor_batch' || toolName === 'ue427_asset_inventory' || toolName === 'ue427_editor_edit_draft' || toolName === 'ue427_editor_edit_schema' || toolName === 'ue427_bridge_manage') {
-    return [{ type: 'text', text: JSON.stringify(value) }];
-  }
-  return [{ type: 'text', text: summarize(value, summaryHint(toolName, args)) }];
-}
 
 export const rawToolDefinitions = [
   {

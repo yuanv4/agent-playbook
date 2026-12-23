@@ -205,3 +205,18 @@ test('Invalid or relative manifest path in no-root mode emits uniform query_arti
   const body = JSON.parse(res.json);
   assert.equal(body.code, 'query_artifact_mismatch');
 });
+
+test('ue427_search action=assets forwards limit 1..100 while action=inventory rejects limit', async t => {
+  const { invoke, dir, deps } = fixture(t, { ipc: true });
+  const received = [];
+  const original = deps.editorRequest;
+  deps.editorRequest = req => {
+    if (req.operation === 'search_assets') received.push(req.limit);
+    return original(req);
+  };
+  await invoke('ue427_search', { action: 'assets', session: 's', packagePath: '/Game', limit: 10 }, 'ok');
+  assert.deepEqual(received, [10]);
+  await invoke('ue427_search', { action: 'assets', session: 's', packagePath: '/Game', limit: 0 }, 'invalid');
+  await invoke('ue427_search', { action: 'assets', session: 's', packagePath: '/Game', limit: 101 }, 'invalid');
+  await invoke('ue427_search', { action: 'inventory', roots: [{ directory: dir, mountPath: '/Game' }], limit: 10 }, 'invalid');
+});

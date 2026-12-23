@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mount } from '../fixtures/support.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions, planRead } from '../../src/core/index.js';
+import { createUE427Service, toolDefinitions, planRead } from '../../src/core/index.js';
 import { readArguments, readCatalog, recipes } from '../../src/reading/registry.mjs';
 import { BUILD_ID, HISTORICAL_BUILD_ID, BASE_CAPABILITIES, contractFor } from '../../src/contract/wire.mjs';
 import { full, defaults, dataAsset, dataTable, material, niagaraSystem } from '../fixtures/receipts.mjs';
@@ -47,7 +47,7 @@ function mounted(dependencies, reportText) {
   return { definition: m.definitions.find(d => d.name === 'ue427_read'), definitions: m.definitions, approvals: m.requests };
 }
 
-test('registers converged 7 logical tools and omits legacy tool names', () => {
+test('registers converged 8 logical tools and omits legacy tool names', () => {
   const names = toolDefinitions.map(d => d.name);
   for (const old of ['ue427_editor_inspect', 'ue427_niagara_inspect', 'ue427_widget_query', 'ue427_receipt_query', 'ue427_registry_cached_subpaths', 'ue427_registry_discover', 'ue427_editor_status', 'ue427_editor_edit', 'ue427_bridge_manage', 'ue427_asset_inventory']) assert.ok(!names.includes(old));
   assert.deepEqual(names, ['ue427_search', 'ue427_read', 'ue427_inspect_runtime', 'ue427_edit', 'ue427_play', 'ue427_python', 'ue427_bridge', 'ue427_build']);
@@ -91,7 +91,8 @@ test('properties compile the generic wire and expose typed false, zero and exact
   assert.deepEqual({ ...request.parameters.target }, { kind: 'object' }); assert.deepEqual({ ...request.parameters.readBudget }, budget);
   assert.deepEqual(calls.map(c => c[0] === 'manager' ? c[1].action : c[0] === 'editor' ? c[1].operation : c[0]), ['authorize', 'check', 'status', 'query']);
   assert.equal(result.observation.dirty, false);
-  assert.equal(JSON.parse(renderToolResult('ue427_read', args, result)[0].text).facts.properties.fields[0].value, false);
+  assert.equal(result.source.requestId, 'property-test');
+  assert.equal(result.output.complete, true);
 });
 
 test('registered adapter executes resident property discovery and direct read with the same policy path', async () => {

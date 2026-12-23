@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { queryWidgetReceipt, WIDGET_QUERY_LIMITS } from '../../src/widget-query.mjs';
-import { createUE427Service, renderToolResult, toolDefinitions } from '../../src/core/index.js';
+import { createUE427Service, toolDefinitions } from '../../src/core/index.js';
 import { HISTORICAL_BUILD_ID } from '../../src/contract/wire.mjs';
 import { full } from '../fixtures/receipts.mjs';
 
@@ -99,7 +99,7 @@ test('core exposes the offline query and model rendering without Editor or maint
   const result = await service.execute('ue427_read', readArgs);
   assert.equal(read.file, args.receiptPath);
   assert.equal(read.options.maxInputBytes, WIDGET_QUERY_LIMITS.maxInputBytes);
-  assert.equal(JSON.parse(renderToolResult('ue427_read', readArgs, result)[0].text).facts['widget.tree'].selection.selectedFacts.stored_is_enabled.value, false);
+  assert.equal(result.facts['widget.tree'].selection.selectedFacts.stored_is_enabled.value, false);
   assert.equal(toolDefinitions.find(definition => definition.name === 'ue427_read').effect, 'read');
 });
 

@@ -4,35 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { checkModuleBoundaries } from './module-boundaries.mjs';
 import { checkUe427CppDirectory, checkUe427ModuleBoundaries } from '../src/build/ue427-static-check.mjs';
 import { BUILD_ID } from '../src/contract/wire.mjs';
+import { MCP_TOOL_ANNOTATIONS, OPERATIONS } from '../src/contract/operations.mjs';
 import { toolDefinitions } from '../src/core/index.js';
 import { contents, readCatalog, recipes } from '../src/reading/registry.mjs';
 import { toolDefinitions as mcpToolDefinitions } from '../mcp/ue427/run.mjs';
 
 const ueRoot = fileURLToPath(new URL('../', import.meta.url));
-const ann = (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) =>
-  Object.freeze({ readOnlyHint, destructiveHint, idempotentHint, openWorldHint });
-
-export const EXPECTED_MCP_TOOL_ANNOTATIONS = Object.freeze({
-  // 7 read-only / offline observation tools
-  ue427_read: ann(true, false, true, false),
-  ue427_search: ann(true, false, true, false),
-  ue427_inspect_runtime: ann(true, false, true, false),
-  ue427_bridge: ann(true, false, true, false),
-  ue427_build: ann(true, false, true, false),
-  ue427_lookup: ann(true, false, true, false),
-  ue427_performance: ann(true, false, true, false),
-  // 4 personal-use auto-allow operational tools (load / screenshot / in-memory edit / play)
-  ue427_load: ann(true, false, false, false),
-  ue427_screenshot: ann(true, false, false, false),
-  ue427_edit: ann(true, false, false, false),
-  ue427_play: ann(true, false, false, false),
-  // 5 high-impact prompt tools (save / compile / bridge maintain / native / python)
-  ue427_save: ann(false, true, false, false),
-  ue427_compile: ann(false, true, false, true),
-  ue427_bridge_maintain: ann(false, true, false, true),
-  ue427_native: ann(false, true, false, true),
-  ue427_python: ann(false, true, false, true),
-});
+export const EXPECTED_MCP_TOOL_ANNOTATIONS = MCP_TOOL_ANNOTATIONS;
 
 const SKIPPED_DIRS = new Set(['node_modules', '.git', 'dist', '.pnpm-store', 'Binaries', 'Intermediate', 'Saved']);
 
@@ -141,6 +119,96 @@ export function checkUe427Invariants() {
   check(!existsSync(join(ueRoot, 'mcp/ue427/confirmation.mjs')), 'tools/ue427/mcp/ue427/confirmation.mjs must remain removed');
   for (const file of walk(join(ueRoot, 'mcp'), p => /\.[cm]?js$/.test(p))) {
     check(!/elicitation\/create|UE427_QUERY_DIALOG/.test(readFileSync(file, 'utf8')), `${relative(ueRoot, file).replaceAll('\\', '/')}: forbidden server-side elicitation reference`);
+  }
+
+  // 4c. Operation registry integrity: layers, effects, viewOnly/annotation alignment, and core service.run dispatch parity.
+  const validLayers = new Set(['core', 'adapter', 'bridge_substep']);
+  const readEffects = new Set(['offline', 'read', 'disk', 'local_read']);
+  const sideEffects = new Set(['load', 'write_memory', 'write_disk', 'control', 'exec']);
+  const validWireOps = new Set([
+    'status', 'query', 'inspect_runtime', 'play_control', 'search_assets',
+    'read_blueprint_structure', 'read_data_structure', 'read_material_structure', 'discover_blueprint_graph',
+    'create_blueprint', 'blueprint_batch', 'data_batch', 'material_batch', 'actor_batch', 'save_packages',
+    'exec_python', 'live_coding', 'native_action',
+  ]);
+  const coreIndexSrc = readFileSync(join(ueRoot, 'src/core/index.js'), 'utf8');
+  const runBodyMatch = /async function run\([\s\S]*?\n  \}/.exec(coreIndexSrc);
+  check(Boolean(runBodyMatch), 'src/core/index.js: missing async function run()');
+  const strippedRunBody = runBodyMatch
+    ? runBodyMatch[0].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+    : '';
+  const coreRunCases = new Set([...strippedRunBody.matchAll(/case '([a-z0-9._]+)':/g)].map(m => m[1]));
+  const coveredTools = new Set();
+  for (const [opId, spec] of Object.entries(OPERATIONS)) {
+    check(spec.opId === opId, `OPERATIONS[${opId}].opId mismatch`);
+    check(mcpByName.has(spec.mcpTool), `OPERATIONS[${opId}] references unknown MCP tool ${spec.mcpTool}`);
+    check(validLayers.has(spec.layer), `OPERATIONS[${opId}] has invalid layer ${JSON.stringify(spec.layer)}`);
+    check(readEffects.has(spec.effect) || sideEffects.has(spec.effect), `OPERATIONS[${opId}] has invalid effect ${JSON.stringify(spec.effect)}`);
+    check(typeof spec.viewOnly === 'boolean', `OPERATIONS[${opId}].viewOnly must be boolean`);
+    check(spec.wireOperation === null || validWireOps.has(spec.wireOperation), `OPERATIONS[${opId}] has invalid wireOperation ${JSON.stringify(spec.wireOperation)}`);
+    const ann = EXPECTED_MCP_TOOL_ANNOTATIONS[spec.mcpTool];
+    if (ann?.readOnlyHint === true) {
+      check(spec.viewOnly === true && readEffects.has(spec.effect), `OPERATIONS[${opId}] on read-only tool ${spec.mcpTool} must be viewOnly with a read/offline effect`);
+    } else if (ann?.readOnlyHint === false) {
+      check(sideEffects.has(spec.effect), `OPERATIONS[${opId}] on side-effect tool ${spec.mcpTool} must declare a side-effect category`);
+      if (opId === 'native.query') {
+        check(spec.viewOnly === true, 'OPERATIONS[native.query] must explicitly set viewOnly: true');
+      } else {
+        check(spec.viewOnly === false, `OPERATIONS[${opId}] on side-effect tool ${spec.mcpTool} must set viewOnly: false`);
+      }
+    }
+    if (spec.layer === 'core') {
+      check(coreRunCases.has(opId), `OPERATIONS[${opId}] declares layer='core' but is missing from src/core/index.js run()`);
+    } else {
+      check(!coreRunCases.has(opId), `OPERATIONS[${opId}] declares layer='${spec.layer}' but is dispatched in src/core/index.js run()`);
+    }
+    coveredTools.add(spec.mcpTool);
+  }
+  for (const dispatched of coreRunCases) {
+    check(Object.hasOwn(OPERATIONS, dispatched) && OPERATIONS[dispatched].layer === 'core', `src/core/index.js run() dispatches unregistered or non-core opId ${dispatched}`);
+  }
+  for (const name of expectedMcpTools) {
+    check(coveredTools.has(name), `MCP tool ${name} has no registered operation in src/contract/operations.mjs`);
+  }
+
+  // 4d. Mechanical doc-parity check: required docs must exist and list each of the 16 tools exactly once with matching R/D/I/O.
+  const formatRdio = a => `${a.readOnlyHint}/${a.destructiveHint}/${a.idempotentHint}/${a.openWorldHint}`;
+  const repoRoot = resolve(ueRoot, '../..');
+  for (const docPath of [join(ueRoot, 'docs/mcp.md'), join(repoRoot, 'skills/ue427/references/mcp-guide.md')]) {
+    const relDoc = relative(repoRoot, docPath).replaceAll('\\', '/');
+    check(existsSync(docPath), `required doc missing for ToolAnnotations parity: ${relDoc}`);
+    if (!existsSync(docPath)) continue;
+    const docText = readFileSync(docPath, 'utf8');
+    const seen = new Map();
+    const rowRe = /^\|\s*`(ue427_[a-z_]+)`\s*\|\s*`((?:true|false)\/(?:true|false)\/(?:true|false)\/(?:true|false))`\s*\|/gm;
+    for (const m of docText.matchAll(rowRe)) {
+      const [, toolName, rdio] = m;
+      check(!seen.has(toolName), `${relDoc}: duplicate ToolAnnotations table row for ${toolName}`);
+      seen.set(toolName, rdio);
+      check(Object.hasOwn(EXPECTED_MCP_TOOL_ANNOTATIONS, toolName), `${relDoc}: unknown tool ${toolName} in ToolAnnotations table`);
+      if (Object.hasOwn(EXPECTED_MCP_TOOL_ANNOTATIONS, toolName)) {
+        const expectedRdio = formatRdio(EXPECTED_MCP_TOOL_ANNOTATIONS[toolName]);
+        check(rdio === expectedRdio, `${relDoc}: ToolAnnotations mismatch for ${toolName} (got ${rdio}, expected ${expectedRdio})`);
+      }
+    }
+    for (const toolName of expectedMcpTools) {
+      check(seen.has(toolName), `${relDoc}: missing ToolAnnotations table row for ${toolName}`);
+    }
+  }
+  const ueSkillPath = join(repoRoot, 'skills/ue427/SKILL.md');
+  check(existsSync(ueSkillPath), 'required doc missing for tool parity: skills/ue427/SKILL.md');
+  if (existsSync(ueSkillPath)) {
+    const ueSkillText = readFileSync(ueSkillPath, 'utf8');
+    const seenSkillTools = new Set();
+    for (const m of ueSkillText.matchAll(/^\|\s*`(ue427_[a-z_]+)`\s*\|/gm)) {
+      const toolName = m[1];
+      check(!seenSkillTools.has(toolName), `skills/ue427/SKILL.md: duplicate tool table row for ${toolName}`);
+      seenSkillTools.add(toolName);
+      check(Object.hasOwn(EXPECTED_MCP_TOOL_ANNOTATIONS, toolName), `skills/ue427/SKILL.md: unknown tool ${toolName} in tool table`);
+    }
+    for (const toolName of expectedMcpTools) {
+      check(seenSkillTools.has(toolName), `skills/ue427/SKILL.md: missing tool table row for ${toolName}`);
+    }
   }
 
   // 5. Native plugin version parity with wire BUILD_ID

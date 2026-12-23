@@ -233,3 +233,28 @@ test('tool results keep request identity even for oversized nested recovery and 
   assert.equal(body.receiptPath, 'saved');
   assert.equal(body.recovery.outcome, 'unknown');
 });
+
+test('MCP load preserves unknown category and lookup identity when published request fails under 4096-byte budget', async t => {
+  const { withRecovery } = await import('../../src/errors.mjs');
+  const { fixture } = await import('../fixtures/mcp-fixture.mjs');
+  const { invoke, project, ready, deps } = fixture(t, { ipc: true });
+  const root = 'C:/Test/Plugins/UE427EditorBridge';
+  const dll = root + '/Binaries/Win64/UE4Editor-UE427EditorBridge.dll';
+  ready.capabilities.push('runtime_identity_v1');
+  ready.runtime_identity = { unavailable: [], module_path: dll, module_manager_path: dll, plugin_root: root };
+  const original = deps.editorRequest;
+  deps.editorRequest = req => {
+    if (req.operation === 'status') return original(req);
+    throw withRecovery(Object.assign(new Error('timeout ' + 'y'.repeat(3500)), {
+      code: 'timeout', session: 's', diagnostic: { huge: 'z'.repeat(6000) },
+    }), { published: true, operation: 'read_blueprint_structure', requestId: 'req-mcp-4096', receiptPath: 'C:/Demo/Saved/r-' + 'p'.repeat(200) + '.json' });
+  };
+  const body = await invoke('ue427_load', {
+    project, session: 's', content: 'blueprint.structure', target: '/Game/BP_Test', maxOutputBytes: 4096,
+  }, 'unknown');
+  assert.equal(body.result.error.requestId, 'req-mcp-4096');
+  assert.equal(body.result.error.session, 's');
+  assert.equal(body.result.error.recovery.outcome, 'unknown');
+  assert.equal(body.result.error.recovery.replayAllowed, false);
+  assert.match(body.result.recovery.nextAction, /ue427_lookup/);
+});

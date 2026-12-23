@@ -29,16 +29,16 @@ test('all 16 MCP tools advertise explicit 4-field annotations to clients without
   assert.equal(listed.tools.length, 16);
   const readOnly = new Set([
     'ue427_read', 'ue427_search', 'ue427_inspect_runtime', 'ue427_bridge', 'ue427_build', 'ue427_lookup', 'ue427_performance',
-    'ue427_load', 'ue427_screenshot', 'ue427_edit', 'ue427_play',
   ]);
+  const nonDestructiveSideEffect = new Set(['ue427_load']);
   for (const tool of listed.tools) {
     assert.ok(tool.annotations, `${tool.name} missing annotations`);
     for (const key of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']) {
       assert.equal(typeof tool.annotations[key], 'boolean', `${tool.name}.${key}`);
     }
     assert.equal(tool.annotations.readOnlyHint, readOnly.has(tool.name), tool.name);
-    if (readOnly.has(tool.name)) assert.equal(tool.annotations.destructiveHint, false, tool.name);
-    else assert.equal(tool.annotations.destructiveHint, true, tool.name);
+    const expectedDestructive = !readOnly.has(tool.name) && !nonDestructiveSideEffect.has(tool.name);
+    assert.equal(tool.annotations.destructiveHint, expectedDestructive, tool.name);
   }
   const disc = await client.callTool({ name: 'ue427_read', arguments: { action: 'discover' } });
   assert.equal(disc.isError, false);

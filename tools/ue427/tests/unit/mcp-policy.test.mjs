@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
+import { callTool } from '../../mcp/ue427/run.mjs';
+import { MAX_INLINE_IMAGE_BYTES } from '../../mcp/ue427/result.mjs';
 import { fixture } from '../fixtures/mcp-fixture.mjs';
 
 const effects = [
@@ -272,4 +274,121 @@ test('compile blocks unsafe registry engines before running UBT', async t => {
   };
   const blocked = await invoke('ue427_compile', { skipStaticCheck: true }, 'failed');
   assert.equal(blocked.result.errorCode, 'unsafe_path');
+});
+
+test('ue427_screenshot defaults to JSON path-only and attaches verified PNG only when inlineImage is true', async t => {
+  const { project, dir, deps, ready } = fixture(t, { ipc: true });
+  const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const sent = [];
+  let behavior = 'png';
+  deps.editorRequest = req => {
+    sent.push(req);
+    if (req.operation === 'status') return { report: ready, receiptPath: 'status.json', elapsedMs: 1 };
+    const out = req.runtime.output_path;
+    if (behavior === 'png') writeFileSync(out, pngBytes);
+    else if (behavior === 'not_png') writeFileSync(out, Buffer.from('NOT_A_PNG_HEADER_PAYLOAD_LONG_ENOUGH_TO_PASS_MIN_SIZE_CHECK'));
+    else if (behavior === 'truncated_png') writeFileSync(out, Buffer.from('89504e470d0a1a0a00', 'hex'));
+    else if (behavior === 'no_idat_png') {
+      // Valid 8B sig + 25B IHDR + 12B IEND = 45 bytes, but zero IDAT chunks.
+      writeFileSync(out, Buffer.concat([pngBytes.subarray(0, 33), pngBytes.subarray(pngBytes.length - 12)]));
+    } else if (behavior === 'bad_crc_png') {
+      const corrupted = Buffer.from(pngBytes);
+      corrupted[corrupted.length - 13] ^= 0xff; // flip 1 byte in IDAT CRC without changing length
+      writeFileSync(out, corrupted);
+    } else if (behavior === 'highbit_chunk_png') {
+      // Flip bit 7 of IDAT chunk type ('I' 0x49 -> 0xC9) AND recompute valid CRC32 to verify latin1/raw-byte chunk checks.
+      const forged = Buffer.from(pngBytes);
+      const idatPos = forged.indexOf(Buffer.from('IDAT', 'latin1'));
+      const idatLen = forged.readUInt32BE(idatPos - 4);
+      forged[idatPos] = 0xc9;
+      let c = 0xffffffff;
+      for (const byte of forged.subarray(idatPos, idatPos + 4 + idatLen)) {
+        c ^= byte;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      forged.writeUInt32BE((c ^ 0xffffffff) >>> 0, idatPos + 4 + idatLen);
+      writeFileSync(out, forged);
+    } else if (behavior === 'missing_iend') writeFileSync(out, Buffer.concat([pngBytes.subarray(0, pngBytes.length - 12), Buffer.alloc(12, 0x41)]));
+    else if (behavior === 'oversized') writeFileSync(out, Buffer.concat([pngBytes, Buffer.alloc(MAX_INLINE_IMAGE_BYTES)]));
+    else if (behavior === 'size_mismatch') {
+      writeFileSync(out, pngBytes);
+      return { report: { status: 'ok', session: 's', project, request_id: 'r', output_path: out, width: 1, height: 1, bytes: pngBytes.length + 10 }, receiptPath: 'shot.json', elapsedMs: 1 };
+    } else if (behavior === 'dim_mismatch') {
+      writeFileSync(out, pngBytes);
+      return { report: { status: 'ok', session: 's', project, request_id: 'r', output_path: out, width: 99, height: 1, bytes: pngBytes.length }, receiptPath: 'shot.json', elapsedMs: 1 };
+    } else if (behavior === 'mismatch') {
+      const otherPath = join(dir, 'other.png');
+      writeFileSync(out, pngBytes);
+      writeFileSync(otherPath, pngBytes);
+      return { report: { status: 'ok', session: 's', project, request_id: 'r', output_path: otherPath, width: 1, height: 1, bytes: pngBytes.length }, receiptPath: 'shot.json', elapsedMs: 1 };
+    }
+    return { report: { status: 'ok', session: 's', project, request_id: 'r', output_path: out, width: 1, height: 1, bytes: behavior === 'png' ? pngBytes.length : undefined }, receiptPath: 'shot.json', elapsedMs: 1 };
+  };
+  const run = args => callTool('ue427_screenshot', { project, ...editor, ...args }, { root: dir, ipc: true, ...deps });
+
+  // Non-boolean inlineImage is rejected before any Editor request.
+  const bad = await run({ output_path: join(dir, 'bad.png'), inlineImage: 'yes' });
+  assert.equal(bad.category, 'invalid');
+  assert.equal(sent.length, 0);
+
+  // Default (inlineImage omitted) writes PNG but returns only the text block.
+  const defaultShot = await run({ output_path: join(dir, 'default.png') });
+  assert.equal(defaultShot.category, 'ok');
+  assert.equal(defaultShot.content.length, 1);
+  assert.equal(defaultShot.content[0].type, 'text');
+  assert.equal(JSON.parse(defaultShot.json).result.inlineImageOmitted, undefined);
+
+  // inlineImage: true strips the flag from the wire request and attaches the verified PNG block.
+  const inlineShot = await run({ output_path: join(dir, 'inline.png'), inlineImage: true });
+  assert.equal(inlineShot.category, 'ok');
+  assert.equal(inlineShot.content.length, 2);
+  assert.equal(inlineShot.content[1].type, 'image');
+  assert.equal(inlineShot.content[1].mimeType, 'image/png');
+  assert.equal(inlineShot.content[1].data, pngBytes.toString('base64'));
+  const runtimeReq = sent.filter(r => r.operation === 'inspect_runtime').at(-1);
+  assert.equal(Object.hasOwn(runtimeReq.runtime, 'inlineImage'), false);
+
+  // Soft-degradation cases keep ok=true, return only the JSON block, and explain why the image was omitted.
+  for (const [mode, expectedReason] of [
+    ['mismatch', 'path_mismatch'],
+    ['not_png', 'invalid_png'],
+    ['truncated_png', 'invalid_png'],
+    ['no_idat_png', 'invalid_png'],
+    ['bad_crc_png', 'invalid_png'],
+    ['highbit_chunk_png', 'invalid_png'],
+    ['missing_iend', 'invalid_png'],
+    ['size_mismatch', 'size_mismatch'],
+    ['dim_mismatch', 'invalid_png'],
+    ['oversized', 'image_exceeds_budget'],
+    ['missing', 'read_failed'],
+  ]) {
+    behavior = mode;
+    const degraded = await run({ output_path: join(dir, `degraded-${mode}.png`), inlineImage: true });
+    assert.equal(degraded.category, 'ok', mode);
+    assert.equal(degraded.content.length, 1, mode);
+    assert.equal(JSON.parse(degraded.json).result.inlineImageOmitted.reason, expectedReason, mode);
+  }
+});
+
+test('MCP discover enforces maxOutputBytes after projection and aligns native parameters with examples', async () => {
+  for (const maxOutputBytes of [4096, 16384, 65536]) {
+    const res = await callTool('ue427_read', { action: 'discover', maxOutputBytes });
+    assert.equal(res.category, 'ok', `discover ${maxOutputBytes}`);
+    const body = JSON.parse(res.json);
+    assert.ok(Buffer.byteLength(JSON.stringify(body.result), 'utf8') <= maxOutputBytes, `discover result exceeded ${maxOutputBytes}`);
+    if (maxOutputBytes === 65536) {
+      const nativeEntries = body.result.contents.filter(e => e.tool === 'ue427_native');
+      assert.ok(nativeEntries.length > 0);
+      for (const entry of nativeEntries) {
+        assert.equal(entry.parameters.properties.mode?.const, 'query', entry.id);
+        assert.ok(entry.parameters.required.includes('mode'), entry.id);
+        assert.equal(entry.examples[0].mode, 'query', entry.id);
+        assert.equal(Object.hasOwn(entry.parameters.properties, 'source'), false, `${entry.id} must not advertise source`);
+        assert.ok(!(entry.parameters.properties.action?.enum ?? []).includes('validate_query'), `${entry.id} must not advertise validate_query`);
+      }
+      for (const entry of body.result.contents.filter(e => e.tool === 'ue427_load')) {
+        assert.equal(Object.hasOwn(entry.parameters.properties, 'action'), false, `${entry.id} on ue427_load must not advertise action`);
+      }
+    }
+  }
 });

@@ -1,0 +1,138 @@
+[
+  {
+    "playbook": "investigation",
+    "trigger": [
+      "帮我查清楚这个仓库里的认证中间件是怎么串起来的，谁拥有 token 刷新状态",
+      "为什么当年要把这个脚本拆成两层？请查 git 历史和调用链解释来龙去脉"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "线上登录接口偶尔返回 500，这里有报错堆栈，请定位并修复",
+        "expectedPlaybook": "diagnose"
+      },
+      {
+        "prompt": "顺便帮我审查这个 PR 有没有漏掉边界条件",
+        "expectedPlaybook": "review"
+      }
+    ]
+  },
+  {
+    "playbook": "design",
+    "trigger": [
+      "我们要给插件系统引入跨宿主权限配置，有两套架构方案，请帮我权衡边界并产出设计方案",
+      "准备新增一套事件总线，模块划分和状态机都还没拍板，先帮我理清接口和取舍"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "设计方案已经定了，现在按既定接口实现并补齐单元测试",
+        "expectedPlaybook": "feature"
+      },
+      {
+        "prompt": "不改外部 API，把现有的三个重复工具函数合并掉",
+        "expectedPlaybook": "refactor"
+      }
+    ]
+  },
+  {
+    "playbook": "feature",
+    "trigger": [
+      "给 CLI 新增 --json 输出选项，并补齐参数校验和自动化测试",
+      "在现有 MCP 截图工具上扩展可选 inlineImage 开关，默认保持兼容并验证端到端返回"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "这批改动要跨 4 个子系统分三个里程碑推进，每阶段都要落检查点",
+        "expectedPlaybook": "multi-phase"
+      },
+      {
+        "prompt": "先别写新功能，帮我把当前没有自动化测试的模块建起回归入口",
+        "expectedPlaybook": "verification"
+      }
+    ]
+  },
+  {
+    "playbook": "diagnose",
+    "trigger": [
+      "Windows 下运行 npm test 偶发 EPERM 失败，这是完整日志，请定位根因并修复",
+      "对比重构前后的耗时 benchmark 数据，确认吞吐下降到底卡在哪个函数"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "只是想了解这个配置加载器的调用链，目前没有报错",
+        "expectedPlaybook": "investigation"
+      },
+      {
+        "prompt": "帮我检查一下最近一次提交有没有引入逻辑漏洞",
+        "expectedPlaybook": "review"
+      }
+    ]
+  },
+  {
+    "playbook": "refactor",
+    "trigger": [
+      "在不改变任何外部行为的前提下，把分散在四个文件里的状态判断收敛到统一注册表并删掉旧分支",
+      "清理仓库里的历史兼容层，一次性迁移全部调用方并确保现有测试全绿"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "顺便给这个接口新增一个以前不支持的批量模式",
+        "expectedPlaybook": "feature"
+      },
+      {
+        "prompt": "先讨论新架构该拆成几个独立服务，还没确定方案",
+        "expectedPlaybook": "design"
+      }
+    ]
+  },
+  {
+    "playbook": "review",
+    "trigger": [
+      "请对这次提交做对抗式代码审查，重点检查安全边界、并发竞态和影响面",
+      "帮我 review 这个大改动的 diff，找出可能破坏既有契约或过度设计的地方"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "已经确认这里有个空指针 bug，请直接复现并修掉",
+        "expectedPlaybook": "diagnose"
+      },
+      {
+        "prompt": "帮我把这套模块重构得更干净",
+        "expectedPlaybook": "refactor"
+      }
+    ]
+  },
+  {
+    "playbook": "verification",
+    "trigger": [
+      "这个发布脚本目前只能靠手工跑，帮我补一套可复跑的自动化验证入口并接入 CI",
+      "当前文档和代码注解经常漂移，帮我建立机械化校验脚本防止再次回退"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "CI 已经跑起来了但报错退出，请帮我查日志修掉这个失败",
+        "expectedPlaybook": "diagnose"
+      },
+      {
+        "prompt": "实现一个新的导出命令，并附带对应单测",
+        "expectedPlaybook": "feature"
+      }
+    ]
+  },
+  {
+    "playbook": "multi-phase",
+    "trigger": [
+      "按既定路线图从 v1.0.3 一路推进到 v1.1，每个版本完成后都要跑文档整理与消融门禁并汇总验收",
+      "这是一个跨构建链、协议层、技能库和 CI 的长周期升级，请分阶段规划并逐阶段落检查点推进"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "只给工具函数补一个参数校验和单测就行",
+        "expectedPlaybook": "feature"
+      },
+      {
+        "prompt": "先别动手实现，帮我对比两套方案的取舍",
+        "expectedPlaybook": "design"
+      }
+    ]
+  }
+]

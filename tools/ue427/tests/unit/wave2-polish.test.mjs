@@ -1,30 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { renderToolResult } from '../../src/core/tools.js';
+import { readInlineScreenshot } from '../../mcp/ue427/result.mjs';
 import { parseSavePackages, assertSavePackagesReceipt } from '../../src/asset-save.mjs';
 import { parseActorBatch } from '../../src/actor/actor-batch.mjs';
 import { publicRequest } from '../../src/request.mjs';
 import { BUILD_ID, makeReceipt, parseWith, project } from '../fixtures/support.mjs';
 
-test('renderToolResult attaches inline PNG image content for successful screenshot', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ue427-shot-'));
+test('readInlineScreenshot attaches verified inline PNG image content for successful screenshot', async () => {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'ue427-shot-')));
   try {
+    const localProject = join(dir, 'Demo.uproject');
+    writeFileSync(localProject, '{}');
     const pngPath = join(dir, 'shot.png');
-    const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const fakePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     writeFileSync(pngPath, fakePng);
-    const rendered = renderToolResult(
-      'ue427_inspect_runtime',
-      { action: 'screenshot' },
-      { report: { status: 'ok', output_path: pngPath }, receiptPath: 'r.json', elapsedMs: 12 }
+    const { media, omittedReason } = await readInlineScreenshot(
+      { report: { status: 'ok', output_path: pngPath, width: 1, height: 1, bytes: fakePng.length }, receiptPath: 'r.json', elapsedMs: 12 },
+      { project: localProject, verifiedPath: pngPath }
     );
-    assert.equal(rendered.length, 2);
-    assert.equal(rendered[0].type, 'text');
-    assert.equal(rendered[1].type, 'image');
-    assert.equal(rendered[1].mimeType, 'image/png');
-    assert.equal(rendered[1].data, fakePng.toString('base64'));
+    assert.equal(omittedReason, undefined);
+    assert.equal(media.length, 1);
+    assert.equal(media[0].type, 'image');
+    assert.equal(media[0].mimeType, 'image/png');
+    assert.equal(media[0].data, fakePng.toString('base64'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -7,7 +7,6 @@ import { allSkills, altairPlaybooks, manualSkills, skillFile, uePlaybooks } from
 const root = new URL('../../', import.meta.url);
 
 function validateMetadata(folder, text) {
-  assert.ok(Buffer.byteLength(text) <= 8192, `${folder}: SKILL.md exceeds 8192 bytes`);
   const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
   assert.ok(frontmatter, `${folder}: missing frontmatter`);
   const name = frontmatter.match(/^name: (.+)$/m)?.[1].trim();
@@ -87,10 +86,6 @@ async function validateSkill(folder) {
     if (/\.md$/i.test(file)) {
       const resource = new URL(file, directory);
       const content = file === 'SKILL.md' ? text : await readFile(resource, 'utf8');
-      assert.ok(content.length <= 8192, `${folder}: ${file} exceeds 8192 characters`);
-      if (/^(playbooks|procedures)\//.test(file)) {
-        assert.ok(Buffer.byteLength(content) <= 8192, `${folder}: ${file} exceeds 8192 bytes`);
-      }
       mdMap.set(resource.href, { file, resource, content });
     }
   }
@@ -155,18 +150,20 @@ test('portable skills have discoverable metadata, self-contained references, and
   await Promise.all(allSkills.map(validateSkill));
 });
 
-test('mode playbooks and UE trigger examples stay complete and valid', async () => {
-  const cases = JSON.parse(await readFile(new URL('skills/ue427/evals/skill-trigger-cases.json', root), 'utf8'));
+test('mode playbooks and trigger examples stay complete and valid', async () => {
+  const ueCases = JSON.parse(await readFile(new URL('skills/ue427/evals/skill-trigger-cases.json', root), 'utf8'));
+  const altairCases = JSON.parse(await readFile(new URL('skills/altair-mode/evals/skill-trigger-cases.json', root), 'utf8'));
   assert.deepEqual((await readdir(new URL('skills/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md').sort());
   assert.deepEqual((await readdir(new URL('skills/altair-mode/playbooks/', root))).sort(), altairPlaybooks.map(name => name + '.md').sort());
-  validateCases(cases, new Set(uePlaybooks));
+  validateCases(ueCases, new Set(uePlaybooks));
+  validateCases(altairCases, new Set(altairPlaybooks));
 });
 
 test('skill contract rejects invalid metadata, unlinked resources, and trigger examples', () => {
   const metadata = description => `---\nname: example\ndescription: ${description}\n---\nbody`;
   assert.doesNotThrow(() => validateMetadata('example', metadata('valid')));
   assert.throws(() => validateMetadata('example', metadata('x'.repeat(501))));
-  assert.throws(() => validateMetadata('example', `${metadata('valid')}${'x'.repeat(8192)}`));
+  assert.doesNotThrow(() => validateMetadata('example', `${metadata('valid')}${'x'.repeat(9000)}`));
   assert.throws(() => validateMetadata('example', metadata('valid').replace('---\nbody', 'whenToUse: never\n---\nbody')));
   assert.throws(() => validateMetadata('example', metadata('valid').replace('---\nbody', 'user-invocable: "false"\n---\nbody')));
   const directory = new URL('skills/example/', root);

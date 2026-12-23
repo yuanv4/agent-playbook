@@ -1,4 +1,141 @@
+import { lstat, open } from 'node:fs/promises';
+import { dirname, relative } from 'node:path';
 import { CODES } from '../../src/errors.mjs';
+import { localPath } from './files.mjs';
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MIN_PNG_BYTES = 57; // 8B signature + 25B IHDR + >=12B IDAT + 12B IEND
+export const MAX_INLINE_IMAGE_BYTES = 4 * 1024 * 1024;
+
+const CRC32_TABLE = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+  CRC32_TABLE[i] = c >>> 0;
+}
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function sameFileIdentity(a, b) {
+  if (typeof a?.ino !== 'number' || typeof b?.ino !== 'number' || a.ino <= 0 || b.ino <= 0) return false;
+  if (typeof a?.dev !== 'number' || typeof b?.dev !== 'number' || a.dev <= 0 || b.dev <= 0) return false;
+  if (typeof a?.mtimeMs !== 'number' || typeof b?.mtimeMs !== 'number' || !Number.isFinite(a.mtimeMs) || !Number.isFinite(b.mtimeMs) || a.mtimeMs <= 0 || b.mtimeMs <= 0) return false;
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
+}
+
+function isValidPngBuffer(bytes, report) {
+  if (bytes.length < MIN_PNG_BYTES) return false;
+  if (!bytes.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) return false;
+  let offset = PNG_MAGIC.length;
+  let sawIhdr = false;
+  let sawIdat = false;
+  let sawIend = false;
+  while (offset + 12 <= bytes.length) {
+    const len = bytes.readUInt32BE(offset);
+    if (len > bytes.length - offset - 12) return false;
+    const type = bytes.subarray(offset + 4, offset + 8).toString('latin1');
+    if (!/^[A-Za-z]{4}$/.test(type)) return false;
+    const expectedCrc = bytes.readUInt32BE(offset + 8 + len);
+    if (crc32(bytes.subarray(offset + 4, offset + 8 + len)) !== expectedCrc) return false;
+    const dataStart = offset + 8;
+    if (!sawIhdr) {
+      if (type !== 'IHDR' || len !== 13) return false;
+      const width = bytes.readUInt32BE(dataStart);
+      const height = bytes.readUInt32BE(dataStart + 4);
+      if (width <= 0 || height <= 0) return false;
+      if (Number.isInteger(report?.width) && width !== report.width) return false;
+      if (Number.isInteger(report?.height) && height !== report.height) return false;
+      sawIhdr = true;
+    } else if (type === 'IHDR') {
+      return false;
+    } else if (type === 'IDAT') {
+      if (len > 0) sawIdat = true;
+    } else if (type === 'IEND') {
+      if (len !== 0) return false;
+      sawIend = true;
+      offset += 12;
+      break;
+    }
+    offset += 12 + len;
+  }
+  return sawIhdr && sawIdat && sawIend && offset === bytes.length;
+}
+
+export async function readInlineScreenshot(result, { project, verifiedPath, maxBytes = MAX_INLINE_IMAGE_BYTES } = {}) {
+  const report = result?.report;
+  const outputPath = report?.output_path;
+  if (report?.status !== 'ok' || typeof outputPath !== 'string' || !verifiedPath || !project) {
+    return { media: [], omittedReason: 'screenshot_unavailable' };
+  }
+  if (Number.isInteger(report.bytes)) {
+    if (report.bytes > maxBytes) return { media: [], omittedReason: 'image_exceeds_budget' };
+    if (report.bytes < MIN_PNG_BYTES) return { media: [], omittedReason: 'invalid_png' };
+  }
+  try {
+    const resolved = await localPath(outputPath, dirname(project));
+    if (relative(verifiedPath, resolved)) {
+      return { media: [], omittedReason: 'path_mismatch' };
+    }
+    const preStat = await lstat(resolved);
+    if (preStat.isSymbolicLink() || !preStat.isFile() || preStat.nlink > 1) {
+      return { media: [], omittedReason: 'unsafe_file' };
+    }
+    const handle = await open(resolved, 'r');
+    let bytes;
+    let info;
+    try {
+      info = await handle.stat();
+      if (!info.isFile() || info.nlink > 1 || !sameFileIdentity(preStat, info)) {
+        return { media: [], omittedReason: 'unsafe_file' };
+      }
+      if (info.size > maxBytes) {
+        return { media: [], omittedReason: 'image_exceeds_budget' };
+      }
+      if (info.size < MIN_PNG_BYTES) {
+        return { media: [], omittedReason: 'invalid_png' };
+      }
+      if (Number.isInteger(report.bytes) && info.size !== report.bytes) {
+        return { media: [], omittedReason: 'size_mismatch' };
+      }
+      // Strictly bounded read via single open handle (+1 byte sentinel to detect concurrent growth).
+      const buf = Buffer.allocUnsafe(info.size + 1);
+      let offset = 0;
+      while (offset < buf.length) {
+        const { bytesRead } = await handle.read(buf, offset, buf.length - offset);
+        if (!bytesRead) break;
+        offset += bytesRead;
+      }
+      if (offset !== info.size) {
+        return { media: [], omittedReason: 'size_changed' };
+      }
+      bytes = buf.subarray(0, offset);
+    } finally {
+      await handle.close();
+    }
+    // Re-verify path resolution and file identity after reading to catch directory/file swaps.
+    const postResolved = await localPath(outputPath, dirname(project));
+    if (relative(verifiedPath, postResolved)) {
+      return { media: [], omittedReason: 'path_changed' };
+    }
+    const postStat = await lstat(postResolved);
+    if (postStat.isSymbolicLink() || !postStat.isFile() || postStat.nlink > 1 || !sameFileIdentity(info, postStat)) {
+      return { media: [], omittedReason: 'path_changed' };
+    }
+    if (!isValidPngBuffer(bytes, report)) {
+      return { media: [], omittedReason: 'invalid_png' };
+    }
+    return {
+      media: [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }],
+      omittedReason: undefined,
+    };
+  } catch {
+    return { media: [], omittedReason: 'read_failed' };
+  }
+}
 
 const dependencies = new Set(['ENOENT', 'ENOTDIR', 'EACCES', 'editor_endpoint_unavailable', 'runtime_identity_unverified',
   'runtime_mismatch', 'engine_not_found', 'invalid_engine', 'unsupported_engine', 'maintenance_required', 'live_version_mismatch', 'server_build_mismatch',
@@ -45,12 +182,13 @@ export function outcome(result, group) {
   return { category: 'ok' };
 }
 
-export function formatResult(context, status, result, maxBytes = 1048576) {
+export function formatResult(context, status, result, maxBytes = 1048576, media = []) {
   const { category, ...details } = status;
   const body = { ok: category === 'ok', ...context, ...details, result };
   const json = JSON.stringify(body);
   const bytes = Buffer.byteLength(json);
-  if (bytes <= maxBytes) return { category, json };
+  const content = text => [{ type: 'text', text }, ...media];
+  if (bytes <= maxBytes) return { category, json, content: content(json) };
   const info = status.error ?? (typeof result?.error === 'object' ? result.error : undefined) ?? result ?? {};
   const report = result?.report ?? result?.receipt ?? result?.identity ?? info.report ?? info;
   const recovery = info.recovery ?? result?.recovery;
@@ -72,5 +210,6 @@ export function formatResult(context, status, result, maxBytes = 1048576) {
     brief[key] = value;
     if (Buffer.byteLength(JSON.stringify(brief)) > maxBytes) delete brief[key];
   }
-  return { category, json: JSON.stringify(brief) };
+  const compact = JSON.stringify(brief);
+  return { category, json: compact, content: content(compact) };
 }

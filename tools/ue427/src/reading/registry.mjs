@@ -286,7 +286,7 @@ export function readCatalog(content) {
       const keys = [...required, ...spec.optional, 'target', 'asset'];
       const fields = Object.fromEntries(keys.map(k => [k, readToolDefinition.parameters.properties[k]]));
       const parameters = object({ ...fields, content: { const: id }, action: { const: 'read' } });
-      const example = { project: 'C:/Demo/Demo.uproject', session: 'expected-session', content: id, ...spec.example };
+      const example = { project: 'C:/Demo/Demo.uproject', session: 'demo', content: id, ...spec.example };
       return { id, availability: 'enabled', mayLoad: true, examples: [example],
         parameters: { ...parameters, required, oneOf: [{ required: ['target'] }, { required: ['asset'] }] } };
     }
@@ -298,15 +298,15 @@ export function readCatalog(content) {
     if (spec.analysis && spec.relatedSources) properties.relatedSources = readParameters.properties.relatedSources;
     const contentRecipes = Object.entries(selectedRecipes).filter(([, recipe]) => recipe.content === id).map(([name]) => name);
     if (contentRecipes.length) properties.recipe = { type: 'string', enum: contentRecipes };
-    const exampleSource = { receiptPath: 'C:/Demo/Saved/UE427EditorBridge/example.json', project: 'C:/Demo/Demo.uproject', asset: '/Game/Example.Example', session: 'expected-session', build: BUILD_ID, requestId: 'expected-request-id', operation: spec.operation, view: spec.view, selection: {} };
+    const exampleSource = { receiptPath: 'C:/Demo/receipt.json', project: 'C:/Demo/Demo.uproject', asset: '/Game/Example.Example', session: 'demo', build: BUILD_ID, requestId: 'req-1', operation: spec.operation, view: spec.view, selection: {} };
     if (['discover_registry', 'cached_registry_subpaths'].includes(spec.operation)) Object.assign(exampleSource, { asset: '/Game/Example', selection: { packagePath: '/Game/Example', recursive: false } });
-    const offlineExample = { content: id, source: exampleSource, ...(spec.mode === 'pair' ? { relatedSources: [{ ...exampleSource, receiptPath: 'C:/Demo/Saved/UE427EditorBridge/after.json', requestId: 'after-request-id' }] } : {}), ...(spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map(key => [key, 'Example'])) } : {}) };
+    const offlineExample = { content: id, source: exampleSource, ...(spec.mode === 'pair' ? { relatedSources: [{ ...exampleSource, receiptPath: 'C:/Demo/after.json', requestId: 'req-2' }] } : {}), ...(spec.requiredSelectors ? { selector: Object.fromEntries(spec.requiredSelectors.map(key => [key, 'Example'])) } : {}) };
     if (spec.native) delete properties.cursor;
     for (const key of Object.keys(properties)) {
       if (['content', 'action', 'selector', 'recipe'].includes(key)) continue;
       if (content !== undefined) common[key] = properties[key];
       properties[key] = { $ref: `#/common/${key}` };
     }
-    return { id, availability: spec.disabled ? 'disabled_live_historical_only' : 'enabled', ...(spec.disabled ? { reason: spec.disabled } : {}), parameters: object(properties), examples: [spec.analysis || spec.disabled ? offlineExample : { project: 'C:/Demo/Demo.uproject', target: '/Game/Example', content: id, ...(id === 'properties' ? { fields: ['SRGB', 'LODBias'] } : id === 'cpp.query' ? { query: { version: 'ue427-cpp-query-v1', target: { type: 'UTexture2D' }, source: 'emit("width", target.GetSizeX());' } } : {}) }] };
+    return { id, availability: spec.disabled ? 'disabled_live_historical_only' : 'enabled', ...(spec.disabled ? { reason: spec.disabled } : {}), parameters: object(properties), examples: [spec.analysis || spec.disabled ? offlineExample : { project: 'C:/Demo/Demo.uproject', session: 'demo', target: '/Game/Example', content: id, ...(id === 'properties' ? { fields: ['SRGB', 'LODBias'] } : id === 'cpp.query' ? { query: { version: 'ue427-cpp-query-v1', target: { type: 'UTexture2D' }, source: 'emit("width", target.GetSizeX());' } } : {}) }] };
   }), recipes: selectedRecipes };
 }

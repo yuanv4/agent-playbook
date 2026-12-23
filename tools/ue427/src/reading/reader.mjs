@@ -373,9 +373,115 @@ function blueprintStructure(args, report, source, historical) {
   return boundedFailure(result, args);
 }
 
+function truncateUtf8(value, maxBytes) {
+  if (typeof value !== 'string' || maxBytes <= 0) return '';
+  if (Buffer.byteLength(value, 'utf8') <= maxBytes) return value;
+  const suffix = ' [truncated]';
+  const limit = Math.max(0, maxBytes - Buffer.byteLength(suffix, 'utf8'));
+  let slice = Buffer.from(value, 'utf8').subarray(0, limit).toString('utf8');
+  while (slice.length > 0 && (slice.endsWith('\uFFFD') || Buffer.byteLength(slice, 'utf8') > limit)) {
+    slice = slice.slice(0, -1);
+  }
+  return slice + suffix;
+}
+
 function boundedFailure(result, args) {
   if (bytes(result) <= args.maxOutputBytes) return result;
-  return { content: args.content, status: 'failed', error: { code: 'output_budget', message: 'Failure identity, source or diagnostic exceeds maxOutputBytes.' }, output: { complete: false, omissions: [{ state: 'omitted', reason: 'output_budget', fields: ['diagnostic', 'source'] }] }, recovery: { automaticRetry: false, nextAction: 'Increase maxOutputBytes and pass the unchanged original arguments explicitly.' } };
+  const innerRecovery = result.error?.recovery ?? result.recovery;
+  const explicitOutcome = typeof innerRecovery?.outcome === 'string' ? innerRecovery.outcome : undefined;
+  const unknownOutcome = explicitOutcome !== undefined
+    ? explicitOutcome === 'unknown'
+    : innerRecovery?.publication === 'published' || innerRecovery?.publication === 'uncertain';
+  const disallowReplay = unknownOutcome
+    || innerRecovery?.replayAllowed === false
+    || innerRecovery?.publication === 'published'
+    || innerRecovery?.mayHaveModifiedAsset === true;
+  const requestId = result.error?.requestId ?? result.requestId ?? result.source?.requestId;
+  const session = result.error?.session ?? result.session ?? result.source?.session ?? args.session;
+  const project = result.error?.project ?? result.source?.project ?? args.project;
+  const receiptPath = result.error?.receiptPath ?? result.receiptPath ?? result.source?.receiptPath;
+  const nonReplayNextAction = truncateUtf8(
+    typeof innerRecovery?.nextAction === 'string' && innerRecovery.nextAction.trim()
+      ? innerRecovery.nextAction
+      : 'Inspect the original receipt and Editor state before explicitly deciding whether a new request is safe. Do not replay automatically.',
+    256
+  );
+
+  const compact = unknownOutcome
+    ? {
+      content: args.content,
+      status: 'failed',
+      error: {
+        code: result.error?.code ?? 'outcome_unknown',
+        message: 'Published request outcome is unknown; diagnostic truncated to fit maxOutputBytes. Do not replay; look up the original request with ue427_lookup.',
+        recovery: {
+          publication: innerRecovery?.publication ?? 'published',
+          outcome: 'unknown',
+          mayHaveModifiedAsset: Boolean(innerRecovery?.mayHaveModifiedAsset),
+          replayAllowed: false,
+          nextAction: 'Use ue427_lookup with the original project, session, and requestId. Do not replay.',
+        },
+      },
+      output: { complete: false, omissions: [{ state: 'omitted', reason: 'output_budget', fields: ['diagnostic', 'report', 'source'] }] },
+      recovery: {
+        automaticRetry: false,
+        outcome: 'unknown',
+        replayAllowed: false,
+        nextAction: 'Use ue427_lookup with the original project, session, and requestId. Do not replay a published request.',
+      },
+    }
+    : {
+      content: args.content,
+      status: 'failed',
+      error: {
+        code: explicitOutcome ? (result.error?.code ?? 'read_failed') : 'output_budget',
+        message: explicitOutcome
+          ? `Request failed with outcome=${explicitOutcome}; diagnostic truncated to fit maxOutputBytes.`
+          : 'Failure identity, source or diagnostic exceeds maxOutputBytes.',
+        ...(explicitOutcome || disallowReplay ? {
+          recovery: {
+            ...(innerRecovery?.publication ? { publication: innerRecovery.publication } : {}),
+            ...(explicitOutcome ? { outcome: explicitOutcome } : {}),
+            ...(typeof innerRecovery?.mayHaveModifiedAsset === 'boolean' ? { mayHaveModifiedAsset: innerRecovery.mayHaveModifiedAsset } : {}),
+            ...(disallowReplay ? { replayAllowed: false, nextAction: nonReplayNextAction } : (typeof innerRecovery?.replayAllowed === 'boolean' ? { replayAllowed: innerRecovery.replayAllowed } : {})),
+          },
+        } : {}),
+      },
+      output: { complete: false, omissions: [{ state: 'omitted', reason: 'output_budget', fields: ['diagnostic', 'source'] }] },
+      recovery: {
+        automaticRetry: false,
+        ...(explicitOutcome ? { outcome: explicitOutcome } : {}),
+        ...(disallowReplay ? { replayAllowed: false } : {}),
+        nextAction: disallowReplay
+          ? nonReplayNextAction
+          : 'Increase maxOutputBytes and pass the unchanged original arguments explicitly.',
+      },
+    };
+
+  const attach = (key, value) => {
+    if (value === undefined) return;
+    compact.error[key] = value;
+    if (bytes(compact) > args.maxOutputBytes) delete compact.error[key];
+  };
+  attach('requestId', requestId);
+  attach('session', session);
+  attach('project', project);
+  if (typeof receiptPath === 'string') {
+    compact.error.receiptPath = receiptPath;
+    if (bytes(compact) > args.maxOutputBytes) {
+      delete compact.error.receiptPath;
+      const remaining = args.maxOutputBytes - bytes(compact) - 96;
+      if (remaining > 32) {
+        compact.error.receiptPath = truncateUtf8(receiptPath, remaining);
+        compact.error.receiptPathTruncated = true;
+        if (bytes(compact) > args.maxOutputBytes) {
+          delete compact.error.receiptPath;
+          delete compact.error.receiptPathTruncated;
+        }
+      }
+    }
+  }
+  return compact;
 }
 function recovery(args, error, queryPlan) {
   const artifactIssue = !args.source && ['query_artifact_unavailable', 'query_artifact_ambiguous', 'query_artifact_mismatch', 'query_runtime_mismatch'].includes(error.code);

@@ -1,24 +1,14 @@
 # Altair Mode
 
-沉淀跨项目、跨宿主复用的工作方法与工程工具。详细布局与 MCP 使用见 [README.md](README.md) 与 [tools/ue427/docs/mcp.md](tools/ue427/docs/mcp.md)。
+跨项目、跨宿主工程方法与工具库。入口：[skills/AGENTS.md](skills/AGENTS.md)、[发布说明](config/plugin/README.md)、[MCP 指南](tools/ue427/docs/mcp.md)、[MCP 随包说明](tools/ue427/mcp/README.md)、[UE4.27 参考](tools/ue427/docs/ue427-reference.md)。
 
-## 源码职责
+## 红线与发布
 
-- `skills/` 存放全部模式入口（`altair-mode`、`ue427`）、精炼原子技能与按需 `principle-*` 准则，均保持单目录自包含，由目录扫描自动发现并打包。
-- `tools/` 存放独立分发的工程工具（当前为 `tools/ue427/`），不耦合特定宿主或同步工具。
+- **技能编排**：`skills/` 单目录自包含，同级技能缺失不降级安全与流程边界；模式入口手动触发、单主剧本推进、禁 `/altair-mode` 与 `/ue427` 互相递归；子代理须传递红线，主会话实测验收。
+- **插件发布**：离线单遍构建 `altair-mode`，在 [plugin.json](config/plugin/plugin.json) 手动维护版本号、增删改名技能时同步 [skills/AGENTS.md](skills/AGENTS.md)，由 [check-release-version.mjs](scripts/check-release-version.mjs) 执行 fail-closed 校验；署名见 [THIRD-PARTY-LICENSES.txt](config/plugin/THIRD-PARTY-LICENSES.txt)。
+- **UE4.27 安全**：离线优先、实时默认开（`UE427_IPC=0` 强制离线）；16 个工具按真实副作用在 [operations.mjs](tools/ue427/src/contract/operations.mjs) 声明 `ToolAnnotations`，个人 11/5 放行配在宿主侧（见 [宿主审批配置模板](tools/ue427/docs/mcp.md#宿主审批配置模板)），5 个高影响工具始终审批；保留原生 grant、Bridge 子动作独立授权、编辑/保存分离、禁不明结果重放与[项目覆写](skills/AGENTS.md#项目覆写)保护。
 
-## 编排与交付边界
+## 护栏与验证
 
-- **工作流编排**：需显式进入的持续工作模式用手动入口，独立任务保留自动技能；入口按目标选唯一主剧本，专项按需加载、完成后返回原阶段；主会话凭真实证据负责最终验收，子代理委派须显式传递不可放宽的安全边界且不得扩大授权。
-- **独立交付与同级联动**：自研技能与工作流均保持单目录自包含，同级技能仅作可选增强，缺失时不得削弱核心流程、安全约束或验收标准。
-- **统一发布**：全部技能共享 `skills/` 唯一名称空间，增删或改名同步更新 [skills/README.md](skills/README.md)。上游方法论已彻底内化，完整 MIT 署名见 [THIRD-PARTY-LICENSES.txt](config/plugin/THIRD-PARTY-LICENSES.txt)。全仓通过单遍离线构建输出唯一 Agent Plugins 1.0.0 插件 `altair-mode`，版本号在 [plugin.json](config/plugin/plugin.json) 手动维护，发布前由 [check-release-version.mjs](scripts/check-release-version.mjs) 执行同版本漂移与降级 fail-closed 拦截。
-
-## UE4.27 安全边界
-
-- 仅公开 [ue427](skills/ue427/SKILL.md) 领域快捷模式（`/altair-mode` 遇 UE 域任务经检查点切入，禁互相递归），工具用语义化恢复契约；业务差异留在项目 `.agents/playbooks/ue427/`，按[项目覆写](skills/README.md#项目覆写)校验，禁止放宽保护步骤。
-- 离线能力不依赖 Editor/子进程；实时访问默认启用（设 `UE427_IPC=0` 可强制离线）。MCP 服务按个人自用分级声明 11 个自动放行工具（7 个只读/离线 + `ue427_load`/`ue427_screenshot`/`ue427_edit`/`ue427_play`）与 5 个前置审批高影响工具（`ue427_save`/`ue427_compile`/`ue427_bridge_maintain`/`ue427_native`/`ue427_python`）；保留原生模块信任/grant 校验，编辑与保存分离，结果不明时禁止自动重放。
-
-## 维护与验证
-
-- **护栏优先于散文**：可机械检查的约束优先下沉到 [check-repo.mjs](scripts/check-repo.mjs)、[check-invariants.mjs](tools/ue427/dev/check-invariants.mjs)、[check-release-version.mjs](scripts/check-release-version.mjs)、Schema 或测试，不在文档重复规则。
-- 变更后按影响范围运行：`npm run check`、`npm run check:repo`、`npm run check:ue427`、`npm run build:plugin`、Python 回归（`python -B -m unittest discover -s tools/ue427/tests/audio` / `tools/ue427/tests/platform`）与 `git diff --check`。
+- 机械约束优先下沉到 [check-repo.mjs](scripts/check-repo.mjs)、[check-invariants.mjs](tools/ue427/dev/check-invariants.mjs)、[check-release-version.mjs](scripts/check-release-version.mjs)、Schema 或测试。
+- 按改动范围跑 `npm run check`、`npm run build:plugin -- --output <dir>`、Python 回归（`tools/ue427/tests/audio` / `platform`）与 `git diff --check`。

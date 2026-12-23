@@ -30,6 +30,7 @@ test('plugin.json rejects top-level logo, unknown fields, bad schema/name/versio
     { ...base, name: 'Bad_Name' },
     { ...base, name: 'altair--mode' },
     { ...base, version: '1.0.0-rc.1' },
+    { ...base, version: '01.0.0' },
     { ...base, version: 'v1.0.0' },
     { ...base, version: '' },
     { ...base, author: { name: 'yuanv4', github: 'yuanv4' } },

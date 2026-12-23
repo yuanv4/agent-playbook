@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createUE427Service, editSchemaLookup, renderToolResult } from '../../src/core/index.js';
+import { createUE427Service, editSchemaLookup, OPERATIONS } from '../../src/core/index.js';
 import { prepareQuery } from '../fixtures/query-envelope.mjs';
 import { project, ready, CAPABILITIES, domainReport } from '../fixtures/support.mjs';
 
@@ -156,15 +156,44 @@ test('published request errors retain identity and are never replayed', async ()
 
 test('maintenance preserves phase approvals and verify uses a fresh handshake', async () => {
   const reasons = [];
-  const { service, calls } = fixture({ assertWritable: () => true, authorize(context) { reasons.push(context.reason); return true; } }, {
-    async manageBridge(input, { approve }) { await approve('build'); await approve('replace'); return { outcome: 'deployed' }; },
+  const { service, calls } = fixture({ assertWritable: () => true, authorize(context) { reasons.push([context.opId, context.reason]); return true; } }, {
+    async manageBridge(input, { approve }) {
+      if (input.action === 'deploy') {
+        await approve('build', 'prepare');
+        await approve('replace', 'deploy');
+        return { outcome: 'deployed' };
+      }
+      return checked;
+    },
   });
   assert.equal((await service.execute('ue427_bridge_manage', { project, action: 'deploy' })).outcome, 'deployed');
-  assert.deepEqual(reasons, ['build', 'replace']);
+  assert.deepEqual(reasons, [['bridge.prepare', 'build'], ['bridge.deploy', 'replace']]);
   assert.equal((await service.execute('ue427_bridge_manage', { project, action: 'verify' })).status, 'live_verified');
   assert.deepEqual(calls.map(call => call.input.action ?? call.input.operation), ['deploy', 'status']);
   await service.execute('ue427_bridge_manage', { project });
   assert.equal(calls.at(-1).input.action, undefined);
+});
+
+test('maintenance rejects missing or disallowed bridge sub-steps without invoking authorize', async () => {
+  for (const [parentAction, badStep] of [
+    ['deploy', undefined],
+    ['deploy', 'unknown_step'],
+    ['prepare', 'deploy'],
+    ['prepare', 'enable_project'],
+    ['check', 'prepare'],
+  ]) {
+    let authorized = 0;
+    const { service } = fixture(
+      { assertWritable: () => true, authorize() { authorized++; return true; } },
+      { async manageBridge(_input, { approve }) { await approve('step', badStep); return { outcome: 'deployed' }; } }
+    );
+    await assert.rejects(
+      service.execute('ue427_bridge_manage', { project, action: parentAction }),
+      { code: 'approval_denied' },
+      `${parentAction} with step=${String(badStep)}`
+    );
+    assert.equal(authorized, 0, `${parentAction} with step=${String(badStep)} must not call authorize`);
+  }
 });
 
 test('maintenance snapshots action and project before writable permission awaits', async () => {
@@ -213,8 +242,71 @@ test('invalid maintenance input causes no policy callbacks or I/O', async () => 
   assert.deepEqual(calls, []);
 });
 
-test('shared rendering returns bounded selected facts and source unchanged', () => {
-  const value = { content: 'blueprint', facts: { blueprint: { graphs: [] } }, source: { receiptPath: 'receipt.json' } };
-  const content = renderToolResult('ue427_read', inspect, value);
-  assert.deepEqual(JSON.parse(content[0].text), value);
+test('service.run dispatches structured domain operations and passes opId to host policy', async () => {
+  const seen = [];
+  const { service } = fixture({
+    assertWritable(context) { seen.push(['writable', context.opId]); return true; },
+    authorize(context) { seen.push(['authorize', context.opId, context.viewOnly ?? false]); return true; },
+  }, {
+    async manageBridge(input, { approve }) {
+      if (input.action === 'deploy') {
+        await approve('deploy plugin', 'deploy');
+        return { outcome: 'deployed' };
+      }
+      return checked;
+    },
+  });
+  const catalog = await service.run('read.offline', { action: 'discover' });
+  assert.equal(catalog.freshness, 'offline_catalog');
+  await service.run('bridge.status', { project });
+  await service.run('bridge.deploy', { project });
+  assert.deepEqual(seen, [
+    ['authorize', 'bridge.status', true],
+    ['writable', 'bridge.deploy'],
+    ['authorize', 'bridge.deploy', false],
+  ]);
+  await assert.rejects(service.run('unknown.op', {}), /Unsupported domain operation/);
+  assert.ok(OPERATIONS['bridge.deploy'].mcpTool === 'ue427_bridge_maintain');
+});
+
+test('service.run strictly binds opId and rejects conflicting actions, contents, or stray bridge.status fields before policy or I/O', async () => {
+  let policyCalls = 0;
+  const { service, calls } = fixture({
+    assertWritable() { policyCalls++; return true; },
+    authorize() { policyCalls++; return true; },
+  });
+  const conflicts = [
+    ['inspect.logs', { project, session: 's', action: 'screenshot', output_path: 'C:/tmp/shot.png' }],
+    ['edit.blueprint_batch', { project, session: 's', action: 'save', packages: ['/Game/Test'] }],
+    ['edit.save_packages', { project, session: 's', action: 'batch', asset: '/Game/Test', batch: { expectedDirty: false, operations: [] } }],
+    ['play.pie_status', { project, session: 's', action: 'pie_start' }],
+    ['search.assets', { project, session: 's', action: 'graph', asset: '/Game/Test' }],
+    ['build.plan', { project, action: 'compile' }],
+    ['bridge.check', { project, action: 'deploy' }],
+    ['bridge.status', { project, session: 'unexpected' }],
+    ['bridge.preflight', { project, action: 'deploy' }],
+    ['read.offline', { project, target: '/Game/Test', fields: ['SRGB'] }],
+    ['load.blueprint_structure', { project, target: '/Game/Test', content: 'data.structure' }],
+    ['native.query', { action: 'discover' }],
+    ['native.query', { project, target: '/Game/Test', content: 'blueprint.structure', session: 's' }],
+    ['native.query', { project, target: '/Game/Test', fields: ['SRGB'] }],
+    ['load.blueprint_structure', { project, target: '/Game/Test' }],
+    ['python.exec', { project, session: 's', code: 'pass', action: 'exec' }],
+  ];
+  for (const [opId, args] of conflicts) {
+    await assert.rejects(service.run(opId, args), TypeError, `${opId} must reject conflicting args`);
+  }
+  assert.equal(policyCalls, 0);
+  assert.deepEqual(calls, []);
+
+  // Behavioral dispatch check: every layer='core' opId in OPERATIONS must pass entry guards and hit a real switch branch.
+  for (const [opId, spec] of Object.entries(OPERATIONS)) {
+    const probeArgs = spec.requiresSession ? { session: 's' } : {};
+    const err = await service.run(opId, probeArgs).then(() => null, e => e);
+    if (spec.layer === 'core') {
+      assert.doesNotMatch(err?.message ?? '', /Unsupported domain operation|requires a non-empty session/, `core opId ${opId} was not dispatched by service.run`);
+    } else {
+      assert.match(err?.message ?? '', /Unsupported domain operation/, `non-core opId ${opId} (${spec.layer}) must not be dispatched by service.run`);
+    }
+  }
 });

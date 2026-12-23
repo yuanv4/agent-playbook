@@ -1,6 +1,6 @@
 ---
 name: doc-gardening
-description: "文档园艺。/doc-gardening 巡检并修复确定的低风险引用错误，/doc-gardening full 深入整理全仓文档与导航。用于重构后同步 Markdown、修断链、核对命令、排查孤儿页和内容冲突（docs cleanup, doc sync, broken links）。指令取舍交给 doc-ablation，改进技能用 skill-creator。"
+description: "文档园艺。/doc-gardening 巡检并修复确定的低风险引用错误，/doc-gardening full 深入整理全仓文档与导航。用于重构后同步 Markdown、修断链、核对命令、排查孤儿页和内容冲突（docs cleanup, doc sync, broken links）。指令取舍交给 doc-ablation。"
 ---
 
 # Doc Gardening（文档园艺）
