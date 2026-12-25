@@ -50,6 +50,7 @@ export async function effectPolicy(opId, args) {
   }
   const allowedOpIds = new Set([opId]);
   if (opId === 'bridge.deploy') {
+    if (args.reloadOps === true) allowedOpIds.add('bridge.ops_reload');
     if (args.enableProject === true) allowedOpIds.add('bridge.enable_project');
     if (args.reopenEditor === true) allowedOpIds.add('bridge.reopen');
   }
@@ -58,6 +59,9 @@ export async function effectPolicy(opId, args) {
 
   function matches(req) {
     if (!allowedOpIds.has(req.opId) || req.viewOnly) return false;
+    if (req.opId === 'bridge.ops_reload') return opId === 'bridge.deploy' && args.reloadOps === true &&
+      req.request?.project === args.project && req.request?.session === args.session &&
+      req.request?.manifestSha256 === args.candidateManifestSha256;
     if (isLocalMaintainOrBuild) return true;
     const request = req.request;
     return request?.project === args.project && request?.session === args.session;

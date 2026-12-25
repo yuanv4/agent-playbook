@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto';
+import { discoverOpsSources } from '../../src/ops/ops-builder.mjs';
+import { dllName, identity, opsCache, opsTrustPath, readOpsTransaction, readOpsTrust, readOpsProvenance, sha256, opsProductRoot } from '../../src/ops/ops-store.mjs';
+import { sourceDigest } from '../../src/ops/native-module-builder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { createBridgeManager } from '../../src/bridge-manager.js';
+import { BRIDGE_SHARED_FILES, OWNED_SHARED, createBridgeManager, stageBridgeSource } from '../../src/bridge-manager.js';
 import { runBuildTool } from '../../src/build/build-runner.mjs';
 import { BASE_CAPABILITIES, BUILD_ID, OPERATION_CAPABILITIES } from '../../src/contract/wire.mjs';
 import { assertNoPathLinks } from '../../src/path-safety.mjs';
@@ -90,6 +94,52 @@ test('prepare isolates build and reuses only hash-validated cache', async t => {
   assert.equal(f.counters.builds, 2);
 });
 
+test('explicit Shared sources are isolated, fingerprinted and checked against the built package', async t => {
+  const f = await fixture(t);
+  const sharedRoot = path.join(f.root, 'Shared');
+  for (const name of BRIDGE_SHARED_FILES) await f.put(path.join(sharedRoot, name), name);
+  await f.put(path.join(sharedRoot, 'Unlisted.cpp'), 'must not be compiled');
+  const dest = 'Source/UE427EditorBridge/Shared';
+  const manage = createBridgeManager({ ...f.ops, sharedRoot });
+  const prepare = () => manage({ ...f.args, action: 'prepare' }, { approve: f.approve });
+  const first = await prepare();
+  assert.equal(first.outcome, 'prepared', first.error);
+  const dir = path.join(first.cachePath, 'package', dest);
+  assert.deepEqual((await fs.readdir(dir)).sort(), [...BRIDGE_SHARED_FILES].sort());
+  for (const name of BRIDGE_SHARED_FILES) assert.equal(await fs.readFile(path.join(dir, name), 'utf8'), name);
+  await assert.rejects(fs.stat(path.join(f.sourceRoot, dest)), { code: 'ENOENT' });
+  assert.equal((await manage(f.args)).cacheValid, true);
+  await f.put(path.join(sharedRoot, 'EditorBusy.cpp'), 'updated');
+  const next = await manage(f.args);
+  assert.notEqual(next.fingerprint, first.fingerprint);
+  assert.equal(next.cacheValid, false);
+  const second = await prepare();
+  assert.equal(second.outcome, 'prepared', second.error);
+  assert.equal(f.counters.builds, 2);
+  assert.equal(await fs.readFile(path.join(second.cachePath, 'package', dest, 'EditorBusy.cpp'), 'utf8'), 'updated');
+  const mismatch = createBridgeManager({ ...f.ops, sharedRoot, build: async args => {
+    await f.ops.build(args);
+    await fs.unlink(path.join(args.output, dest, 'EditorBusy.cpp'));
+  } });
+  await f.put(path.join(sharedRoot, 'EditorBusy.h'), 'header drift');
+  const rejected = await mismatch({ ...f.args, action: 'prepare' }, { approve: f.approve });
+  assert.equal(rejected.errorCode, 'invalid_package', rejected.error);
+  assert.match(rejected.error, /Shared\/EditorBusy\.cpp/);
+});
+
+test('developer stage uses the owned Shared manifest and refuses to overwrite a snapshot', async t => {
+  const f = await fixture(t);
+  const snapshot = path.join(f.root, 'staged', 'Bridge');
+  assert.equal(await stageBridgeSource(snapshot), path.join(snapshot, 'UE427EditorBridge.uplugin'));
+  const dest = path.join(snapshot, 'Source/UE427EditorBridge/Shared');
+  assert.deepEqual((await fs.readdir(OWNED_SHARED)).sort(), [...BRIDGE_SHARED_FILES].sort());
+  for (const name of BRIDGE_SHARED_FILES) {
+    assert.deepEqual(await fs.readFile(path.join(dest, name)), await fs.readFile(path.join(OWNED_SHARED, name)));
+  }
+  await assert.rejects(stageBridgeSource(snapshot), { code: 'EEXIST' });
+  await assert.rejects(stageBridgeSource(path.join(OWNED_SHARED, 'snapshot')), { code: 'unsafe_path' });
+});
+
 test('source changes invalidate cache fingerprint', async t => {
   const f = await fixture(t);
   const first = await f.manage({ ...f.args, action: 'prepare' }, { approve: f.approve });
@@ -103,11 +153,11 @@ test('old installation stays outdated even with a matching prior cache and after
   const f = await fixture(t);
   const descriptor = path.join(f.sourceRoot, 'UE427EditorBridge.uplugin');
   const version = (Version, VersionName) => f.put(descriptor, { Version, VersionName, Installed: true, EnabledByDefault: true });
-  await version(17, '0.12.2');
+  await version(19, '0.12.4');
   const old = await f.manage({ ...f.args, action: 'deploy' }, { approve: f.approve });
   assert.equal(old.outcome, 'deployed', old.error);
   assert.equal((await f.manage(f.args)).installed, 'cache_verified');
-  await version(18, '0.12.3');
+  await version(20, '0.13.0');
   for (const tamper of [false, true]) {
     if (tamper) await f.put(path.join(old.pluginPath, 'Binaries/Win64/UE4Editor-UE427EditorBridge.dll'), 'changed');
     const check = await f.manage(f.args);
@@ -774,11 +824,11 @@ test('server_build_mismatch fails closed when running MCP BUILD_ID disagrees wit
 
   // .uplugin vs ViewContract.cpp version mismatch also fails closed.
   const currentManage = createBridgeManager({ ...f.ops, expectedBuildId: 'UE427EditorBridge-0.12.3-cpp-query-v1' });
-  await f.put(descriptor, { Version: 18, VersionName: '0.12.4', Installed: true, EnabledByDefault: true });
+  await f.put(descriptor, { Version: 20, VersionName: '0.13.0', Installed: true, EnabledByDefault: true });
   const versionDrift = await currentManage(f.args);
   assert.equal(versionDrift.outcome, 'failed');
   assert.equal(versionDrift.errorCode, 'server_build_mismatch');
-  assert.equal(versionDrift.nativeVersion, '0.12.4');
+  assert.equal(versionDrift.nativeVersion, '0.13.0');
   assert.equal(versionDrift.nativeBuildId, 'UE427EditorBridge-0.12.3-cpp-query-v1');
 
   // Missing ViewContract.cpp also fails closed.
@@ -788,4 +838,301 @@ test('server_build_mismatch fails closed when running MCP BUILD_ID disagrees wit
   assert.equal(missingContract.outcome, 'failed');
   assert.equal(missingContract.errorCode, 'server_build_mismatch');
   assert.equal(missingContract.nativeBuildId, null);
+});
+
+// Exercise the real MCP policy, builder snapshot, cache, lock, journal and grants.
+// Only UBT and the running Editor are simulated.
+async function opsFixture(t) {
+  const f = await fixture(t);
+  const c = { engineRoot: f.engineRoot, engineBuildId: 'engine-build', bridgeBuildId: BUILD_ID,
+    sharedRoot: OWNED_SHARED, userRoot: path.join(f.root, 'user'),
+    opsRoot: path.join(f.root, 'OpsModules'), cacheRoot: f.cacheRoot };
+  const session = randomUUID();
+  const plugin = path.join(f.engineRoot, 'Engine/Plugins/UE427EditorBridge');
+  const modulePath = path.join(plugin, 'Binaries/Win64/UE4Editor-UE427EditorBridge.dll');
+  const runtime = { ...identity(c), epoch: 'a'.repeat(32), activeManifestSha256: '', modules: {},
+    builtinDomains: [], diagnostics: {} };
+  const peers = new Map();
+  const publications = [];
+  const counters = { grants: 0, reloads: 0, failCommit: false, mode: 'ok', running: false, generation: 0 };
+  const source = path.join(c.opsRoot, 'ActorOps/Entry.cpp');
+  await f.put(source, 'official A');
+  const manageBridge = createBridgeManager({ ...f.ops, opsRoot: c.opsRoot, userRoot: c.userRoot,
+    editors: async () => counters.running ? Array.from({ length: 1 + peers.size }, () =>
+      ({ ExecutablePath: path.join(f.engineRoot, 'Engine/Binaries/Win64/UE4Editor.exe') })) : [],
+    async renameTrust(from, to) {
+      if (counters.failCommit) throw new Error('injected trust rename error');
+      await fs.rename(from, to);
+    },
+    async buildOpsModule({ requiredExports, outputDir, plan, generate }) {
+      await fs.mkdir(outputDir, { recursive: true });
+      const { root, sourceDir } = await generate({ hostParent: outputDir, ...plan });
+      const sourceSha256 = await sourceDigest(sourceDir);
+      const file = path.join(root, 'actor.dll');
+      await f.put(file, sourceSha256);
+      return { machine: 'x64', requiredExports, delayImports: false, engineBuildId: c.engineBuildId,
+        sourceSha256, path: file, sha256: sha256(sourceSha256), imports: ['KERNEL32.dll'], toolchain: 'Visual Studio 2019 14.29 / Windows 10.0 SDK' };
+    },
+  });
+  const editorRequest = async (req, { requestId, beforeOpsReloadPublish }) => {
+    publications.push({ operation: req.operation, project: path.resolve(req.project), session: req.session });
+    const peer = peers.get(path.resolve(req.project));
+    if (peer) assert.equal(req.operation, 'status', 'no deployment to a peer');
+    const pack = peer?.runtime ?? runtime;
+    if (req.operation !== 'status' || req.session !== undefined) assert.equal(req.session, session);
+    if (req.operation === 'status') return { report: { status: 'ready', build_id: BUILD_ID, session: peer?.session ?? session, ops_pack: structuredClone(pack),
+      runtime_identity: { plugin_root: plugin, module_path: modulePath, module_manager_path: modulePath, unavailable: [] },
+      capabilities: ['ops_pack_v1', 'runtime_identity_v1',
+        ...Object.values(pack.modules).flatMap(m => m.capabilities)] } };
+    assert.equal(req.operation, 'ops_reload');
+    const tx = await readOpsTransaction(c, req.transactionId);
+    assert.equal(tx.requestId, requestId);
+    assert.equal(tx.state, 'activating');
+    const owner = JSON.parse(await fs.readFile(path.join(c.engineRoot, '.dsh-bridge-deploy.lock')));
+    assert.equal(owner.transactionId, tx.transactionId);
+    assert.equal(owner.pid, process.pid);
+    assert.equal(owner.action, 'deploy');
+    assert.ok(Date.parse(owner.startedAt));
+    const cleanup = await beforeOpsReloadPublish(requestId);
+    try {
+      const grant = JSON.parse(await fs.readFile(path.join(c.userRoot, 'UE427EditorBridge/OpsApprovals', session, requestId + '.json')));
+      counters.grants++;
+      assert.equal(grant.version, 'ue427-ops-reload-v1');
+      assert.equal(grant.transactionId, tx.transactionId);
+      assert.equal(grant.epoch, runtime.epoch);
+      assert.equal(grant.expectedRuntimeManifestSha256, runtime.activeManifestSha256);
+      assert.equal(grant.candidateManifestSha256, req.manifestSha256);
+      assert.deepEqual(grant.approvedImports, { ActorOps: ['kernel32.dll'] });
+      assert.ok(grant.expires <= Math.floor(Date.now() / 1000) + 30 && grant.expires > Date.now() / 1000);
+      await assert.rejects(beforeOpsReloadPublish(requestId), /repeated/);
+      counters.reloads++;
+      if (counters.mode === 'reject') throw Object.assign(new Error('busy'), { rejectedBeforeExecution: true, code: 'editor_busy' });
+      if (!['ok', 'reuse_generation'].includes(counters.mode)) throw Object.assign(new Error('interrupted'), { code: counters.mode });
+      const manifest = JSON.parse(await fs.readFile(path.join(opsProductRoot(c), 'manifests', req.manifestSha256 + '.json')));
+      runtime.activeManifestSha256 = req.manifestSha256;
+      runtime.epoch = randomUUID().replaceAll('-', '');
+      const { dllSha256, operations, capabilities } = manifest.modules[0];
+      if (runtime.modules.ActorOps?.dllSha256 !== dllSha256 && counters.mode !== 'reuse_generation') counters.generation++;
+      runtime.modules.ActorOps = { generation: counters.generation, dllSha256, operations, capabilities };
+      return { report: { status: 'ok', session, request_id: requestId, transaction_id: tx.transactionId, ops_pack: structuredClone(runtime) } };
+    } finally { await cleanup(); }
+  };
+  async function invoke(args, action = 'deploy') {
+    const tool = ['check', 'verify', 'status'].includes(action) ? 'ue427_bridge' : 'ue427_bridge_maintain';
+    const reply = await callTool(tool, { ...(['verify', 'status'].includes(action) ? { project: f.project } : f.args), action, ...args },
+      { ipc: true, root: f.root, approvalBase: c.userRoot, editorRequest,
+        manageBridge: (input, options) => manageBridge({ cacheRoot: c.cacheRoot, ...input }, options) });
+    const body = JSON.parse(reply.json);
+    assert.ok(body.result, reply.json.slice(0, 700));
+    return { ...body.result, category: reply.category };
+  }
+  async function prepare() {
+    const result = await invoke({}, 'prepare');
+    assert.equal(result.outcome, 'prepared', result.error);
+    assert.equal(result.ops.provenanceValid, true);
+    return { candidateManifestSha256: result.candidateManifestSha256, approvedImports: result.approvedImports };
+  }
+  const candidate = await prepare();
+  assert.deepEqual(candidate.approvedImports, { ActorOps: ['kernel32.dll'] });
+  const cold = await invoke({});
+  assert.equal(cold.outcome, 'deployed', cold.error);
+  assert.equal(await readOpsTrust(c), null);
+  const hot = { reloadOps: true, session, ...candidate };
+  counters.running = true;
+  return { ...f, c, hot, counters, invoke, prepare, runtime, source, plugin, modulePath, peers, publications };
+}
+
+for (const versions of ['ABC', 'ABA']) test('Ops activation and rollback preserve immutable evidence and fresh generations ' + versions, async t => {
+  const f = await opsFixture(t);
+  const epochs = new Set([f.runtime.epoch]), requests = new Set(), proofs = new Map();
+  let previous = '';
+  for (const [index, version] of [...versions].entries()) {
+    await f.put(f.source, 'official ' + version);
+    const candidate = await f.prepare();
+    const digest = candidate.candidateManifestSha256;
+    const proof = await readOpsProvenance(f.c, digest);
+    assert.equal(proof.candidateManifestSha256, digest);
+    assert.deepEqual(proof.approvedImports, candidate.approvedImports);
+    assert.equal(proof.sourceClosureSha256, (await discoverOpsSources(f.c)).sourceClosureSha256);
+    if (proofs.has(version)) assert.deepEqual(proof, proofs.get(version));
+    else proofs.set(version, proof);
+    const epoch = f.runtime.epoch;
+    const result = await f.invoke({ ...f.hot, ...candidate });
+    assert.equal(result.state, 'committed', result.error);
+    const tx = await readOpsTransaction(f.c, result.transactionId);
+    assert.equal(tx.state, 'committed');
+    assert.equal(tx.requestId, result.requestId);
+    requests.add(tx.requestId);
+    assert.equal(tx.expectedRuntimeManifestSha256, previous);
+    assert.equal(tx.expectedDiskManifestSha256, previous);
+    assert.equal(tx.candidateManifestSha256, digest);
+    assert.equal(tx.epoch, epoch);
+    assert.equal(tx.activatedEpoch, f.runtime.epoch);
+    epochs.add(tx.activatedEpoch);
+    assert.deepEqual(tx.activatedGenerations, { ActorOps: index + 1 });
+    const trust = await readOpsTrust(f.c);
+    assert.equal(trust.previousManifestSha256, previous);
+    assert.equal(trust.activeManifestSha256, digest);
+    const verified = await f.invoke({}, 'verify');
+    assert.ok(verified.capabilities.includes('actor_batch_v1'));
+    assert.equal(verified.opsPack.modules.ActorOps.dllSha256, proof.modules[0].dllSha256);
+    assert.equal(verified.opsPack.modules.ActorOps.generation, index + 1);
+    previous = digest;
+  }
+  assert.equal(epochs.size, 4);
+  assert.equal(requests.size, 3);
+  assert.equal(new Set([...proofs.values()].map(p => p.modules[0].dllSha256)).size, new Set(versions).size);
+  assert.equal(f.counters.grants, 3);
+  assert.equal(f.counters.reloads, 3);
+});
+
+test('a changed DLL reporting the previous generation cannot commit or replay activation', async t => {
+  const f = await opsFixture(t);
+  assert.equal((await f.invoke(f.hot)).state, 'committed');
+  await f.put(f.source, 'official B');
+  f.counters.mode = 'reuse_generation';
+  const bad = await f.invoke({ ...f.hot, ...await f.prepare() });
+  assert.equal(bad.state, 'unknown');
+  assert.equal(bad.errorCode, 'ops_runtime_mismatch');
+  assert.equal(bad.replayAllowed, false);
+  assert.equal((await readOpsTrust(f.c)).activeManifestSha256, f.hot.candidateManifestSha256);
+  assert.equal((await readOpsTransaction(f.c, bad.transactionId)).state, 'unknown');
+});
+
+test('only the targeted Editor moves to B and the other project reports the A/B drift on status', async t => {
+  const f = await opsFixture(t);
+  assert.equal((await f.invoke(f.hot)).state, 'committed');
+  const project = path.join(f.root, 'Other', 'Other.uproject');
+  await f.put(project, JSON.parse(await fs.readFile(f.project)));
+  const peer = { runtime: structuredClone(f.runtime), session: randomUUID() };
+  f.peers.set(project, peer);
+  f.publications.length = 0;
+  await f.put(f.source, 'official B');
+  const b = await f.prepare();
+  const result = await f.invoke({ ...f.hot, ...b });
+  assert.equal(result.state, 'committed', result.error);
+  assert.equal(result.opsDiagnostic.code, 'ops_other_sessions_unchanged');
+  assert.equal(result.opsDiagnostic.sameEngine, 2);
+  assert.deepEqual(f.publications, ['status', 'ops_reload'].map(operation =>
+    ({ operation, project: f.project, session: f.hot.session })));
+  const target = await f.invoke({}, 'status');
+  assert.equal(target.report.ops_pack.activeManifestSha256, b.candidateManifestSha256);
+  assert.equal(target.report.autoMaintenance.opsDiagnostic, undefined);
+  const other = await f.invoke({ project }, 'status');
+  assert.equal(other.report.ops_pack.activeManifestSha256, f.hot.candidateManifestSha256);
+  assert.deepEqual(other.report.autoMaintenance.opsDiagnostic, { code: 'ops_session_manifest_differs', session: peer.session,
+    trustedManifestSha256: b.candidateManifestSha256, runtimeManifestSha256: f.hot.candidateManifestSha256 });
+  assert.equal(f.counters.grants, 2);
+});
+
+test('Ops rejects simultaneous cache DLL and manifest forgery, and unapproved imports before signing', async t => {
+  const f = await opsFixture(t);
+  const { c, invoke, hot } = f;
+  const check = await invoke({}, 'check');
+  assert.equal(check.installed, 'cache_verified');
+  assert.equal(check.opsDeployment, 'hot_update_available');
+  assert.deepEqual(check.ops.addedImports, hot.approvedImports);
+  for (const approvedImports of [undefined, { ActorOps: ['unapproved.dll'] }])
+    assert.equal((await invoke({ ...hot, approvedImports })).category, 'denied');
+  const root = opsCache(c, (await discoverOpsSources(c)).sourceClosureSha256);
+  const file = path.join(root, 'manifest.json');
+  const manifest = JSON.parse(await fs.readFile(file));
+  const image = manifest.modules[0];
+  image.dllSha256 = sha256('replacement');
+  await f.put(path.join(root, 'modules', dllName(image)), 'replacement');
+  await f.put(file, manifest);
+  const forged = await invoke({ ...hot, candidateManifestSha256: sha256(await fs.readFile(file)) });
+  assert.equal(forged.errorCode, 'ops_provenance_invalid');
+  assert.equal((await invoke({}, 'check')).ops.provenanceValid, false);
+  assert.equal(f.counters.grants, 0);
+  assert.equal(await readOpsTrust(c), null);
+});
+
+test('Ops activation commit failure recovers only exact runtime, without reloading or swapping the kernel', async t => {
+  const f = await opsFixture(t);
+  const { c, invoke, hot, counters, runtime } = f;
+  const before = await fs.stat(f.modulePath, { bigint: true });
+  const original = await fs.readFile(f.project);
+  counters.failCommit = true;
+  const result = await invoke(hot);
+  assert.equal(result.state, 'activated_not_committed', JSON.stringify(result));
+  assert.equal(result.runtimeActivated, true);
+  assert.equal(result.diskCommitted, false);
+  assert.equal((await readOpsTransaction(c, result.transactionId)).state, result.state);
+  assert.equal(await readOpsTrust(c), null);
+  counters.failCommit = false;
+  const recover = { recoverTransactionId: result.transactionId };
+  runtime.modules.ActorOps.generation++;
+  assert.equal((await invoke(recover)).errorCode, 'ops_recovery_invalid');
+  runtime.modules.ActorOps.generation--;
+  const epoch = runtime.epoch;
+  runtime.epoch = 'e'.repeat(32);
+  assert.equal((await invoke(recover)).errorCode, 'ops_recovery_invalid');
+  runtime.epoch = epoch;
+  const committed = await invoke(recover);
+  assert.equal(committed.state, 'committed', committed.error);
+  assert.equal((await readOpsTrust(c)).activeManifestSha256, hot.candidateManifestSha256);
+  assert.equal((await invoke(recover)).errorCode, 'ops_recovery_invalid');
+  assert.equal(counters.reloads, 1);
+  assert.equal(counters.grants, 1);
+  assert.deepEqual(await fs.readFile(f.project), original);
+  assert.equal((await fs.stat(f.modulePath, { bigint: true })).ino, before.ino);
+  assert.equal((await invoke({}, 'check')).ops.opsInstalled, true);
+  const verified = await invoke({}, 'verify');
+  assert.deepEqual(verified.opsPack, runtime);
+  assert.ok(verified.capabilities.includes('ops_pack_v1'));
+});
+
+test('Ops stale T1 cannot replace T2 trust, even if the running Editor still reports T1', async t => {
+  const f = await opsFixture(t);
+  f.counters.failCommit = true;
+  const t1 = await f.invoke(f.hot);
+  assert.equal(t1.state, 'activated_not_committed', t1.error);
+  const previous = structuredClone(f.runtime);
+  f.counters.failCommit = false;
+  await f.put(f.source, 'official C');
+  const candidate = await f.prepare();
+  const t2 = await f.invoke({ ...f.hot, ...candidate });
+  assert.equal(t2.state, 'committed', t2.error);
+  Object.assign(f.runtime, previous);
+  assert.equal((await f.invoke({ recoverTransactionId: t1.transactionId })).errorCode, 'ops_stale_transaction');
+  assert.equal((await readOpsTrust(f.c)).activeManifestSha256, candidate.candidateManifestSha256);
+  assert.equal(f.counters.reloads, 2);
+});
+
+test('Ops cold deployment honors locks, performs no IPC and preserves previous pin', async t => {
+  const f = await opsFixture(t);
+  const { session, reloadOps, ...cold } = f.hot;
+  assert.equal((await f.invoke(cold)).errorCode, 'editor_busy');
+  const lock = path.join(f.engineRoot, '.dsh-bridge-deploy.lock');
+  const owner = { pid: 88, action: 'deploy', transactionId: randomUUID(), startedAt: new Date().toISOString() };
+  await f.put(lock, owner);
+  const busy = await f.invoke(f.hot);
+  assert.equal(busy.errorCode, 'deploy_busy');
+  assert.deepEqual(busy.lockOwner, owner);
+  assert.deepEqual(JSON.parse(await fs.readFile(lock)), owner);
+  await fs.unlink(lock);
+  f.counters.running = false;
+  assert.equal((await f.invoke(cold)).state, 'committed');
+  await f.put(f.source, 'official B');
+  assert.equal((await f.invoke(await f.prepare())).state, 'committed');
+  const trust = JSON.parse(await fs.readFile(opsTrustPath(f.c)));
+  assert.equal(trust.previousManifestSha256, cold.candidateManifestSha256);
+  assert.equal(f.counters.reloads, 0);
+});
+
+test('Ops definite rejection fails and each interrupted activation persists an unknown ID without replay', async t => {
+  const f = await opsFixture(t);
+  for (const mode of ['reject', 'timeout', 'cancelled', 'lost_response']) {
+    f.counters.mode = mode;
+    const reply = await f.invoke(f.hot);
+    assert.equal(reply.state, mode === 'reject' ? 'failed' : 'unknown', reply.error);
+    assert.equal(reply.category, reply.state);
+    const tx = await readOpsTransaction(f.c, reply.transactionId);
+    assert.equal(tx.state, reply.state);
+    assert.equal(tx.requestId, reply.requestId);
+    assert.equal((await f.invoke({ recoverTransactionId: tx.transactionId })).errorCode, 'ops_recovery_invalid');
+    assert.equal(await readOpsTrust(f.c), null);
+  }
+  assert.equal(f.counters.reloads, 4);
 });

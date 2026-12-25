@@ -44,6 +44,16 @@ for (const [recipeId, recipe] of Object.entries(RECIPE_DEFINITIONS)) {
       assert.equal(path.dirname(generated.root), os.tmpdir());
       assert.equal(JSON.parse(await fs.readFile(generated.pluginPath, 'utf8')).Modules[0].LoadingPhase, 'None');
       const names = await fs.readdir(generated.sourceDir);
+      for (const name of ['AssetResolver.h', 'AssetResolver.cpp', 'RecipeRequest.h']) {
+        assert.equal(await fs.readFile(path.join(generated.sourceDir, name), 'utf8'),
+          await fs.readFile(new URL(`../../native/QueryRecipes/Source/${name}`, import.meta.url), 'utf8'));
+      }
+      for (const name of ['BridgeUtils.h', 'PropertyReadTypes.h', 'ReflectedFields.cpp', 'ReflectedFields.h',
+        'ReflectedValueWriter.cpp', 'ReflectedValueWriter.h', 'ReflectedValueTraversal.h']) {
+        assert.deepEqual(await fs.readFile(path.join(generated.sourceDir, name)), await fs.readFile(new URL(`../../native/Shared/${name}`, import.meta.url)));
+      }
+      for (const name of names) assert.doesNotMatch(name, /^(?:RequestGate|\w+Batch|ComponentScalar|Material(?:Scalar|Vector|Static|Texture|Sources))\.h$/);
+      assert.ok(!names.includes('Tests'));
       for (const source of recipe.sources) {
         assert.ok(names.includes(`${source}.cpp`));
         assert.equal(await fs.readFile(path.join(generated.sourceDir, `${source}.cpp`), 'utf8'), await fs.readFile(new URL(`../../native/QueryRecipes/Source/${source}.cpp`, import.meta.url), 'utf8'));
@@ -55,7 +65,9 @@ for (const [recipeId, recipe] of Object.entries(RECIPE_DEFINITIONS)) {
       const dispatch = await fs.readFile(path.join(generated.sourceDir, 'RecipeDispatch.cpp'), 'utf8');
       assert.ok(!dispatch.includes('DispatchBlueprintEdit'));
       assert.ok(!dispatch.includes('void DispatchRequest'));
-      assert.ok(!dispatch.includes('edit_blueprint'));
+      const parameters = await fs.readFile(path.join(generated.sourceDir, 'RecipeParameters.cpp'), 'utf8');
+      assert.doesNotMatch(dispatch + parameters, /edit_blueprint|edit_data_table|EditOperation|RequestGate|FValidatedRequest/);
+      assert.match(dispatch, /DispatchRecipeRequest\(const FRecipeRequest&/);
       const expected = ({ properties: 'InspectProperties', defaults: 'InspectBlueprintDefaults', data: 'InspectDataAsset', material: 'InspectMaterialAsset', world: 'InspectEditorWorld' })[recipe.view] ?? (recipe.operation === 'inspect_niagara' ? 'InspectNiagaraAsset' : 'BuildBlueprintReport');
       assert.ok(dispatch.includes(`${expected}(`), expected);
       assert.ok(!dispatch.includes('static_mesh_inspection'));
@@ -79,6 +91,8 @@ test('rejects disabled or unknown recipes and unbound query identity before crea
 test('optional fixture module carries original property behavior tests and UHT fixture into temporary plugin', async () => {
   const generated = await generateRecipeModule({ recipeId: 'properties', queryHash: hash, includeTests: true });
   try {
+    assert.equal(await fs.readFile(path.join(generated.sourceDir, 'Tests', 'AssetResolverTests.cpp'), 'utf8'),
+      await fs.readFile(new URL('../../native/QueryRecipes/Source/Tests/AssetResolverTests.cpp', import.meta.url), 'utf8'));
     assert.equal(await fs.readFile(path.join(generated.sourceDir, 'Tests', 'PropertyReadTests.cpp'), 'utf8'), await fs.readFile(new URL('../../native/QueryRecipes/Source/Tests/PropertyReadTests.cpp', import.meta.url), 'utf8'));
     assert.ok((await fs.readFile(path.join(generated.sourceDir, 'PropertyReadFixture.h'), 'utf8')).includes('PropertyReadFixture.generated.h'));
     assert.ok((await fs.readFile(path.join(generated.sourceDir, 'Tests', 'RecipeTestAdapter.cpp'), 'utf8')).includes('#if WITH_DEV_AUTOMATION_TESTS'));
@@ -89,10 +103,33 @@ test('each generation owns a unique temporary plugin', async () => {
   const b = await generateRecipeModule({ recipeId: 'properties', queryHash: hash });
   try { assert.notEqual(a.root, b.root); } finally { await a.cleanup(); await b.cleanup(); }
 });
+test('recipe fixture adapters and collectors have a closed set of local headers without the kernel gate', async () => {
+  const local = new Set();
+  for (const root of ['Shared', 'UE427EditorBridge/Source/UE427EditorBridge', 'QueryRecipes/Source']) {
+    for (const name of await fs.readdir(new URL(`../../native/${root}/`, import.meta.url))) local.add(name);
+  }
+  for (const recipeId of ['properties', 'world.actors', 'data.rows', 'widget.tree']) {
+    const generated = await generateRecipeModule({ recipeId, queryHash: hash, includeTests: true });
+    try {
+      const names = await fs.readdir(generated.sourceDir, { recursive: true });
+      const rules = await fs.readFile(path.join(generated.sourceDir, generated.moduleName + '.Build.cs'), 'utf8');
+      assert.ok(rules.includes('PrivateIncludePaths.Add(ModuleDirectory)'));
+      assert.ok(names.includes('RecipeRequest.h'));
+      assert.ok(!names.includes('RequestGate.h'));
+      for (const file of names.filter(name => /\.(?:cpp|h)$/.test(name))) {
+        const source = await fs.readFile(path.join(generated.sourceDir, file), 'utf8');
+        assert.doesNotMatch(source, /RequestGate\.h|FValidatedRequest/, file);
+        for (const [, header] of source.matchAll(/^#include "([^/"]+\.h)"/gm)) {
+          if (local.has(header)) assert.ok(names.includes(header), file + ' needs ' + header);
+        }
+      }
+    } finally { await generated.cleanup(); }
+  }
+});
 test('generic bridge has no domain acquisition implementation or live legacy branch', async () => {
   const base = new URL('../../native/UE427EditorBridge/Source/UE427EditorBridge/', import.meta.url);
   const names = await fs.readdir(base);
-  for (const name of ['BlueprintReport', 'BlueprintDefaults', 'WidgetAnimationReport', 'DataInspection', 'PropertyInspection', 'MaterialInspection', 'NiagaraInspection', 'WorldInspection', 'RegistryInspection', 'RegistryDiscovery', 'StaticMeshInspection']) assert.ok(!names.includes(`${name}.cpp`), name);
+  for (const name of ['AssetResolver', 'AssetResolverTests', 'BlueprintReport', 'BlueprintDefaults', 'WidgetAnimationReport', 'DataInspection', 'PropertyInspection', 'MaterialInspection', 'NiagaraInspection', 'WorldInspection', 'RegistryInspection', 'RegistryDiscovery', 'StaticMeshInspection']) assert.ok(!names.includes(`${name}.cpp`), name);
   const dispatcher = await fs.readFile(new URL('Dispatcher.cpp', base), 'utf8');
   assert.ok(dispatcher.includes('ExecuteQuery(Request, Receipt)'));
   assert.doesNotMatch(dispatcher, /Inspect(?:Niagara|Material|Data|Properties|EditorWorld)|BuildBlueprintReport|InspectBlueprintDefaults/);

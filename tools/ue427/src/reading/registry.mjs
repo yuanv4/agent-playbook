@@ -2,7 +2,7 @@ import path from 'node:path';
 import { publicQuerySchema, validateQuerySpec } from '../query/policy.mjs';
 import { queryRequestData, logicalQueryRequest } from './query-contract.mjs';
 import { createHash } from 'node:crypto';
-import { snapshot } from '../edit-operations.mjs';
+import { snapshot } from '../snapshot.mjs';
 import { batchSchemas } from '../edit-catalog.mjs';
 import { sameReadSelection, propertyReadSelection, domainFieldSets } from '../property-read-contract.mjs';
 import { materialFieldSets, niagaraFieldSets } from './domain-fields.mjs';

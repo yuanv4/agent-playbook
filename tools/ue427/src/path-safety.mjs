@@ -1,6 +1,9 @@
+import { realpath as resolveComponents } from 'node:fs';
+import { promisify } from 'node:util';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
 
+const componentPath = promisify(resolveComponents);
 const comparable = p => process.platform === 'win32' ? normalize(p).toLowerCase() : normalize(p);
 
 async function isWindowsShortNameAlias(cursor, canonicalParent, actual, info) {
@@ -47,7 +50,16 @@ export async function assertNoPathLinks(p, onUnsafe, stopAt) {
       let actual = canonical;
       if (parent !== cursor) {
         actual = canonical ?? await realpath(cursor);
-        canonical = await realpath(parent);
+        try { canonical = await realpath(parent); }
+        catch (error) {
+          // Restricted Windows profiles may deny a handle to an ancestor while
+          // allowing the child. Require both component resolution and the native
+          // final path of the child to agree. Every ancestor still passes lstat.
+          if (process.platform !== 'win32' || error.code !== 'EPERM' ||
+              comparable(dirname(actual)) !== comparable(parent) ||
+              comparable(await componentPath(parent)) !== comparable(parent)) throw error;
+          canonical = dirname(actual);
+        }
         const expected = join(canonical, basename(cursor));
         if (comparable(actual) !== comparable(expected)) {
           if (!await isWindowsShortNameAlias(cursor, canonical, actual, info)) onUnsafe(cursor);

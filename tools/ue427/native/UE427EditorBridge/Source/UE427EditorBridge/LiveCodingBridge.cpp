@@ -1,5 +1,4 @@
 #include "LiveCodingBridge.h"
-#include "Dispatcher.h"
 #include "ReceiptBuilder.h"
 #include "Editor.h"
 #include "Modules/ModuleManager.h"

@@ -1,4 +1,4 @@
-#include "RequestGate.h"
+#include "RecipeRequest.h"
 #include "BridgeUtils.h"
 #include "RecipeSelectors.h"
 
@@ -37,7 +37,7 @@ bool ParseNameFilter(const TSharedPtr<FJsonValue>& Value, TArray<FString>& Out)
     }
     return true;
 }
-bool ParsePropertyRead(const TSharedRef<FJsonObject>& Body, FValidatedRequest& Request)
+bool ParsePropertyRead(const TSharedRef<FJsonObject>& Body, FRecipeRequest& Request)
 {
     const bool bRead = Request.Operation == TEXT("read");
     if (!bRead) return !Body->HasField(TEXT("target")) && !Body->HasField(TEXT("discover")) && !Body->HasField(TEXT("read_budget"));
@@ -101,7 +101,7 @@ bool ParsePropertyRead(const TSharedRef<FJsonObject>& Body, FValidatedRequest& R
     }
     return true;
 }
-bool ParseFieldSets(const TSharedRef<FJsonObject>& Body, FValidatedRequest& Request)
+bool ParseFieldSets(const TSharedRef<FJsonObject>& Body, FRecipeRequest& Request)
 {
     if (!Body->HasField(TEXT("field_sets"))) return true;
     const bool bMaterial = Request.Operation == TEXT("inspect") && Request.View == TEXT("material");
@@ -127,16 +127,15 @@ bool ParseFieldSets(const TSharedRef<FJsonObject>& Body, FValidatedRequest& Requ
 FGateResult GateRecipeParameters(const TSharedRef<FJsonObject>& Body, const FString& ExpectedId, const FGateContext& Context)
 {
     FGateResult Result;
-    FValidatedRequest& Request = Result.Request;
+    FRecipeRequest& Request = Result.Request;
 
-    FString Schema, BodyId;
+    FString Schema, BodyId, Project;
     const bool bFields = Body->TryGetStringField(TEXT("schema"), Schema) &&
         Body->TryGetStringField(TEXT("operation"), Request.Operation) &&
-        Body->TryGetStringField(TEXT("project"), Request.Project) &&
+        Body->TryGetStringField(TEXT("project"), Project) &&
         Body->TryGetStringField(TEXT("request_id"), BodyId) && BodyId == ExpectedId;
-    Request.RequestId = BodyId;
     const bool bProjectOk = bFields && Schema == TEXT("ue427-editor-request-v1") &&
-        NormalizePath(Request.Project).Equals(NormalizePath(Context.ProjectFile), ESearchCase::IgnoreCase);
+        NormalizePath(Project).Equals(NormalizePath(Context.ProjectFile), ESearchCase::IgnoreCase);
 
     // Omitted policy stays memory-only for legacy Pi clients. Never coerce JSON values.
     bool bLoadIfNeeded = false;
@@ -172,50 +171,30 @@ FGateResult GateRecipeParameters(const TSharedRef<FJsonObject>& Body, const FStr
 
     Body->TryGetStringField(TEXT("asset"), Request.Asset);
 
-    const bool bEdit = Request.Operation == TEXT("edit_blueprint") || Request.Operation == TEXT("edit_data_table");
-    const TSharedPtr<FJsonValue>* OperationsValue = Body->Values.Find(TEXT("operations"));
-    const TArray<TSharedPtr<FJsonValue>>* Operations = nullptr;
-    const TSharedPtr<FJsonObject>* OperationObject = nullptr;
-    const bool bEditOperationsValid = OperationsValue && (*OperationsValue).IsValid() &&
-        (*OperationsValue)->Type == EJson::Array && (*OperationsValue)->TryGetArray(Operations) &&
-        Operations && Operations->Num() == 1 && (*Operations)[0].IsValid() &&
-        (*Operations)[0]->Type == EJson::Object && (*Operations)[0]->TryGetObject(OperationObject) &&
-        OperationObject && OperationObject->IsValid();
-    if (bEditOperationsValid) Request.EditOperation = *OperationObject;
-    bool bEditFieldsValid = true;
-    if (bEdit)
-    {
-        for (const auto& Field : Body->Values)
-        {
-            if (Field.Key != TEXT("schema") && Field.Key != TEXT("request_id") &&
-                Field.Key != TEXT("operation") && Field.Key != TEXT("project") &&
-                Field.Key != TEXT("session") && Field.Key != TEXT("asset") &&
-                Field.Key != TEXT("operations")) bEditFieldsValid = false;
-        }
-    }
-
     const bool bCachedPaths = Request.Operation == TEXT("cached_registry_subpaths");
     const bool bDiscovery = Request.Operation == TEXT("discover_registry") || bCachedPaths;
     bool bDiscoveryFieldsValid = true;
     if (bDiscovery)
     {
+        FString PackagePath, AssetClass;
+        bool bRecursive = false;
         for (const auto& Field : Body->Values)
             if (Field.Key != TEXT("schema") && Field.Key != TEXT("request_id") && Field.Key != TEXT("operation")
                 && Field.Key != TEXT("project") && Field.Key != TEXT("session") && Field.Key != TEXT("package_path")
                 && Field.Key != TEXT("recursive") && Field.Key != TEXT("tag_names") && Field.Key != TEXT("asset_class") && Field.Key != TEXT("load_if_needed")) bDiscoveryFieldsValid = false;
-        bDiscoveryFieldsValid &= Body->TryGetStringField(TEXT("package_path"), Request.PackagePath)
-            && IsRegistryDiscoveryPath(Request.PackagePath)
-            && Body->HasTypedField<EJson::Boolean>(TEXT("recursive")) && Body->TryGetBoolField(TEXT("recursive"), Request.bRecursive)
+        bDiscoveryFieldsValid &= Body->TryGetStringField(TEXT("package_path"), PackagePath)
+            && IsRegistryDiscoveryPath(PackagePath)
+            && Body->HasTypedField<EJson::Boolean>(TEXT("recursive")) && Body->TryGetBoolField(TEXT("recursive"), bRecursive)
             && LoadIfNeededValue && bLoadIfNeededValid && !bLoadIfNeeded;
         if (bCachedPaths && (Body->HasField(TEXT("asset_class")) || Body->HasField(TEXT("tag_names")))) bDiscoveryFieldsValid = false;
         if (Body->HasField(TEXT("asset_class")))
-            bDiscoveryFieldsValid &= Body->HasTypedField<EJson::String>(TEXT("asset_class")) && Body->TryGetStringField(TEXT("asset_class"), Request.AssetClass) && IsRegistryDiscoveryClass(Request.AssetClass);
-        Request.bHasTagNames = Body->HasField(TEXT("tag_names"));
-        if (Request.bHasTagNames)
+            bDiscoveryFieldsValid &= Body->HasTypedField<EJson::String>(TEXT("asset_class")) && Body->TryGetStringField(TEXT("asset_class"), AssetClass) && IsRegistryDiscoveryClass(AssetClass);
+        if (Body->HasField(TEXT("tag_names")))
         {
+            TArray<FString> TagNames;
             const TSharedPtr<FJsonValue>* Tags = Body->Values.Find(TEXT("tag_names"));
-            bDiscoveryFieldsValid &= ParseNameFilter(*Tags, Request.TagNames);
-            for (const FString& Name : Request.TagNames)
+            bDiscoveryFieldsValid &= ParseNameFilter(*Tags, TagNames);
+            for (const FString& Name : TagNames)
                 if (!IsRegistryDiscoveryClass(Name) || Name.Equals(TEXT("None"), ESearchCase::IgnoreCase)) bDiscoveryFieldsValid = false;
         }
     }
@@ -258,10 +237,8 @@ FGateResult GateRecipeParameters(const TSharedRef<FJsonObject>& Body, const FStr
         { Request.Operation != TEXT("inspect") && MemberNamesValue != nullptr, TEXT("member_names_require_inspect") },
         { !bNiagaraSelectorsValid, NiagaraSelectorError },
         { bHasNiagaraSelectors && Request.Operation != TEXT("inspect_niagara"), TEXT("niagara_selectors_require_inspect_niagara") },
-        { bEdit && (!SessionValue || !(*SessionValue).IsValid() || (*SessionValue)->Type != EJson::String || RequestSession.IsEmpty() || RequestSession != Context.Session), TEXT("edit_requires_session") },
-        { bEdit && !bEditFieldsValid, TEXT("invalid_edit_fields") },
-        { bEdit && !bEditOperationsValid, TEXT("invalid_edit_operations") },
-        { !bEdit && OperationsValue != nullptr, TEXT("operations_require_edit") },
+        { Body->HasField(TEXT("operations")), TEXT("unexpected_operations") },
+        { Request.Operation != TEXT("read") && Request.Operation != TEXT("inspect") && Request.Operation != TEXT("inspect_niagara") && !bDiscovery, TEXT("unsupported_operation") },
     };
     for (const FGateRule& Rule : Rules)
     {

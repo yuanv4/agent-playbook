@@ -31,7 +31,7 @@ SOFTWARE.
 ========================================================================
 mattpocock/skills @ 6634aff3416b6cd9cc6ac825ab68349096ff35eb
 Source: https://github.com/mattpocock/skills
-Adaptation: grilling, diagnosing-bugs, codebase-design and domain-modeling retain English source material with scope and portability changes. DEEPENING.md, GLOSSARY-FORMAT.md and ADR-FORMAT.md retain the originals. DESIGN-IT-TWICE.md adapts the delegation steps. The checkpoint procedure incorporates handoff.
+Adaptation: handoff/SKILL.md, DEEPENING.md, GLOSSARY-FORMAT.md and ADR-FORMAT.md retain the originals. grilling, diagnosing-bugs, codebase-design and domain-modeling retain English source material with scope and portability changes. DESIGN-IT-TWICE.md adapts the delegation steps. The checkpoint procedure also incorporates handoff conventions.
 License file: LICENSE
 ------------------------------------------------------------------------
 MIT License

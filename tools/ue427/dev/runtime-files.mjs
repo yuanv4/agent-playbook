@@ -13,6 +13,11 @@ export const ue427StandaloneFiles = [
 ];
 
 export const ue427BridgeFiles = [
+  'native/Shared',
+  'native/OpsModules/ActorOps',
+  'native/OpsModules/DataOps',
+  'native/OpsModules/MaterialOps',
+  'native/OpsModules/BlueprintOps',
   'native/UE427EditorBridge/Source',
   'native/UE427EditorBridge/UE427EditorBridge.uplugin',
   'native/UE427EditorBridge/Config/FilterPlugin.ini',

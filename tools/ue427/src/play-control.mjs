@@ -1,4 +1,4 @@
-import { snapshot } from './edit-operations.mjs';
+import { snapshot } from './snapshot.mjs';
 
 const ACTIONS = Object.freeze(['pie_start', 'pie_status', 'pie_stop', 'automation_list', 'automation_run', 'automation_status', 'automation_stop']);
 const PIE_STATES = Object.freeze(['idle', 'starting', 'running', 'stopping']);

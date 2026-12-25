@@ -66,12 +66,20 @@ struct FPeImage
 #endif
 bool AuditQueryImage(const TArray<uint8>& Bytes, const TArray<FString>& ApprovedImports, FString& Error, const TCHAR* Entry)
 {
+    return AuditNativeImage(Bytes, ApprovedImports, { FString(Entry) }, false, Error);
+}
+
+bool AuditNativeImage(const TArray<uint8>& Bytes, const TArray<FString>& ApprovedImports,
+    const TArray<FString>& RequiredExports, bool bRequireExactImports, FString& Error, uint32* OutSizeOfImage)
+{
 #if PLATFORM_WINDOWS
     FPeImage Image { Bytes, {}, {} };
-    if (!Image.Parse()) { Error = TEXT("query_pe_invalid"); return false; }
+    if (!Image.Parse() || !Image.Header.OptionalHeader.SizeOfImage) { Error = TEXT("query_pe_invalid"); return false; }
     const auto& Delay = Image.Header.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT];
     if (Delay.VirtualAddress || Delay.Size) { Error = TEXT("query_delay_imports_forbidden"); return false; }
     const auto& Imports = Image.Header.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    TSet<FString> AllowedNames, ActualNames;
+    for (const FString& Name : ApprovedImports) AllowedNames.Add(Name.ToLower());
     bool bTerminated = !Imports.VirtualAddress && !Imports.Size;
     for (uint32 Index = 0; !bTerminated && Index < 4096; Index++)
     {
@@ -81,11 +89,20 @@ bool AuditQueryImage(const TArray<uint8>& Bytes, const TArray<FString>& Approved
         if (!Import.Name && !Import.FirstThunk && !Import.OriginalFirstThunk) { bTerminated = true; break; }
         FString Name;
         if (!Image.Name(Import.Name, Name) || Name.Contains(TEXT("/")) || Name.Contains(TEXT("\\")) || Name.Contains(TEXT(":"))) break;
-        bool bApproved = false;
-        for (const FString& Allowed : ApprovedImports) if (Name.Equals(Allowed, ESearchCase::IgnoreCase)) { bApproved = true; break; }
-        if (!bApproved || !GetModuleHandleW(*Name)) { Error = TEXT("query_import_not_approved_or_resident"); return false; }
+        Name = Name.ToLower();
+        if (Name.Len() <= 4 || !Name.EndsWith(TEXT(".dll"))) break;
+        for (const TCHAR C : Name)
+        {
+            if (!(FChar::IsAlnum(C) || C == '_' || C == '-' || C == '.'))
+            { Error = TEXT("query_import_table_invalid"); return false; }
+        }
+        ActualNames.Add(Name);
+        if (!AllowedNames.Contains(Name) || !GetModuleHandleW(*Name)) { Error = TEXT("query_import_not_approved_or_resident"); return false; }
     }
     if (!bTerminated) { Error = TEXT("query_import_table_invalid"); return false; }
+    if (bRequireExactImports && ActualNames.Num() != AllowedNames.Num())
+    { Error = TEXT("native_import_set_mismatch"); return false; }
+    TArray<FString> Missing = RequiredExports;
     const auto& Exports = Image.Header.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
     IMAGE_EXPORT_DIRECTORY Directory;
     if (!Exports.VirtualAddress || !Image.RvaAt(Exports.VirtualAddress, Directory) || Directory.NumberOfNames > 65536 || Directory.NumberOfFunctions > 65536)
@@ -100,14 +117,23 @@ bool AuditQueryImage(const TArray<uint8>& Bytes, const TArray<FString>& Approved
         if (NamePosition > MAX_uint32 || OrdinalPosition > MAX_uint32 || !Image.RvaAt(static_cast<uint32>(NamePosition), NameRva) || !Image.RvaAt(static_cast<uint32>(OrdinalPosition), Ordinal)) break;
         FString Name;
         if (!Image.Name(NameRva, Name)) break;
-        if (!Name.Equals(Entry, ESearchCase::CaseSensitive)) continue;
+        const int32 Match = Missing.IndexOfByPredicate([&Name](const FString& Entry)
+        {
+            return Name.Equals(Entry, ESearchCase::CaseSensitive);
+        });
+        if (Match == INDEX_NONE) continue;
         const uint64 FunctionPosition = static_cast<uint64>(Directory.AddressOfFunctions) + Ordinal * sizeof(FunctionRva);
         if (Ordinal >= Directory.NumberOfFunctions || FunctionPosition > MAX_uint32 || !Image.RvaAt(static_cast<uint32>(FunctionPosition), FunctionRva) || !FunctionRva) break;
         if (FunctionRva >= Exports.VirtualAddress && static_cast<uint64>(FunctionRva) < static_cast<uint64>(Exports.VirtualAddress) + Exports.Size)
         { Error = TEXT("query_forwarded_entry_forbidden"); return false; }
         uint32 Offset = 0;
         if (!Image.Offset(FunctionRva, 1, Offset)) break;
-        return true;
+        Missing.RemoveAtSwap(Match);
+        if (Missing.Num() == 0)
+        {
+            if (OutSizeOfImage) *OutSizeOfImage = Image.Header.OptionalHeader.SizeOfImage;
+            return true;
+        }
     }
     Error = TEXT("query_entry_missing_or_invalid");
     return false;

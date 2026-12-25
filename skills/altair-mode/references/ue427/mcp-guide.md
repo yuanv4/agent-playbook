@@ -31,7 +31,7 @@
 | `ue427_play` | `false/true/false/true` | Allow（宿主配置） | 仅控制自有 PIE，执行或停止 Automation |
 | `ue427_save` | `false/true/false/false` | Ask | 显式 `packages[]` 保存到磁盘，禁 PIE |
 | `ue427_compile` | `false/true/false/true` | Ask | 项目锁 UBT / Live Coding 编译，禁止静默 Hot Reload，关重开 Editor 需显式授权和参数 |
-| `ue427_bridge_maintain` | `false/true/false/true` | Ask | 桥接缓存 `prepare` 与共享插件 `deploy`（需已备缓存、禁 `closeEditor`、改 `.uproject` 需 `enableProject: true`） |
+| `ue427_bridge_maintain` | `false/true/false/true` | Ask | 微内核与 Ops DLL 的 `prepare`、冷部署、热更新（`reloadOps`）及恢复（`recoverTransactionId`）；禁 `closeEditor` |
 | `ue427_native` | `false/true/false/true` | 始终 Ask | 原生 DLL 查询（`mode="query"`）与动作（`mode="action"`） |
 | `ue427_python` | `false/true/false/true` | 始终 Ask | 启用 PythonScriptPlugin 的 Editor 内执行 Python（无沙箱，PIE 期间禁用） |
 
@@ -41,6 +41,7 @@
 
 - 路径边界：所有工具的 `project`、`engineRoot`、`cacheRoot`、`expectedPluginPath`、日志与性能文件均须传本机盘符绝对路径（拒绝相对路径、无盘符斜线路径、UNC 与符号链接/联接）；离线回执、资产盘点与截图严格限制在目标 `.uproject` 所在项目目录内。
 - 离线验证：传 `ue427_read` 参数 `{"action":"discover"}` 查读取目录，传 `{"action":"discover","editAction":"batch"}` 查编辑操作 schema，传 `{"action":"validate_edit","edit":{...}}` 预检编辑，传 `{"action":"validate_query",...}` 核对宿主清单和查询 DLL（不访问 Editor）。
+- 官方 Ops Pack：业务域由 4 个随包官方 DLL 提供，未激活时返回 `ops_module_unavailable`；维护与热更新（`reloadOps: true`）走 30 秒一次性 grant，流程见 [MCP 与桥](../../procedures/mcp-and-bridge.md)。
 - 动态原生查询/动作统一走 `ue427_native`：
   - `mode="query"`：核对 `report.query_trust.version` 为 `ue427-session-query-v2`，首次将构建证据 `query-candidate.json` 绝对路径传入 `queryCandidate`，后续省略复用会话 pin。
   - `mode="action"`：核对 `report.action_trust.version` 为 `ue427-session-action-v1`，传 `slot`（`edit.*`/`write.*`/`control.*`）、`target` 和 `params`；新增/替换时传 `actionCandidate`。每次执行均写入绑定完整输入的 30 秒一次性 grant 供 C++ 桥校验。

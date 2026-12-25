@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { logicalQueryRequest } from './reading/query-contract.mjs';
-import { snapshot } from './edit-operations.mjs';
+import { snapshot } from './snapshot.mjs';
 import { readOfflineObservation } from './protocol.mjs';
 import { OFFLINE_READ_BUILDS, HISTORICAL_DATA_BUILD_ID } from './contract/wire.mjs';
 import { OFFLINE_TRUST_LIMITATION } from './offline-trust.mjs';

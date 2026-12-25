@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { OPS_DOMAINS } from '../../src/ops/ops-builder.mjs';
 import { BLUEPRINT_DELETE_NODES_CAPABILITY, WIDGET_SET_VARIABLE_CAPABILITY, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY, BUILD_ID, MAX_REQUEST_BYTES, VIEW_CONTRACTS, RUNTIME_IDENTITY_CAPABILITY, DIRTY_PACKAGES_CAPABILITY, OPERATION_CAPABILITIES } from '../../src/contract/wire.mjs';
 
 // Cross-language parity for the mailbox wire contract. The JS table is the host's
-// single source; the native module's single source is ViewContract.cpp (plus the
-// shared limits in BridgeUtils.h). If either side grows a new view/version/capability,
+// single source. Native capabilities come from ViewContract.cpp and OpsHost.cpp.
+// If either side grows a new view/version/capability,
 // this test fails before the two can drift apart silently.
 const dir = fileURLToPath(new URL('../../native/UE427EditorBridge/Source/UE427EditorBridge/', import.meta.url));
 const contract = readFileSync(`${dir}ViewContract.cpp`, 'utf8');
-const limits = readFileSync(`${dir}BridgeUtils.h`, 'utf8');
-const dispatcher = readFileSync(`${dir}Dispatcher.cpp`, 'utf8');
+const limits = readFileSync(new URL('../../native/Shared/BridgeUtils.h', import.meta.url), 'utf8');
 
 const hasWireLiteral = (value) => contract.includes(`TEXT("${value}")`);
 
@@ -109,11 +109,47 @@ test('FindViewContract maps each view to the exact JS contract scope', () => {
 });
 
 test('native announces no capability the JS contract does not know', () => {
-  const announced = new Set([...contract.matchAll(/TEXT\("([a-z][a-z0-9_]*_v\d)"\)/g)].map((match) => match[1]));
-  const editCapabilities = ['datatable_scalar_edit_v1', 'blueprint_float_default_edit_v1', 'blueprint_bool_default_edit_v1', 'blueprint_int_default_edit_v1', 'blueprint_edit_v1', 'widget_tree_edit_v1', 'widget_click_event_v1', 'blueprint_unlua_bind_v1', BLUEPRINT_DELETE_NODES_CAPABILITY, WIDGET_SET_VARIABLE_CAPABILITY, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY];
+  const announced = new Set([...contract.matchAll(/TEXT\("([a-z][a-z0-9_]*_v\d+)"\)/g)].map((match) => match[1]));
+  const domains = readFileSync(dir + 'OpsHost.cpp', 'utf8').split('const FDomain Domains[] = {')[1].split('\n};')[0];
+  const dynamic = [...domains.matchAll(/TEXT\("(\w+_v\d+)"\)/g)].map(m => m[1]);
+  assert.deepEqual(dynamic, Object.values(OPS_DOMAINS).flatMap(d => d.capabilities));
+  for (const capability of dynamic) {
+    assert.equal(announced.has(capability), false, 'kernel advertises ' + capability);
+    announced.add(capability);
+  }
+  for (const capability of Object.values(OPERATION_CAPABILITIES)) assert.ok(announced.has(capability), capability);
+  const retired = ['datatable_scalar_edit_v1', 'blueprint_float_default_edit_v1', 'blueprint_bool_default_edit_v1', 'blueprint_int_default_edit_v1', 'blueprint_edit_v1', 'widget_tree_edit_v1', 'widget_click_event_v1'];
+  for (const capability of retired) assert.equal(announced.has(capability), false, capability);
+  assert.ok(announced.has(OPERATION_CAPABILITIES.data_batch));
+  const editCapabilities = ['blueprint_unlua_bind_v1', BLUEPRINT_DELETE_NODES_CAPABILITY, WIDGET_SET_VARIABLE_CAPABILITY, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY];
   const known = new Set([RUNTIME_IDENTITY_CAPABILITY, DIRTY_PACKAGES_CAPABILITY, ...editCapabilities, ...Object.values(OPERATION_CAPABILITIES), ...Object.values(VIEW_CONTRACTS).flatMap((view) => [...view.receiptCapabilities, ...view.liveCapabilities, ...(view.optionalCapabilities ?? [])])]);
   assert.equal(announced.has('static_mesh_inspect_v1'), false);
   assert.ok(announced.has(RUNTIME_IDENTITY_CAPABILITY), 'optional runtime identity capability is announced');
   for (const capability of editCapabilities) assert.ok(announced.has(capability), `missing native capability ${capability}`);
   for (const capability of announced) assert.ok(known.has(capability), `unexpected native capability ${capability}`);
+});
+
+test('Blueprint batch receipts advertise optional capabilities only for their operation types', () => {
+  const entry = readFileSync(new URL('../../native/OpsModules/BlueprintOps/BlueprintOpsEntry.cpp', import.meta.url), 'utf8');
+  const run = entry.slice(entry.indexOf('bool RunRequest('));
+  const batch = run.slice(run.indexOf('TEXT("blueprint_batch")'), run.indexOf('ExecuteBlueprintBatch('));
+  assert.ok(batch.includes('TEXT("' + OPERATION_CAPABILITIES.blueprint_batch + '")'));
+  const conditional = [...batch.matchAll(/IsType<(\w+)>\(\)[^;]*;[^;]*Capabilities\.Add\([^\n]*TEXT\("(\w+)"\)/g)];
+  assert.deepEqual(conditional.map(([, type, cap]) => [type, cap]), [
+    ['FBatchUnLuaBind', 'blueprint_unlua_bind_v1'], ['FBatchDeleteNodes', BLUEPRINT_DELETE_NODES_CAPABILITY],
+    ['FBatchWidgetSetVariable', WIDGET_SET_VARIABLE_CAPABILITY],
+    ['FBatchWidgetAnimationPlaybackRange', WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY],
+  ]);
+});
+
+test('Ops kernel v21 alone authorizes live reads while 0.13 remains replayable', async () => {
+  const { BLUEPRINT_RECEIPT_BUILDS, OPERATION_EFFECTS } = await import('../../src/contract/wire.mjs');
+  const { isCompatibleBridge } = await import('../../src/bridge-compatibility.js');
+  const old = 'UE427EditorBridge-0.13.0-cpp-query-v1';
+  assert.equal(BUILD_ID, 'UE427EditorBridge-0.14.0-ops-v1');
+  assert.ok(BLUEPRINT_RECEIPT_BUILDS.includes(old));
+  assert.equal(isCompatibleBridge({ status: 'ready', build_id: old, capabilities: ['ops_pack_v1'] }), false);
+  assert.equal(OPERATION_EFFECTS.ops_reload, 'write');
+  assert.ok(hasWireLiteral(OPERATION_CAPABILITIES.ops_reload));
+  assert.equal(JSON.parse(readFileSync(dir + '../../UE427EditorBridge.uplugin')).Version, 21);
 });

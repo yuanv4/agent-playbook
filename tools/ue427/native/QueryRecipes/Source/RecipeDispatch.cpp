@@ -1,6 +1,6 @@
 #include "RecipeDispatch.h"
 #include "BridgeUtils.h"
-#include "RequestGate.h"
+#include "RecipeRequest.h"
 #include "ReceiptBuilder.h"
 #include "ViewContract.h"
 #include "AssetResolver.h"
@@ -27,7 +27,7 @@ FString ObjectPathForPackage(const FString& Asset)
     return Asset + TEXT(".") + FPackageName::GetShortName(Asset);
 }
 
-void DispatchNiagara(const FValidatedRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
+void DispatchNiagara(const FRecipeRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
 {
     Receipt.SetEnvelope(Contract, Request.View);
     ReflectedFields::EchoFieldSets(Request.FieldSets, Receipt.Get());
@@ -56,7 +56,7 @@ void DispatchNiagara(const FValidatedRequest& Request, const FViewContract& Cont
     }
 }
 
-void DispatchMaterial(const FValidatedRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
+void DispatchMaterial(const FRecipeRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
 {
     Receipt.SetEnvelope(Contract, Request.View);
     ReflectedFields::EchoFieldSets(Request.FieldSets, Receipt.Get());
@@ -80,7 +80,7 @@ void DispatchMaterial(const FValidatedRequest& Request, const FViewContract& Con
     }
 }
 
-void DispatchProperties(const FValidatedRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
+void DispatchProperties(const FRecipeRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
 {
     Receipt.SetEnvelope(Contract, Request.View);
     if (Request.bLoadIfNeeded) { Receipt.Fail(TEXT("property_read_never_loads_assets")); return; }
@@ -95,7 +95,7 @@ void DispatchProperties(const FValidatedRequest& Request, const FViewContract& C
     Receipt.SetStatus(TEXT("ok"));
 }
 
-void DispatchData(const FValidatedRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
+void DispatchData(const FRecipeRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
 {
     Receipt.SetEnvelope(Contract, Request.View);
     FResolvedAsset Resolved = ResolveAsset(ObjectPathForPackage(Request.Asset), Request.bLoadIfNeeded);
@@ -118,7 +118,7 @@ void DispatchData(const FValidatedRequest& Request, const FViewContract& Contrac
     }
 }
 
-void DispatchBlueprint(const FValidatedRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
+void DispatchBlueprint(const FRecipeRequest& Request, const FViewContract& Contract, FReceiptBuilder& Receipt)
 {
     const FString ObjectPathName = ObjectPathForPackage(Request.Asset);
     FResolvedAsset Resolved;

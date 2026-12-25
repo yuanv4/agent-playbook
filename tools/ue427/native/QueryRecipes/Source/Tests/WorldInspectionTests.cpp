@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "WorldInspection.h"
 #include "Dispatcher.h"
-#include "RequestGate.h"
+#include "RecipeRequest.h"
 #include "ReceiptBuilder.h"
 #include "ViewContract.h"
 #include "Editor.h"
@@ -31,7 +31,7 @@ bool FWorldInspectionTest::RunTest(const FString& Parameters)
     const FString PackageName = World->GetOutermost()->GetName();
     const bool bDirty = World->GetOutermost()->IsDirty();
     const int32 LevelCount = World->GetLevels().Num();
-    FValidatedRequest Request;
+    FRecipeRequest Request;
     Request.Operation = TEXT("inspect"); Request.View = TEXT("world"); Request.Asset = PackageName;
     FReceiptBuilder Receipt(TEXT("test-session"), TEXT("test-project"));
     Receipt.Begin(TEXT("world-test"), TEXT("pending"));

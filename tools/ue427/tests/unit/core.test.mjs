@@ -1,11 +1,15 @@
 import test from 'node:test';
+import { OPERATION_CAPABILITIES } from '../../src/contract/wire.mjs';
 import assert from 'node:assert/strict';
-import { createUE427Service, editSchemaLookup, OPERATIONS } from '../../src/core/index.js';
+import { createUE427Service, OPERATIONS } from '../../src/core/index.js';
 import { prepareQuery } from '../fixtures/query-envelope.mjs';
 import { project, ready, CAPABILITIES, domainReport } from '../fixtures/support.mjs';
 
 const inspect = { project, target: '/Game/Test', content: 'blueprint' };
-const editArgs = () => ({ project, asset: '/Game/Test', session: 's', operations: [{ op: 'add_variable', name: 'Health', type: 'int', expected_dirty: false }] });
+const editArgs = () => ({
+  project, asset: '/Game/Test', session: 's', action: 'batch',
+  batch: { expectedDirty: false, operations: [{ opId: 'health', op: 'add_variable', name: 'Health', type: { category: 'int', container: 'none' } }] },
+});
 const allow = { authorize: () => true, assertWritable: () => true };
 const checked = { outcome: 'checked', installed: 'current_unverified', pluginEnabled: true, editorCount: 1, conflicts: [] };
 const result = report => ({ report, receiptPath: 'receipt.json', elapsedMs: 1 });
@@ -21,7 +25,7 @@ function fixture(policy = allow, overrides = {}) {
     async editorRequest(input, options) {
       calls.push({ kind: 'editor', input, signal: options.signal });
       if (overrides.editorRequest) return overrides.editorRequest(input, options);
-      return result(input.operation === 'status' ? ready({ capabilities: [...CAPABILITIES, 'blueprint_edit_v1'] }) : domainReport(input));
+      return result(input.operation === 'status' ? ready({ capabilities: [...CAPABILITIES, OPERATION_CAPABILITIES.blueprint_batch] }) : domainReport(input));
     },
   });
   return { service, calls };
@@ -34,21 +38,14 @@ test('core requires both host policy callbacks without requiring DSH services', 
   assert.equal(typeof createUE427Service({ policy: allow }).execute, 'function');
 });
 
-test('offline edit schema exposes availability without authorization or I/O', async () => {
-  const forbidden = () => { throw new Error('unexpected authorization'); };
+test('legacy edit tools reject before authorization and batch discovery stays offline', async () => {
+  const forbidden = () => assert.fail('unexpected authorization');
   const { service, calls } = fixture({ authorize: forbidden, assertWritable: forbidden });
-  const schema = await service.execute('ue427_editor_edit_schema', { op: 'add_variable' });
-  assert.equal(schema.availability.enabled, true);
-  assert.deepEqual(schema.observations.requiredContents, ['blueprint']);
-  const disabled = editSchemaLookup({ op: 'graph_add_call_node' });
-  assert.equal(disabled.availability.enabled, false);
-  assert.deepEqual(disabled.observations.requiredContents, []);
-  assert.equal(disabled.observations.nextAction, 'stop_disabled');
-  for (const op of ['stage_int_variable_default', 'stage_bool_variable_default', 'stage_float_variable_default']) {
-    const stage = await service.execute('ue427_editor_edit_schema', { op });
-    assert.deepEqual(stage.observations.requiredContents, ['blueprint', 'blueprint.defaults']);
-    assert.equal(stage.observations['blueprint.defaults'].atomicWithBlueprint, false);
+  for (const tool of ['ue427_editor_edit', 'ue427_data_edit', 'ue427_editor_edit_schema']) {
+    await assert.rejects(service.execute(tool, { project }), /Unsupported tool/);
   }
+  const schema = await service.execute('ue427_read', { action: 'discover', editAction: 'batch', op: 'add_variable' });
+  assert.ok(schema.operationSchema.required.includes('name'));
   assert.deepEqual(calls, []);
 });
 
@@ -60,7 +57,8 @@ test('validation and disabled operations reject before host authorization or I/O
     ['ue427_read', { ...inspect, loadIfNeeded: true }],
     ['ue427_read', { ...inspect, content: 'registry' }],
     ['ue427_read', { project, target: '/Game/Test', content: 'static_mesh' }],
-    ['ue427_editor_edit', { ...editArgs(), operations: [] }],
+    ['ue427_edit', { ...editArgs(), operations: [] }],
+    ['ue427_edit', { ...editArgs(), batch: { expectedDirty: false, operations: [] } }],
   ]) await assert.rejects(service.execute(name, args));
   assert.equal(authorizations, 0);
   assert.deepEqual(calls, []);
@@ -101,7 +99,7 @@ test('core refuses writes without explicit writable permission', async () => {
   for (const decision of [false, undefined, null]) {
     let authorized = false;
     const { service, calls } = fixture({ assertWritable: () => decision, authorize() { authorized = true; return true; } });
-    await assert.rejects(service.execute('ue427_editor_edit', editArgs()), { code: 'approval_denied' });
+    await assert.rejects(service.execute('ue427_edit', editArgs()), { code: 'approval_denied' });
     await assert.rejects(service.execute('ue427_bridge_manage', { project, action: 'deploy' }), { code: 'approval_denied' });
     assert.equal(authorized, false);
     assert.deepEqual(calls, []);
@@ -112,14 +110,14 @@ test('edit uses the authorized snapshot and requires the matching live bridge', 
   const args = editArgs();
   const { service, calls } = fixture({
     assertWritable: () => true,
-    authorize({ request }) { assert.equal(request.operations[0].name, 'Health'); args.operations[0].name = 'Changed'; return true; },
+    authorize({ request }) { assert.equal(request.batch.operations[0].name, 'Health'); args.batch.operations[0].name = 'Changed'; return true; },
   });
-  await service.execute('ue427_editor_edit', args);
-  assert.deepEqual(calls.map(call => call.input.operation), ['status', 'edit_blueprint']);
-  assert.equal(calls[1].input.operations[0].name, 'Health');
-  for (const live of [ready({ session: 'other' }), ready({ build_id: 'old' }), ready()]) {
+  await service.execute('ue427_edit', args);
+  assert.deepEqual(calls.map(call => call.input.operation), ['status', 'blueprint_batch']);
+  assert.equal(calls[1].input.batch.operations[0].name, 'Health');
+  for (const live of [ready({ session: 'other', capabilities: [OPERATION_CAPABILITIES.blueprint_batch] }), ready({ build_id: 'old', capabilities: [OPERATION_CAPABILITIES.blueprint_batch] }), ready()]) {
     const rejected = fixture(allow, { editorRequest: () => result(live) });
-    await assert.rejects(rejected.service.execute('ue427_editor_edit', editArgs()), /mismatch/);
+    await assert.rejects(rejected.service.execute('ue427_edit', editArgs()), /mismatch/);
     assert.equal(rejected.calls.length, 1);
   }
 });
@@ -129,7 +127,7 @@ test('cancellation before or during approval prevents publication', async () => 
     const controller = new AbortController();
     if (before) controller.abort();
     const { service, calls } = fixture({ assertWritable: () => true, authorize() { controller.abort(); return true; } });
-    await assert.rejects(service.execute('ue427_editor_edit', editArgs(), { signal: controller.signal }), { code: 'cancelled' });
+    await assert.rejects(service.execute('ue427_edit', editArgs(), { signal: controller.signal }), { code: 'cancelled' });
     assert.deepEqual(calls, []);
   }
 });
@@ -138,20 +136,20 @@ test('cancellation during the live handshake prevents edit publication with a ca
   const controller = new AbortController();
   const { service, calls } = fixture(allow, { editorRequest() {
     controller.abort();
-    return result(ready({ capabilities: [...CAPABILITIES, 'blueprint_edit_v1'] }));
+    return result(ready({ capabilities: [...CAPABILITIES, OPERATION_CAPABILITIES.blueprint_batch] }));
   } });
-  await assert.rejects(service.execute('ue427_editor_edit', editArgs(), { signal: controller.signal }), { code: 'cancelled' });
+  await assert.rejects(service.execute('ue427_edit', editArgs(), { signal: controller.signal }), { code: 'cancelled' });
   assert.deepEqual(calls.map(call => call.input.operation), ['status']);
 });
 
 test('published request errors retain identity and are never replayed', async () => {
   const error = Object.assign(new Error('result unknown'), { code: 'request_timeout', requestId: 'original', receiptPath: 'pending.json' });
   const { service, calls } = fixture(allow, { editorRequest(input) {
-    if (input.operation === 'status') return result(ready({ capabilities: [...CAPABILITIES, 'blueprint_edit_v1'] }));
+    if (input.operation === 'status') return result(ready({ capabilities: [...CAPABILITIES, OPERATION_CAPABILITIES.blueprint_batch] }));
     throw error;
   } });
-  await assert.rejects(service.execute('ue427_editor_edit', editArgs()), actual => actual === error);
-  assert.deepEqual(calls.map(call => call.input.operation), ['status', 'edit_blueprint']);
+  await assert.rejects(service.execute('ue427_edit', editArgs()), actual => actual === error);
+  assert.deepEqual(calls.map(call => call.input.operation), ['status', 'blueprint_batch']);
 });
 
 test('maintenance preserves phase approvals and verify uses a fresh handshake', async () => {
@@ -308,5 +306,18 @@ test('service.run strictly binds opId and rejects conflicting actions, contents,
     } else {
       assert.match(err?.message ?? '', /Unsupported domain operation/, `non-core opId ${opId} (${spec.layer}) must not be dispatched by service.run`);
     }
+  }
+});
+
+test('Ops preflight distinguishes an unavailable domain from an outdated kernel and admits the built-in adapter', async () => {
+  for (const [pack, accepted] of [[{ modules: {}, builtinDomains: [] }, false],
+    [{ modules: {}, builtinDomains: ['BlueprintOps'] }, true],
+    [{ modules: { BlueprintOps: { generation: 1 } }, builtinDomains: [] }, true]]) {
+    const live = ready({ ops_pack: pack, capabilities: ['ops_pack_v1', OPERATION_CAPABILITIES.blueprint_batch] });
+    const { service, calls } = fixture(allow, { editorRequest: () => result(live) });
+    const attempt = service.execute('ue427_edit', editArgs());
+    if (!accepted) await assert.rejects(attempt, { code: 'ops_module_unavailable', rejectedBeforeExecution: true });
+    else await attempt;
+    assert.equal(calls.length, accepted ? 2 : 1);
   }
 });

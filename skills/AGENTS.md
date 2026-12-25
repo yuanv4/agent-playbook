@@ -9,7 +9,7 @@
 - **单目录自包含**：相对链接不逃出技能目录；同级技能仅在模式 `SKILL.md` 以纯文本写 `../<name>/SKILL.md` 并在缺失时安全降级。
 - **索引与触发**：增删改名同步更新下方索引（`scripts/check-repo.mjs` 双向校验）与 `tests/fixtures/bundled-skills.mjs`；手动技能（`disable-model-invocation: true`）须提交 `agents/openai.yaml`（`allow_implicit_invocation: false`），`description <= 500` 字符；单技能评测放 `evals/`（构建自动剔除）。跨版本对照使用[独立题库](../tests/fixtures/skill-baselines/cases.json)。
 
-## 技能索引（25 项）
+## 技能索引（26 项）
 
 ### 工作流模式（1 项，手动）
 
@@ -21,7 +21,7 @@
 
 业务仓仍使用 `.agents/playbooks/ue427/`。从 `skills/altair-mode/` 运行 `node scripts/check-playbooks.mjs <project-root> --show`。仅 `ue427.*` 四本剧本接受覆写，只有 `context` 可替换一次。对照[覆写规则](altair-mode/procedures/ue427.md)检查条件和实际语义，校验通过不授予权限。
 
-### 原子技能（16 项）
+### 原子技能（17 项）
 
 | 技能 | 调用 | 说明 |
 | --- | --- | --- |
@@ -35,6 +35,7 @@
 | [`experience-capture`](experience-capture/SKILL.md) | 自动 | 复用经验筛选与按层级固化 |
 | [`file-hygiene`](file-hygiene/SKILL.md) | 自动 | 防止工作区与持久路径残留杂文件 |
 | [`grilling`](grilling/SKILL.md) | 自动 | 开放决策分轮设计树追问 |
+| [`handoff`](handoff/SKILL.md) | 手动 | 将当前对话压缩为脱敏跨会话交接文档（写系统临时目录） |
 | [`instruction-design`](instruction-design/SKILL.md) | 自动 | Agent 技能/剧本/原则/规则的评估、准入与演进 |
 | [`interrogate`](interrogate/SKILL.md) | 手动 | 只读对抗式审查（仅保留实锤问题） |
 | [`skill-eval`](skill-eval/SKILL.md) | 自动 | 技能触发、执行与越界评测 |

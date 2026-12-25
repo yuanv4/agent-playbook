@@ -62,7 +62,7 @@ const minCatalog = JSON.parse(minDiscoverRes.json).result;
 assert.ok(Buffer.byteLength(JSON.stringify(minCatalog), 'utf8') <= 4096, `MCP discover 4096 catalog exceeded maxOutputBytes (${Buffer.byteLength(JSON.stringify(minCatalog), 'utf8')})`);
 const projectionPlan = planRead({ project: path.resolve('Fixture.uproject'), target: '/Game/Test', fields: ['Speed'], projection: { pointer: '/fields/0/value' } });
 assert.equal(Object.hasOwn(projectionPlan.request, 'projection'), false, 'output projection never changes native acquisition');
-const nativeRoot = path.join(ueRoot, 'native/UE427EditorBridge/Source/UE427EditorBridge');
+const nativeRoot = path.join(ueRoot, 'native/Shared');
 for (const file of ['PropertyInspection.cpp', 'ReflectedFields.cpp', 'ReflectedValueWriter.cpp']) {
   const text = await readFile(path.join(file === 'PropertyInspection.cpp' ? path.join(ueRoot, 'native/QueryRecipes/Source') : nativeRoot, file), 'utf8');
   assert.doesNotMatch(text, /TEXT\("(?:SRGB|LODBias|Filter)"\)/, `${file} cannot specialize the acceptance fields`);

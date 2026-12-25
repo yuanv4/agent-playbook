@@ -6,10 +6,7 @@ import { resolve } from 'node:path';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createRequest, publicRequest } from '../../src/request.mjs';
 import { editorRequest } from '../../src/client.js';
-import { mount, tool, project } from '../fixtures/support.mjs';
-
-const id = '0123456789abcdef0123456789abcdef';
-const call = { op: 'graph_add_call_node', expected_dirty: false, graph_path: '/Game/Test.Test:Graph', graph_guid: id, expected_node_count: 3, x: 0, y: 0, function_name: 'Test', expected_function_path: '/Game/Test.Test_C:Test', expected_flags_hex: '04020401', expected_parameters: [], function_graph_path: '/Game/Test.Test:Test', function_graph_guid: id };
+import { project } from '../fixtures/support.mjs';
 
 test('disabled registry inputs reject accessors without invoking them', () => {
   let accessed = 0;
@@ -18,14 +15,20 @@ test('disabled registry inputs reject accessors without invoking them', () => {
   assert.equal(accessed, 0);
 });
 
-test('writable permission precedes special graph call refusal and approval', async () => {
-  const args = { project, asset: '/Game/Test', session: 's', operations: [call] };
-  for (const preset of ['read-only', 'workspace-write']) {
-    const mounted = mount('allowed-once', { async editorRequest() { assert.fail('must not publish'); } }, preset);
-    const execute = tool(mounted, 'ue427_editor_edit').execute;
-    await assert.rejects(execute(args, { agent: { session: {} } }), preset === 'read-only' ? /read.only/i : /live attempt failed after mutation; inspect the asset and do not retry/);
-    assert.deepEqual(mounted.requests, []);
+test('retired edits and stray top-level operations fail before publication', () => {
+  const base = { project, asset: '/Game/Test', session: 's' };
+  for (const operation of ['edit_blueprint', 'edit_data_table']) {
+    assert.throws(() => createRequest({ ...base, operation }), /unsupported bridge operation/);
   }
+  for (const input of [
+    { project, operation: 'status' }, { ...base, operation: 'inspect' }, { ...base, operation: 'inspect_niagara' },
+    { ...base, operation: 'blueprint_batch', batch: { expectedDirty: false, operations: [{ opId: 'fn', op: 'add_function', name: 'Test' }] } },
+  ]) {
+    assert.doesNotThrow(() => createRequest(input));
+    for (const operations of [[], undefined, null]) assert.throws(() => createRequest({ ...input, operations }), /top-level operations/);
+    assert.throws(() => createRequest({ ...input, get operations() { assert.fail('getter invoked'); } }), /top-level operations/);
+  }
+  assert.throws(() => publicRequest('ue427_editor_status', { project, operations: [] }), /Unsupported argument: operations/);
 });
 
 test('publish refusals precede signal validation and do not create mailbox', async t => {
@@ -35,7 +38,6 @@ test('publish refusals precede signal validation and do not create mailbox', asy
   const requests = [
     [createRequest({ ...base, operation: 'inspect', view: 'static_mesh', loadIfNeeded: true }), 'static_mesh_inspection_disabled_pending_synchronization'],
     [createRequest({ ...base, operation: 'inspect', view: 'data', loadIfNeeded: true }), 'asset_loading_disabled_pending_registry_synchronization; request not published'],
-    [createRequest({ ...base, operation: 'edit_blueprint', session: 's', operations: [call] }), 'graph_node_creation_disabled_pending_reentrancy_validation; request not published'],
   ];
   for (const [request, message] of requests) await assert.rejects(editorRequest(request, { signal: 'invalid' }), { message });
   assert.deepEqual(await readdir(root), []);

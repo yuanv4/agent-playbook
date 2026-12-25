@@ -139,7 +139,8 @@ export async function readInlineScreenshot(result, { project, verifiedPath, maxB
 
 const dependencies = new Set(['ENOENT', 'ENOTDIR', 'EACCES', 'editor_endpoint_unavailable', 'runtime_identity_unverified',
   'runtime_mismatch', 'engine_not_found', 'invalid_engine', 'unsupported_engine', 'maintenance_required', 'live_version_mismatch', 'server_build_mismatch',
-  'query_artifact_unavailable', 'query_artifact_ambiguous', 'query_artifact_mismatch', 'query_runtime_mismatch', 'python_plugin_unavailable']);
+  'query_artifact_unavailable', 'query_artifact_ambiguous', 'query_artifact_mismatch', 'query_runtime_mismatch', 'python_plugin_unavailable',
+  'ops_module_unavailable']);
 
 function categoryFor(code) {
   if (code === CODES.invalidArgs) return 'invalid';
@@ -159,15 +160,32 @@ export function failure(error, signal) {
   const status = signal?.aborted ? (signal.reason?.name === 'AbortError' ? CODES.cancelled : signal.reason?.code ?? CODES.cancelled) : code;
   const detail = { code: status, message: error.message };
   if (code !== status) detail.causeCode = code;
-  for (const key of ['phase', 'stage', 'diagnostic', 'nativeError', 'requestId', 'session', 'receiptPath', 'report', 'recovery', 'nextAction', 'lockRetained', 'buildPending', 'lockPath', 'lockWarning']) {
+  for (const key of ['phase', 'stage', 'diagnostic', 'nativeError', 'requestId', 'session', 'receiptPath', 'report', 'recovery', 'nextAction', 'lockRetained', 'buildPending', 'lockPath', 'lockWarning', 'transactionId', 'diskCommitted', 'runtimeActivated', 'candidateManifestSha256', 'lockOwner', 'rejectedBeforeExecution']) {
     if (error[key] !== undefined) detail[key] = error[key];
   }
-  return { category: detail.recovery?.outcome === 'unknown' || detail.buildPending ? 'unknown' : categoryFor(status), error: detail };
+  if (detail.rejectedBeforeExecution && status === code) {
+    const reason = detail.nativeError ?? code;
+    if (reason === 'ops_generation_changed_while_queued' || reason === 'ops_module_unavailable') {
+      detail.code = reason;
+      detail.recovery = {
+        publication: 'not_published', outcome: 'not_executed', mayHaveModifiedAsset: false, replayAllowed: false,
+        ...detail.recovery,
+        nextAction: reason === 'ops_generation_changed_while_queued'
+          ? 'Verify the current Ops generation and inspect fresh values before submitting a new request. Do not replay the queued request.'
+          : 'Check the target session and its active Ops modules. Review and activate the required domain before submitting a new request.',
+      };
+    }
+  }
+  return { category: detail.recovery?.outcome === 'unknown' || detail.buildPending ? 'unknown' : categoryFor(detail.code), error: detail };
 }
 
 export function outcome(result, group) {
   const report = result.report ?? result.receipt ?? result;
   const reason = result.error?.code ?? result.errorCode ?? result.diagnostic?.code ?? report.error?.code ?? report.errorCode;
+  if (result.state === 'unknown' || report.state === 'unknown' || result.outcome === 'unknown' || report.outcome === 'unknown') return { category: 'unknown', code: reason ?? 'outcome_unknown' };
+  if (result.state === 'activated_not_committed' || report.state === 'activated_not_committed' || result.outcome === 'activated_not_committed' || report.outcome === 'activated_not_committed') {
+    return { category: 'failed', code: result.state === 'activated_not_committed' || report.state === 'activated_not_committed' ? 'activated_not_committed' : reason ?? 'activated_not_committed' };
+  }
   if (result.buildPending || reason === 'build_result_unknown' || result.error?.recovery?.outcome === 'unknown' || result.recovery?.outcome === 'unknown' ||
       (group === 'lookup' && (result.state !== 'completed' || !result.receipt?.status))) return { category: 'unknown', code: reason ?? 'outcome_unknown' };
   if (result.status === 'maintenance_required' || report.status === 'maintenance_required') return { category: 'unavailable', code: 'maintenance_required' };
@@ -196,7 +214,11 @@ export function formatResult(context, status, result, maxBytes = 1048576, media 
   const evidence = {
     command: context.command, action: context.action, code: status.code ?? info.code, causeCode: info.causeCode,
     requestId: info.requestId ?? result?.request_id ?? report.request_id ?? report.requestId ?? result?.source?.requestId ?? context.requestId,
-    state: result?.state, outcome: result?.outcome, status: report.status, lockRetained: info.lockRetained, buildPending: info.buildPending,
+    state: result?.state ?? report.state, lockOwner: result?.lockOwner ?? info.lockOwner, outcome: result?.outcome ?? report.outcome, status: report.status, lockRetained: info.lockRetained, buildPending: info.buildPending,
+    transactionId: result?.transactionId ?? report.transactionId ?? info.transactionId,
+    diskCommitted: result?.diskCommitted ?? report.diskCommitted ?? info.diskCommitted,
+    runtimeActivated: result?.runtimeActivated ?? report.runtimeActivated ?? info.runtimeActivated,
+    candidateManifestSha256: result?.candidateManifestSha256 ?? report.candidateManifestSha256 ?? info.candidateManifestSha256,
     recovery: recovery && { outcome: recovery.outcome, publication: recovery.publication, replayAllowed: recovery.replayAllowed,
       automaticRetry: recovery.automaticRetry, mayHaveModifiedAsset: recovery.mayHaveModifiedAsset },
     session: info.session ?? report.session ?? context.session, project: context.project ?? report.project,

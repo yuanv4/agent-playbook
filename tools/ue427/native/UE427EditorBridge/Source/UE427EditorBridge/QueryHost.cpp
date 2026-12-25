@@ -18,7 +18,6 @@
 #include "Serialization/JsonReader.h"
 #include "NativeModule.h"
 
-bool NativeModule::Executing = false;
 using namespace NativeModule;
 
 namespace

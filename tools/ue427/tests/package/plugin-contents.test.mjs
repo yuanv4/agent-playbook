@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { buildPlugin } from '../../../../scripts/build-plugin.mjs';
 import { validateMarketplaceConfig, validateMcpConfig, validatePluginManifest } from '../../../../scripts/plugin-config.mjs';
 import { ue427StandaloneFiles } from '../../dev/runtime-files.mjs';
+import { BRIDGE_SHARED_FILES, stageBridgeSource } from '../../src/bridge-manager.js';
+import { discoverOpsSources } from '../../src/ops/ops-builder.mjs';
 import { allSkills } from '../../../../tests/fixtures/bundled-skills.mjs';
 import { runNode } from '../fixtures/subprocess.mjs';
 
@@ -27,7 +29,7 @@ function listAllFiles(dir, prefix = '') {
   return out;
 }
 
-test('buildPlugin outputs deterministic zero-duplication altair-mode release layout', t => {
+test('buildPlugin outputs deterministic zero-duplication altair-mode release layout', async t => {
   const base = mkdtempSync(join(tmpdir(), 'altair-mode-contents-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const out1 = join(base, 'out1');
@@ -81,6 +83,40 @@ test('buildPlugin outputs deterministic zero-duplication altair-mode release lay
   assert.ok(readFileSync(join(ueOut, 'bin/server.mjs'), 'utf8').startsWith('#!/usr/bin/env node\n'));
   const filterRel = 'native/UE427EditorBridge/Config/FilterPlugin.ini';
   assert.deepEqual(readFileSync(join(ueOut, filterRel)), readFileSync(join(ueRoot, filterRel)));
+  const shared = 'native/Shared';
+  assert.deepEqual(listAllFiles(join(ueOut, shared)), [...BRIDGE_SHARED_FILES].sort());
+  for (const name of BRIDGE_SHARED_FILES) {
+    assert.deepEqual(readFileSync(join(ueOut, shared, name)), readFileSync(join(ueRoot, shared, name)));
+  }
+  const native = join(ueOut, 'native');
+  for (const file of readdirSync(native, { recursive: true })) {
+    assert.doesNotMatch(file, /(?:^|[\\/])(?:tests|binaries|intermediate|saved)(?:[\\/]|$)|Tests\.cpp$|\.(dll|pdb|obj|log)$/i);
+  }
+  const stage = join(base, 'staged-kernel');
+  await stageBridgeSource(stage, native);
+  const source = join(stage, 'Source/UE427EditorBridge');
+  assert.ok(existsSync(join(source, 'Shared/OpsAbi.h')));
+  assert.ok(existsSync(join(source, 'OpsHost.cpp')));
+  const domains = ['ActorOps', 'DataOps', 'MaterialOps', 'BlueprintOps'];
+  const staged = listAllFiles(source);
+  for (const file of staged) {
+    assert.doesNotMatch(file, /BuiltinOpsAdapter|(?:Actor|Blueprint|Data|Material)\w*Batch|Tests\.cpp$|(?:^|\/)Tests\//i);
+  }
+  for (const domain of domains) {
+    const dir = join('OpsModules', domain);
+    const production = listAllFiles(join(ueRoot, 'native', dir))
+      .filter(file => !/(?:^|\/)(?:Tests|Binaries|Intermediate|Saved)\/|Tests\.cpp$/i.test(file) && /\.(?:cpp|h|Build\.cs)$/.test(file));
+    const shippedFiles = listAllFiles(join(native, dir));
+    assert.deepEqual(shippedFiles, production, domain);
+    for (const file of [domain + 'Entry.cpp', domain + 'Entry.h', domain + '.Build.cs', domain.slice(0, -3) + 'Batch.cpp']) {
+      assert.ok(shippedFiles.includes(file), domain + '/' + file);
+    }
+    for (const file of production) assert.ok(!staged.includes(file), 'Ops source in staged kernel: ' + file);
+  }
+  const discover = root => discoverOpsSources({ opsRoot: join(root, 'OpsModules'), sharedRoot: join(root, 'Shared') });
+  const shipped = await discover(native);
+  assert.deepEqual(shipped.modules.map(m => m.domain), domains);
+  assert.deepEqual(shipped, await discover(join(ueRoot, 'native')));
 
   const notices = readFileSync(join(pluginRoot, 'THIRD-PARTY-LICENSES.txt'), 'utf8');
   for (const author of ['Lauren Tan', 'Matt Pocock', 'Anthropic, PBC', 'Evgeny Poberezkin', 'Colin McDonnell']) {
@@ -108,7 +144,7 @@ test('buildPlugin outputs deterministic zero-duplication altair-mode release lay
     assert.equal(existsSync(join(out1, forbidden)), false, `forbidden release path exists: ${forbidden}`);
   }
   for (const rel of files1) {
-    assert.doesNotMatch(rel, /(^|\/)(?:evals|node_modules|dev|tests)(\/|$)/, `forbidden file leaked into release: ${rel}`);
+    assert.doesNotMatch(rel, /(^|\/)(?:evals|node_modules|dev|tests)(\/|$)/i, `forbidden file leaked into release: ${rel}`);
     assert.doesNotMatch(rel, /(^|\/)mcp_config\.json$/, `forbidden mcp_config.json leaked: ${rel}`);
     assert.doesNotMatch(rel, /(^|\/)(?:AGENTS|CLAUDE)\.md$/i, `unexpected agent instruction file leaked: ${rel}`);
   }

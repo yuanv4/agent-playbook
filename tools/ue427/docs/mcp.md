@@ -65,7 +65,7 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 | `ue427_play` | `false/true/false/true` | Ask | Allow | PIE 启停与 Automation 执行/停止 |
 | `ue427_save` | `false/true/false/false` | Ask | Ask | 显式 `packages[]` 持久化保存，禁 PIE |
 | `ue427_compile` | `false/true/false/true` | Ask | Ask | 项目锁 UBT / Live Coding 编译（显式 `closeEditor`/`reopenEditor`） |
-| `ue427_bridge_maintain` | `false/true/false/true` | Ask | Ask | 桥接缓存 `prepare` 与引擎共享插件 `deploy`（需先 `prepare`、禁 `closeEditor`、改 `.uproject` 需 `enableProject: true`） |
+| `ue427_bridge_maintain` | `false/true/false/true` | Ask | Ask | 微内核与 Ops DLL 的 `prepare`、冷部署、热更新（`reloadOps`）及恢复（`recoverTransactionId`）；禁 `closeEditor` |
 | `ue427_native` | `false/true/false/true` | 始终 Ask | 始终 Ask | 原生 DLL 查询（`mode: "query"`）与动作（`mode: "action"`） |
 | `ue427_python` | `false/true/false/true` | 始终 Ask | 始终 Ask | 在启用 PythonScriptPlugin 的 Editor 内运行 Python（无沙箱） |
 
@@ -124,7 +124,25 @@ Windows 上的本机文件和目录使用带盘符的绝对路径，如 `C:/UE_4
 
 `editorCount` 是总数。`editorScope.blocking` 包含同引擎、同项目及无法确定归属的进程。已确认无关的其他引擎可继续运行。部署后重新握手、读取目标并确认脏状态。单独调用 `verify` 只验证实时协议，不能证明同版本的磁盘文件已经更新。
 
-当前桥接版本为 `0.12.4`（`Version 19`）。实时读取、截图、编辑和运行控制均要求当前构建。旧桥只能通过 `preflight` 或 `verify` 诊断版本差异，历史缓存不授予实时访问。已保存的回执仍可通过 `ue427_read` 的 `source` 离线分析。升级插件后需重新启动编辑器，用 `verify` 确认已加载新桥。旧的查询和动作 DLL 需按新构建标识重新准备。
+当前桥接版本为 `0.14.0`（`Version 21`）。实时读取、截图、编辑和运行控制均要求当前构建。旧桥只能通过 `preflight` 或 `verify` 诊断版本差异，历史缓存不授予实时访问。已保存的回执仍可通过 `ue427_read` 的 `source` 离线分析。升级插件后需重新启动编辑器，用 `verify` 确认已加载新桥。旧的查询和动作 DLL 需按新构建标识重新准备。
+
+## Ops Pack 的部署与恢复
+
+微内核 `UE427EditorBridge`（`UE427EditorBridge-0.14.0-ops-v1`，Version 21）负责会话、校验、排队与 DLL 调度；历史 `0.10.0`–`0.13.0` 回执仍可离线读取。4 个官方业务域源码位于 `native/OpsModules/`，构建为独立 DLL 激活后才上报能力，未激活返回 `ops_module_unavailable`：
+
+- `ActorOps`（`actor_batch`）、`DataOps`（`data_batch`、`read_data_structure`）、`MaterialOps`（`material_batch`、`read_material_structure`）、`BlueprintOps`（`create_blueprint`、`blueprint_batch`、`read_blueprint_structure`、`discover_blueprint_graph`）。
+
+### 部署、热更新与恢复
+
+1. **检查与准备**：`ue427_bridge`（`check`）查看内核与 `opsDeployment`；`ue427_bridge_maintain`（`prepare`）构建微内核缓存与 Ops 证明，审阅返回的 `candidateManifestSha256`、`approvedImports` 与 `addedImports`（禁止通过 MCP 传源码或 DLL 路径）。
+2. **冷部署**：关闭阻塞 Editor 后调 `deploy`。显式传 `candidateManifestSha256`（新增/变化导入须附完整 `approvedImports`）才会同步安装 Ops；`enableProject` 与 `reopenEditor` 各自审批。
+3. **热更新（免重启 Editor）**：内核已匹配且完成 `prepare` 后，调 `deploy` 传 `reloadOps: true`、当前 `session`、`candidateManifestSha256`（导入表变化时附完整 `approvedImports`），不可启用 `enableProject` 或 `reopenEditor`。仅作用于当前 `session`，同引擎其他 Editor 需分别热更新或重启（`ops_other_sessions_unchanged` / `ops_session_manifest_differs`）；提交后的信任记录影响后续启动。
+4. **恢复与回滚**：半提交（`activated_not_committed`）仅传 `recoverTransactionId` 调 `deploy` 补写磁盘信任；结果不明（`unknown`）用原身份查 `ue427_lookup`，禁重放；遇 `deploy_busy` 核实 `lockOwner`，不盲删锁。回滚须切回对应旧官方源码重新 `prepare` 并热更新（跨代排队请求返回 `ops_generation_changed_while_queued`，重读状态勿重放）。
+
+### 离线探针与信任边界
+
+- Win64 离线验证：`node tools/ue427/dev/check-ops-abi.mjs`（clang++ ABI/回滚/预算探针，不加载 UE）；`node tools/ue427/dev/build-ops-pack.mjs --engine-root <引擎> --cache-root <缓存> [--domain <域>] [--approval-base <目录>]`（UBT + `dumpbin` 静态审计，默认构全 4 域，不部署、不写信任）。
+- **信任边界**：Ops DLL 具备完整 Editor 进程权限，仅信任随包源码、本机工具链、宿主审批与用户目录 `%LOCALAPPDATA%/UE427EditorBridge/`（`OpsProvenance`/`OpsTrust`/`OpsTransactions`/`OpsApprovals` 30 秒一次性 grant）；产物不可变存放在 `<engineRoot>/UE427BridgeOps/<engineBuildId>/<bridgeBuildId>/`。内核固定 9 操作路由，拒绝特权入口，加载前校验 SHA-256、Win64 PE、常驻导入与直出导出，进程内不调用 `FreeLibrary`（旧文件仅在 `dryRunCleanupCandidates` 列出，不自动删除）。Query 与 Action 使用各自独立 grant，不共享 Ops 权限。
 
 ## 预检独立查询
 
@@ -309,6 +327,6 @@ node tools/ue427/dev/prepare-action.mjs --slot write.note --file tools/ue427/nat
 1. 编辑前重读目标，使用实际观测值、精确浮点值与脏状态。批次在首错处停止，检查已生效的部分。撤销组不保证完整回滚。保存用 `ue427_save` 并明列 `packages`，例如 `["/Game/BP_Demo"]`，随后读回。
 2. 截图用 `ue427_screenshot`，在 `output_path` 提供项目内的绝对 PNG 路径。替换文件需 `overwrite: true`。默认仅返回 JSON 路径；需要客户端直接看图时传 `inlineImage: true`，服务仅对同一校验路径下 `<= 4 MiB` 的常规 PNG 文件附带 `image/png` 内容块，读取/校验不通过时软降级保留 `ok: true` 并在 `inlineImageOmitted.reason` 说明原因（不重拍）。启动 PIE 或 Automation 用 `ue427_play` 并保留 `run_id`，状态查询用 `ue427_inspect_runtime`。`ue427_python` 在 Editor 中无沙箱。
 3. `ue427_compile` 在项目文件旁创建 `.ue427-build.lock` 后缀的锁目录，多会话间共享互斥。`mode: "live_coding"` 与 `headerChanged: true` 冲突。构建结果不明时检查 `lockPath`、所有者、构建进程树与回执，在确认结束前保留锁。
-4. `ue427_bridge_maintain` 的 `prepare` 只构建缓存；`deploy` 要求缓存已通过 `prepare` 就绪、影响使用同一引擎的所有项目、拒绝 `closeEditor: true`，且在需要改写 `.uproject` 启用插件时须显式传 `enableProject: true`。按[编辑器归属](#保持编辑器会话)判断阻塞。
+4. `ue427_bridge_maintain` 的 `prepare` 构建缓存并记录 Ops 证明。普通 `deploy` 要求缓存已通过 `prepare` 就绪、影响使用同一引擎的所有项目、拒绝 `closeEditor: true`，且在需要改写 `.uproject` 启用插件时须显式传 `enableProject: true`。按[编辑器归属](#保持编辑器会话)判断阻塞。
 
 请求已发出但结果不明时，保留 `project`、`session`、`requestId`、`receiptPath` 和 `recovery`。调用 `ue427_lookup` 时沿用原项目、原会话和请求 ID，即使 Editor 已重启。禁止自动重放编辑、保存、脚本、构建或部署。

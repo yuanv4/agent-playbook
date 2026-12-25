@@ -5,6 +5,7 @@
 #include "RequestExecutor.h"
 #include "QueryHost.h"
 #include "ActionHost.h"
+#include "OpsHost.h"
 #include "PlaySessionController.h"
 #include "RuntimeLogBuffer.h"
 #include "ViewContract.h"
@@ -63,12 +64,14 @@ public:
         }
         StartQueryTrust(Executor.GetSession());
         StartActionTrust(Executor.GetSession());
+        StartOpsHost(Executor.GetSession());
         GetRuntimeLogBuffer().StartCapture();
         GetPlaySessionController().Start();
         bPublished = true; TickHandle = FTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FUE427EditorBridgeModule::Tick), 0.01f);
         UE_LOG(LogTemp, Display, TEXT("UE427EditorBridge loaded version=%s module=%s session=%s project=%s"), BridgeIdentity::PluginVersion(), BridgeIdentity::ModuleName(), *Executor.GetSession(), *FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()));
     }
     virtual void ShutdownModule() override {
+        StopOpsHost();
         StopActionTrust();
         StopQueryTrust();
         if (TickHandle.IsValid()) FTicker::GetCoreTicker().RemoveTicker(TickHandle);

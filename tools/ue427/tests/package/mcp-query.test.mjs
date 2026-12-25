@@ -36,6 +36,7 @@ test('packaged plugin stdio service stages once via ue427_native without elicita
   put(join(engine, 'Engine/Binaries/Win64/UE4Editor.modules'), { BuildId: 'engine' });
   const plugin = join(engine, 'Engine/Plugins/UE427EditorBridge');
   cpSync(join(ue427Root, 'native/UE427EditorBridge'), plugin, { recursive: true });
+  cpSync(join(ue427Root, 'native/Shared'), join(plugin, 'Source/UE427EditorBridge/Shared'), { recursive: true });
   const dll = 'UE4Editor-UE427EditorBridge.dll';
   put(join(plugin, 'Binaries/Win64/UE4Editor.modules'), { BuildId: 'engine', Modules: { UE427EditorBridge: dll } });
   put(join(plugin, 'Binaries/Win64', dll), 'fixture');
@@ -53,7 +54,8 @@ test('packaged plugin stdio service stages once via ue427_native without elicita
   const requests = [];
   await installTransport(t, project, session, req => {
     if (req.operation === 'status') return { status: 'ready', build_id: BUILD_ID,
-      capabilities: [...BASE_CAPABILITIES, 'cpp_query_v1'], query_trust: trust };
+      capabilities: [...BASE_CAPABILITIES, 'cpp_query_v1', 'ops_pack_v1'], query_trust: trust,
+      ops_pack: { epoch: 'd'.repeat(32), activeManifestSha256: '', modules: {}, builtinDomains: [] } };
     const grantFile = join(approvals, req.request_id + '.json');
     const grant = existsSync(grantFile) ? JSON.parse(readFileSync(grantFile, 'utf8')) : undefined;
     requests.push({ req, grant });
@@ -74,6 +76,11 @@ test('packaged plugin stdio service stages once via ue427_native without elicita
     });
     try {
       await client.connect(transport);
+      if (withCandidate) {
+        const check = await client.callTool({ name: 'ue427_bridge', arguments: { action: 'check', project, cacheRoot: join(cwd, 'cache') } });
+        assert.equal(check.isError, false, check.content[0].text);
+        assert.deepEqual(JSON.parse(check.content[0].text).result.ops.domains, ['ActorOps', 'DataOps', 'MaterialOps', 'BlueprintOps']);
+      }
       const res = await client.callTool({ name: 'ue427_native', arguments: { mode: 'query', project, session,
         content: 'widget.tree', target: '/Game/W', ...(withCandidate ? { queryCandidate: candidate } : {}) } });
       assert.equal(res.isError, false, res.content[0].text.slice(0, 2000));

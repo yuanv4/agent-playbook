@@ -33,7 +33,7 @@ function fixture({ check = {}, live = {}, manager, request: requestHandler } = {
   return { run, calls };
 }
 test('read preflight rejects every non-read operation before disk checks or mailbox calls', async () => {
-  for (const operation of ['edit_blueprint', 'edit_data_table', 'discover_registry', 'cached_registry_subpaths', 'unknown']) {
+  for (const operation of ['blueprint_batch', 'data_batch', 'edit_blueprint', 'edit_data_table', 'discover_registry', 'cached_registry_subpaths', 'unknown']) {
     const { run, calls } = fixture();
     await assert.rejects(run({ project, operation }), TypeError);
     assert.deepEqual(calls, []);

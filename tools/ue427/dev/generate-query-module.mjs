@@ -26,11 +26,8 @@ export const RECIPE_DEFINITIONS = Object.freeze({
   'widget.animations': def('inspect', 'full', blueprint),
   'world.actors': def('inspect', 'world', ['WorldInspection']),
 });
-const shared = ['BridgeUtils.h', 'AssetResolver.h', 'AssetResolver.cpp', 'ReflectedFields.h', 'ReflectedFields.cpp', 'ReflectedValueWriter.h', 'ReflectedValueWriter.cpp', 'ReflectedValueTraversal.h', 'PropertyReadTypes.h', 'RequestGate.h', 'ReceiptBuilder.h', 'ReceiptBuilder.cpp', 'ViewContract.h', 'ViewContract.cpp'];
-// RequestGate.h embeds batch types in FValidatedRequest. Only their declarations
-// belong in the query module. Never link the edit dispatchers or batch implementations.
-const requestTypes = ['BlueprintBatch.h', 'DataBatch.h', 'MaterialBatch.h', 'ActorBatch.h', 'ComponentScalar.h',
-  'MaterialScalar.h', 'MaterialVector.h', 'MaterialStatic.h', 'MaterialTexture.h', 'MaterialSources.h'];
+const shared = ['BridgeUtils.h', 'ReflectedFields.h', 'ReflectedFields.cpp', 'ReflectedValueWriter.h', 'ReflectedValueWriter.cpp', 'ReflectedValueTraversal.h', 'PropertyReadTypes.h'];
+const bridgeSupport = ['ReceiptBuilder.h', 'ReceiptBuilder.cpp', 'ViewContract.h', 'ViewContract.cpp'];
 const modules = ['Core', 'CoreUObject', 'Engine', 'UnrealEd', 'Slate', 'SlateCore', 'UMG', 'UMGEditor', 'MovieScene', 'MovieSceneTracks', 'BlueprintGraph', 'Json', 'Projects'];
 
 async function moduleDirectory(queryHash, hostParent, prefix) {
@@ -51,8 +48,9 @@ export async function generateRecipeModule({ recipeId, queryHash, identity = {},
     await fs.mkdir(sourceDir, { recursive: true });
     const bridge = path.join(ueRoot, 'native/UE427EditorBridge/Source/UE427EditorBridge');
     const sources = path.join(ueRoot, 'native/QueryRecipes/Source');
-    for (const name of [...shared, ...requestTypes]) await fs.copyFile(path.join(bridge, name), path.join(sourceDir, name));
-    for (const name of ['RecipeParameters.cpp', 'RecipeDispatch.h', 'RecipeEntry.cpp']) await fs.copyFile(path.join(sources, name), path.join(sourceDir, name));
+    for (const name of shared) await fs.copyFile(path.join(ueRoot, 'native/Shared', name), path.join(sourceDir, name));
+    for (const name of bridgeSupport) await fs.copyFile(path.join(bridge, name), path.join(sourceDir, name));
+    for (const name of ['AssetResolver.h', 'AssetResolver.cpp', 'RecipeRequest.h', 'RecipeParameters.cpp', 'RecipeDispatch.h', 'RecipeEntry.cpp']) await fs.copyFile(path.join(sources, name), path.join(sourceDir, name));
     await fs.copyFile(path.join(sources, 'RecipeSelectors.h'), path.join(sourceDir, 'RecipeSelectors.h'));
     await fs.copyFile(path.join(sources, 'RecipeSelectors.cpp'), path.join(sourceDir, 'RecipeSelectors.cpp'));
     for (const name of recipe.sources) for (const ext of ['.cpp', '.h']) await fs.copyFile(path.join(sources, name + ext), path.join(sourceDir, name + ext));
@@ -73,18 +71,18 @@ export async function generateRecipeModule({ recipeId, queryHash, identity = {},
       if (selected === 'Blueprint') functions = functions.replace(/const bool bOk = Request.View == TEXT\("defaults"\)[\s\S]*?: BuildBlueprintReport\(BP, Receipt.Get\(\), Request.View, Request.MemberNames, bPartial, Error\);/, recipe.view === 'defaults' ? 'const bool bOk = InspectBlueprintDefaults(BP, Receipt.Get(), Request.PropertyNames, Error);' : 'const bool bOk = BuildBlueprintReport(BP, Receipt.Get(), Request.View, Request.MemberNames, bPartial, Error);');
     }
     const includes = recipe.sources.map(n => `#include "${n}.h"`).join('\n');
-    await fs.writeFile(path.join(sourceDir, 'RecipeDispatch.cpp'), `#include "RecipeDispatch.h"\n#include "RequestGate.h"\n#include "ReceiptBuilder.h"\n#include "AssetResolver.h"\n#include "BridgeUtils.h"\n#include "ReflectedFields.h"\n#include "Engine/Blueprint.h"\n#include "UObject/Package.h"\n#include "Misc/PackageName.h"\n${includes}\nnamespace {\nFString ObjectPathForPackage(const FString& Asset) { return Asset + TEXT(".") + FPackageName::GetShortName(Asset); }\n${functions}\n}\nvoid DispatchRecipeRequest(const FValidatedRequest& Request, FReceiptBuilder& Receipt) { FViewContract Contract; if (!FindViewContract(Request.Operation, Request.View, Contract)) { Receipt.Fail(TEXT("invalid_recipe_contract")); return; } ${body} }\n`);
+    await fs.writeFile(path.join(sourceDir, 'RecipeDispatch.cpp'), `#include "RecipeDispatch.h"\n#include "RecipeRequest.h"\n#include "ReceiptBuilder.h"\n#include "AssetResolver.h"\n#include "BridgeUtils.h"\n#include "ReflectedFields.h"\n#include "Engine/Blueprint.h"\n#include "UObject/Package.h"\n#include "Misc/PackageName.h"\n${includes}\nnamespace {\nFString ObjectPathForPackage(const FString& Asset) { return Asset + TEXT(".") + FPackageName::GetShortName(Asset); }\n${functions}\n}\nvoid DispatchRecipeRequest(const FRecipeRequest& Request, FReceiptBuilder& Receipt) { FViewContract Contract; if (!FindViewContract(Request.Operation, Request.View, Contract)) { Receipt.Fail(TEXT("invalid_recipe_contract")); return; } ${body} }\n`);
     await fs.writeFile(path.join(sourceDir, 'RecipeBinding.h'), `#pragma once\n#define UE427_RECIPE_ID TEXT(${JSON.stringify(recipeId)})\n#define UE427_RECIPE_OPERATION TEXT(${JSON.stringify(recipe.operation)})\n#define UE427_RECIPE_VIEW TEXT(${JSON.stringify(recipe.view)})\n#define UE427_QUERY_HASH TEXT(${JSON.stringify(queryHash)})\n`);
     await fs.writeFile(path.join(sourceDir, `${moduleName}.cpp`), `#include "Modules/ModuleManager.h"\nIMPLEMENT_MODULE(FDefaultModuleImpl, ${moduleName})\n`);
-    await fs.writeFile(path.join(sourceDir, `${moduleName}.Build.cs`), `using UnrealBuildTool;\npublic class ${moduleName} : ModuleRules { public ${moduleName}(ReadOnlyTargetRules Target) : base(Target) { PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity = false; PrivateDependencyModuleNames.AddRange(new string[] { ${modules.map(n => JSON.stringify(n)).join(', ')} }); } }\n`);
+    await fs.writeFile(path.join(sourceDir, `${moduleName}.Build.cs`), `using UnrealBuildTool;\npublic class ${moduleName} : ModuleRules { public ${moduleName}(ReadOnlyTargetRules Target) : base(Target) { PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity = false; PrivateIncludePaths.Add(ModuleDirectory); PrivateDependencyModuleNames.AddRange(new string[] { ${modules.map(n => JSON.stringify(n)).join(', ')} }); } }\n`);
     if (includeTests) {
       const fixtures = recipe.view === 'properties' ? ['PropertyReadTests.cpp'] : recipe.view === 'data' ? ['DataSchemaIdentityTests.cpp'] : recipe.view === 'world' ? ['WorldInspectionTests.cpp', 'WorldFlagsTests.cpp', 'WorldAsyncLoadingTests.cpp'] : recipe.sources.includes('BlueprintReport') ? ['WidgetAnimationReportTests.cpp'] : [];
       const fixtureDir = path.join(sourceDir, 'Tests');
       await fs.mkdir(fixtureDir);
-      for (const fixture of fixtures) await fs.copyFile(path.join(sources, 'Tests', fixture), path.join(fixtureDir, fixture));
+      for (const fixture of ['AssetResolverTests.cpp', ...fixtures]) await fs.copyFile(path.join(sources, 'Tests', fixture), path.join(fixtureDir, fixture));
       if (recipe.view === 'properties') await fs.copyFile(path.join(sources, 'Tests', 'PropertyReadFixture.h'), path.join(sourceDir, 'PropertyReadFixture.h'));
-      await fs.writeFile(path.join(sourceDir, 'Dispatcher.h'), '#pragma once\n#include "RecipeDispatch.h"\nvoid DispatchRequest(const FValidatedRequest&, FReceiptBuilder&);\n');
-      await fs.writeFile(path.join(fixtureDir, 'RecipeTestAdapter.cpp'), '#if WITH_DEV_AUTOMATION_TESTS\n#include "RequestGate.h"\n#include "RecipeDispatch.h"\nFGateResult GateRecipeParameters(const TSharedRef<FJsonObject>&, const FString&, const FGateContext&);\nFGateResult GateRequest(const TSharedRef<FJsonObject>& Body, const FString& Id, const FGateContext& Context) { return GateRecipeParameters(Body, Id, Context); }\nvoid DispatchRequest(const FValidatedRequest& Request, FReceiptBuilder& Receipt) { DispatchRecipeRequest(Request, Receipt); }\n#endif\n');
+      await fs.writeFile(path.join(sourceDir, 'Dispatcher.h'), '#pragma once\n#include "RecipeDispatch.h"\nvoid DispatchRequest(const FRecipeRequest&, FReceiptBuilder&);\n');
+      await fs.writeFile(path.join(fixtureDir, 'RecipeTestAdapter.cpp'), '#if WITH_DEV_AUTOMATION_TESTS\n#include "RecipeRequest.h"\n#include "RecipeDispatch.h"\nvoid DispatchRequest(const FRecipeRequest& Request, FReceiptBuilder& Receipt) { DispatchRecipeRequest(Request, Receipt); }\n#endif\n');
     }
     const pluginPath = path.join(pluginRoot, `${moduleName}.uplugin`);
     await fs.writeFile(pluginPath, JSON.stringify({ FileVersion: 3, Version: 1, VersionName: '1', FriendlyName: recipeId, CanContainContent: false, Modules: [{ Name: moduleName, Type: 'Editor', LoadingPhase: 'None' }] }, null, 2));

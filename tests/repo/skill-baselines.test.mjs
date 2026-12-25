@@ -41,6 +41,7 @@ test('vendored upstream files match their pinned Git blobs', () => {
     ['domain-modeling', 'GLOSSARY-FORMAT.md'],
     ['domain-modeling', 'ADR-FORMAT.md'],
     ['codebase-design', 'DEEPENING.md'],
+    ['handoff', 'SKILL.md'],
   ]) {
     const bytes = readFileSync(new URL('../../skills/' + name + '/' + file, import.meta.url));
     const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');

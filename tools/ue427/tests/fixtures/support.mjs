@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { createUE427Service, editSchemaLookup, planRead, toolDefinitions } from '../../src/core/index.js';
+import { createUE427Service, planRead, toolDefinitions } from '../../src/core/index.js';
 import { BUNDLED_BUILD_ID } from '../../src/bridge-compatibility.js';
 import { CODES } from '../../src/errors.mjs';
 import { createRequest, publicRequest } from '../../src/request.mjs';
@@ -122,36 +122,13 @@ export function mount(outcome = 'allowed-once', dependencies, preset) {
       },
     }));
   }
-  return { definitions, requests, disposers, _ctx: ctx, _deps: dependencies };
+  return { definitions, requests, disposers };
 }
-
-const LEGACY_INTERNAL_TOOLS = new Set(['ue427_editor_edit', 'ue427_data_edit', 'ue427_editor_edit_schema']);
 
 export function tool(mounted, name) {
   const definition = mounted.definitions.find((candidate) => candidate.name === name);
   if (definition) return definition;
-  if (LEGACY_INTERNAL_TOOLS.has(name) && mounted._ctx) {
-    return {
-      name,
-      output: { render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
-      async execute(args, exec) {
-        if (name === 'ue427_editor_edit_schema') return editSchemaLookup(args);
-        const service = createUE427Service({
-          editorRequest: mounted._deps?.editorRequest,
-          manageBridge: mounted._deps?.manageBridge,
-          prepareQuery: mounted._deps?.prepareQuery,
-          queryManifestPath: mounted._deps?.queryManifestPath,
-          policy: createTestPolicy(mounted._ctx, exec),
-        });
-        return service.execute(name, args, { signal: exec?.signal });
-      },
-    };
-  }
   throw new Error(`tool ${name} not registered`);
-}
-
-export async function operationSchema(_mounted, op) {
-  return editSchemaLookup({ op }).schema;
 }
 
 export function mountFixture(outcome = 'allowed-once', dependencies, preset) {

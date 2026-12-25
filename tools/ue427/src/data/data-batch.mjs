@@ -1,4 +1,4 @@
-import { snapshot } from '../edit-operations.mjs';
+import { snapshot } from '../snapshot.mjs';
 import { dataScalarValue } from './data-scalar-container.mjs';
 import { dataStructValue, sameDataStructShape } from './data-struct.mjs';
 import { dataContainerValue } from './data-container.mjs';

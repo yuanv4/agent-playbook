@@ -66,7 +66,12 @@ export function createAutoMaintenance({ manageBridge = defaultManager, editorReq
           }
           throw error;
         }
+        const pinned = check.ops?.activeManifestSha256;
+        const active = live.ops_pack?.activeManifestSha256;
+        const drift = request.operation === 'status' && pinned && typeof active === 'string' && pinned !== active;
         return { ...result, report: { ...result.report, autoMaintenance: { disk: check.installed, pluginEnabled: true,
+          ...(drift && { opsDiagnostic: { code: 'ops_session_manifest_differs', session: live.session,
+            trustedManifestSha256: pinned, runtimeManifestSha256: active } }),
           live: 'verified', buildId: live.build_id, runtimeIdentity } } };
       }
     }

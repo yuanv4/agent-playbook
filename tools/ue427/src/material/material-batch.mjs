@@ -1,4 +1,4 @@
-import { snapshot } from '../edit-operations.mjs';
+import { snapshot } from '../snapshot.mjs';
 import { preflightDataBatchInput } from '../data/data-batch.mjs';
 const exact = (v, keys) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v,k));
 const text = (v,max) => typeof v === 'string' && v.length > 0 && v.length <= max && v.trim() === v && !/[\x00-\x1f\x7f-\x9f]/.test(v);

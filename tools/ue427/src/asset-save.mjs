@@ -1,4 +1,4 @@
-import { snapshot } from './edit-operations.mjs';
+import { snapshot } from './snapshot.mjs';
 
 const PACKAGE_RE = /^\/Game\/[A-Za-z0-9_\/-]+$/;
 

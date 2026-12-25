@@ -3,7 +3,7 @@
 #include "PropertyReadFixture.h"
 #include "ReflectedFields.h"
 #include "ReflectedValueWriter.h"
-#include "RequestGate.h"
+#include "RecipeRequest.h"
 #include "AssetResolver.h"
 #include "Engine/Texture2D.h"
 #include "Engine/StaticMesh.h"
@@ -29,25 +29,25 @@ bool FPropertyRequestTest::RunTest(const FString& Parameters)
     TSharedRef<FJsonObject> Target = MakeShared<FJsonObject>(); Target->SetStringField(TEXT("kind"), TEXT("object"));
     Body->SetObjectField(TEXT("target"), Target);
     Body->SetArrayField(TEXT("property_names"), {MakeShared<FJsonValueString>(TEXT("SRGB"))});
-    const FGateResult Valid = GateRequest(Body, TEXT("id"), Context);
+    const FGateResult Valid = GateRecipeParameters(Body, TEXT("id"), Context);
     TestTrue(TEXT("read accepted"), Valid.bAccepted);
     TestTrue(TEXT("finite defaults"), Valid.Request.ReadBudget.MaxDepth == 8 && Valid.Request.ReadBudget.MaxElements == 2048 && Valid.Request.ReadBudget.MaxBytes == 262144);
     Target->SetStringField(TEXT("object_path"), TEXT("/Game/Other.Other"));
-    TestFalse(TEXT("cross package object rejected"), GateRequest(Body, TEXT("id"), Context).bAccepted);
+    TestFalse(TEXT("cross package object rejected"), GateRecipeParameters(Body, TEXT("id"), Context).bAccepted);
     Target->RemoveField(TEXT("object_path"));
     Body->SetBoolField(TEXT("load_if_needed"), true);
-    TestFalse(TEXT("loading rejected"), GateRequest(Body, TEXT("id"), Context).bAccepted);
+    TestFalse(TEXT("loading rejected"), GateRecipeParameters(Body, TEXT("id"), Context).bAccepted);
     Body->SetBoolField(TEXT("load_if_needed"), false); Body->RemoveField(TEXT("property_names"));
-    TestFalse(TEXT("empty read rejected"), GateRequest(Body, TEXT("id"), Context).bAccepted);
+    TestFalse(TEXT("empty read rejected"), GateRecipeParameters(Body, TEXT("id"), Context).bAccepted);
     Body->SetBoolField(TEXT("discover"), true);
-    TestTrue(TEXT("discovery without fields accepted"), GateRequest(Body, TEXT("id"), Context).bAccepted);
+    TestTrue(TEXT("discovery without fields accepted"), GateRecipeParameters(Body, TEXT("id"), Context).bAccepted);
     TSharedRef<FJsonObject> Budget = MakeShared<FJsonObject>(); Budget->SetNumberField(TEXT("max_elements"), 65537);
     Body->SetObjectField(TEXT("read_budget"), Budget);
-    TestFalse(TEXT("budget cap rejected"), GateRequest(Body, TEXT("id"), Context).bAccepted);
+    TestFalse(TEXT("budget cap rejected"), GateRecipeParameters(Body, TEXT("id"), Context).bAccepted);
     Budget->SetNumberField(TEXT("max_elements"), 1.5);
-    TestFalse(TEXT("fractional budget rejected"), GateRequest(Body, TEXT("id"), Context).bAccepted);
+    TestFalse(TEXT("fractional budget rejected"), GateRecipeParameters(Body, TEXT("id"), Context).bAccepted);
     Body->RemoveField(TEXT("read_budget")); Body->SetStringField(TEXT("session"), TEXT("other"));
-    TestEqual(TEXT("session gate retained"), GateRequest(Body, TEXT("id"), Context).ErrorCode, FString(TEXT("wrong_editor_session")));
+    TestEqual(TEXT("session gate retained"), GateRecipeParameters(Body, TEXT("id"), Context).ErrorCode, FString(TEXT("wrong_editor_session")));
     return true;
 }
 
@@ -58,7 +58,7 @@ bool FPropertyResidentTest::RunTest(const FString& Parameters)
     UPackage* Package = CreatePackage(*PackageName);
     UTexture2D* Texture = NewObject<UTexture2D>(Package, *FPackageName::GetShortName(PackageName));
     Texture->SRGB = false;
-    FValidatedRequest Request; Request.Operation = TEXT("read"); Request.View = TEXT("properties"); Request.Asset = PackageName;
+    FRecipeRequest Request; Request.Operation = TEXT("read"); Request.View = TEXT("properties"); Request.Asset = PackageName;
     Request.Target.Requested = MakeShared<FJsonObject>(); Request.Target.Requested->SetStringField(TEXT("kind"), TEXT("object"));
     Request.PropertyNames = {TEXT("SRGB"), TEXT("__not_a_resident_field_914793"), TEXT("sRGB")};
     FResolvedAsset Resolved; Resolved.Asset = Texture;

@@ -1,3 +1,4 @@
+import { isUuid } from './ops/ops-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { operationEffect } from './contract/wire.mjs';
@@ -26,14 +27,15 @@ function wait(signal, delay) {
 }
 
 /** Submit once and recover uncertain outcomes by querying the same request. */
-export async function editorRequest(request, { signal, now = Date.now, beforeQueryPublish, beforeActionPublish } = {}) {
+export async function editorRequest(request, { signal, now = Date.now, beforeQueryPublish, beforeActionPublish, beforeOpsReloadPublish, requestId } = {}) {
   if (!isRequest(request)) throw new TypeError('editorRequest requires a request created by createRequest');
-  rejectLive('publish', { operation: request.operation, view: request.view, editOp: request.operation === 'edit_blueprint' ? request.operations[0].op : undefined, loadIfNeeded: request.loadIfNeeded });
+  rejectLive('publish', { operation: request.operation, view: request.view, loadIfNeeded: request.loadIfNeeded });
   if (signal !== undefined && !(signal instanceof AbortSignal)) throw new TypeError('signal must be an AbortSignal');
   if (typeof now !== 'function') throw new TypeError('now must be a function');
   const project = wireProject(request.project);
   const dir = resolve(dirname(project), 'Saved', 'UE427EditorBridge');
-  const startedAt = now(), id = randomUUID(), files = requestPaths(dir, id);
+  if (requestId !== undefined && (request.operation !== 'ops_reload' || !isUuid(requestId))) throw new TypeError('Invalid reserved request ID');
+  const startedAt = now(), id = requestId ?? randomUUID(), files = requestPaths(dir, id);
   let publication = 'not_published', receiptReceived = false, rejected = false, endpoint;
   let cleanup;
   try {
@@ -46,6 +48,11 @@ export async function editorRequest(request, { signal, now = Date.now, beforeQue
     const envelope = { schema: 'ue427.transport.v2', request: body };
     const query = { schema: 'ue427.lookup.v2', project, session: endpoint.session, request_id: id };
     cancelled(signal, false);
+    if (request.operation === 'ops_reload') {
+      if (!beforeOpsReloadPublish || !requestId) fail(CODES.approvalDenied, 'Ops reload requires a recorded request ID and grant');
+      cleanup = await beforeOpsReloadPublish(id);
+      cancelled(signal, false);
+    }
     if (request.operation === 'native_action') {
       if (!beforeActionPublish) fail(CODES.approvalDenied, 'Native action requires a one-use host decision');
       cleanup = await beforeActionPublish(id);
@@ -89,11 +96,12 @@ export async function editorRequest(request, { signal, now = Date.now, beforeQue
           if ((request.operation === 'status' && receipt.status !== 'ready') || (request.operation !== 'status' && receipt.status !== 'ok')) {
             const reason = String(receipt.error ?? receipt.status).replaceAll(endpoint.token, '[redacted]');
             const code = receipt.error === 'busy' || receipt.status === 'busy' ? CODES.editorBusy : CODES.inspectionRejected;
-            const rejectedBeforeExecution = receipt.status === 'busy' && receipt.possibly_modified !== true;
+            const rejectedBeforeExecution = (receipt.status === 'busy' ||
+              ['ops_generation_changed_while_queued', 'ops_module_unavailable'].includes(receipt.error)) && receipt.possibly_modified !== true;
             if (rejectedBeforeExecution) rejected = true;
             const effect = operationEffect(request.operation), mayModify = effect !== 'read';
             const label = effect.startsWith('write') ? 'Editor rejected edit: ' : 'Editor request failed: ';
-            const suffix = !mayModify ? '' : rejectedBeforeExecution ? '; rejected before execution because Editor is busy' : '; request may have modified assets; do not retry automatically';
+            const suffix = !mayModify ? '' : rejectedBeforeExecution ? (receipt.status === 'busy' ? '; rejected before execution because Editor is busy' : '; rejected before execution') : receipt.possibly_modified === false ? '' : '; request may have modified assets; do not retry automatically';
             const error = Object.assign(new Error(label + reason + suffix), { code, nativeError: reason, receiptPath: files.receipt });
             if (mayModify) error.report = receipt;
             throw error;
@@ -115,7 +123,7 @@ export async function editorRequest(request, { signal, now = Date.now, beforeQue
     }
     const recovered = withRecovery(error, { published: publication !== 'not_published', operation: request.operation, requestId: id, receiptPath: files.receipt, receiptReceived });
     recovered.recovery.publication = publication;
-    if (rejected) { recovered.recovery.outcome = 'rejected'; recovered.recovery.mayHaveModifiedAsset = false; }
+    if (rejected) { recovered.rejectedBeforeExecution = true; recovered.recovery.outcome = 'rejected'; recovered.recovery.mayHaveModifiedAsset = false; }
     throw recovered;
   } finally {
     if (cleanup) await cleanup();

@@ -206,8 +206,14 @@ test('WidgetTree receipts preserve edges and explicit incompleteness', () => {
   const value = { ...receipt, asset_kind: 'widget_blueprint', component_templates: undefined, widget_tree: tree, widget_animations: anims };
   assert.equal(parse(value).widget_tree.edges[0].child, '/child');
   assert.equal(parse(value).widget_animations.animations[0].playback_range.lower.frame, -254);
-  assert.throws(() => parse({ ...value, widget_animations: undefined }));
-  assert.equal(parseOfflineReceipt(JSON.stringify({ ...value, build_id: 'UE427EditorBridge-0.12.3-cpp-query-v1', widget_animations: undefined }), { request: { operation: 'read_blueprint_structure', asset, project, session }, requestId: id, build: 'UE427EditorBridge-0.12.3-cpp-query-v1' }).asset_kind, 'widget_blueprint');
+  assert.throws(() => parse({ ...value, widget_animations: undefined }), /missing WidgetAnimation inventory/);
+  const offline = (build, widget_animations) => parseOfflineReceipt(JSON.stringify({ ...value, build_id: build, widget_animations }),
+    { request: { operation: 'read_blueprint_structure', asset, project, session }, requestId: id, build });
+  assert.equal(offline('UE427EditorBridge-0.12.3-cpp-query-v1').asset_kind, 'widget_blueprint');
+  for (const build of ['UE427EditorBridge-0.12.4-cpp-query-v1', 'UE427EditorBridge-0.13.0-cpp-query-v1', 'UE427EditorBridge-0.14.0-ops-v1']) {
+    assert.deepEqual(offline(build, anims).widget_animations, anims);
+    assert.throws(() => offline(build), /missing WidgetAnimation inventory/);
+  }
   assert.throws(() => parse({ ...receipt, widget_animations: anims }));
   assert.throws(() => parse({ ...value, widget_animations: { ...anims, animations: [{ ...anims.animations[0], keyframe_range: { min_frame: 10, max_frame: 5 } }] } }));
   assert.throws(() => parse({ ...value, widget_animations: { ...anims, animations: [{ name: 'Empty', path: '/Game/BP.BP:Empty', movie_scene_available: false, playback_range_locked: false }] } }));
@@ -259,7 +265,7 @@ test('structure omissions make completeness false', () => {
 
 test('older Blueprint receipts can be projected offline but cannot authorize a live read', async () => {
   const calls = [];
-  for (const build of ['UE427EditorBridge-0.12.1-cpp-query-v1', 'UE427EditorBridge-0.12.2-cpp-query-v1']) {
+  for (const build of ['UE427EditorBridge-0.12.1-cpp-query-v1', 'UE427EditorBridge-0.12.2-cpp-query-v1', 'UE427EditorBridge-0.12.3-cpp-query-v1', 'UE427EditorBridge-0.12.4-cpp-query-v1', 'UE427EditorBridge-0.13.0-cpp-query-v1']) {
     const old = { ...receipt, build_id: build };
     const service = createUE427Service({
       policy: { assertWritable: () => false, authorize: () => true },

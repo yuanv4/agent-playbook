@@ -1,3 +1,6 @@
+import { validateOpsArgs } from './ops/ops-contract.mjs';
+import { commitDeployment, deployLive, inspectOps, stageDeployment } from './ops/ops-deployment.mjs';
+import { transitionOpsTransaction } from './ops/ops-store.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +13,18 @@ import { assertNoPathLinks } from './path-safety.mjs';
 
 const NAME = 'UE427EditorBridge';
 const OWNED_SOURCE = fileURLToPath(new URL('../native/UE427EditorBridge/', import.meta.url));
+export const OWNED_SHARED = fileURLToPath(new URL('../native/Shared/', import.meta.url));
+export const BRIDGE_SHARED_FILES = Object.freeze([
+  'BatchScalarParsing.cpp', 'BatchScalarParsing.h', 'BridgeUtils.h', 'ComponentScalar.cpp', 'ComponentScalar.h',
+  'EditorBusy.cpp', 'EditorBusy.h', 'OpsAbi.h', 'PropertyReadTypes.h', 'ReflectedFields.cpp', 'ReflectedFields.h',
+  'ReflectedValueTraversal.h', 'ReflectedValueWriter.cpp', 'ReflectedValueWriter.h', 'UniqueLoadedClass.h',
+]);
+const OWNED_OPS = fileURLToPath(new URL('../native/OpsModules/', import.meta.url));
+const sharedPrefix = `Source/${NAME}/Shared/`;
+function inside(child, parent) {
+  const relative = path.relative(parent, child);
+  return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
+}
 const hash = value => createHash('sha256').update(value).digest('hex');
 const abort = signal => { if (signal?.aborted) throw Object.assign(new Error('Operation cancelled'), { code: CODES.cancelled }); };
 const pathInfo = async p => { try { return await fs.lstat(p); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
@@ -83,6 +98,50 @@ async function tree(root) {
   return files;
 }
 const treeHash = async root => await exists(root) ? hash(JSON.stringify(await tree(root))) : null;
+
+// Key every digest by its destination so package checks see exactly what UAT compiled.
+async function bridgeSourceFiles(sourceRoot, sharedRoot) {
+  const files = await tree(sourceRoot);
+  if (sharedRoot !== undefined) {
+    if (await exists(path.join(sourceRoot, sharedPrefix))) fail(CODES.unsafePath, 'Shared must be materialized only in the isolated snapshot');
+    for (const name of BRIDGE_SHARED_FILES) {
+      const file = await safePath(path.join(sharedRoot, name));
+      if (!(await fs.lstat(file)).isFile()) fail(CODES.unsafePath, `Non-regular file refused: ${file}`);
+      files[sharedPrefix + name] = hash(await fs.readFile(file));
+    }
+  }
+  return files;
+}
+
+async function materializeBridgeSource(snapshot, sourceRoot, sharedRoot, sourceFiles) {
+  await fs.mkdir(snapshot);
+  await fs.cp(sourceRoot, snapshot, { recursive: true, dereference: false, force: false });
+  if (sharedRoot !== undefined) {
+    const dest = await safePath(path.join(snapshot, sharedPrefix));
+    await fs.mkdir(dest, { recursive: true });
+    for (const name of BRIDGE_SHARED_FILES) {
+      await fs.copyFile(await safePath(path.join(sharedRoot, name)), path.join(dest, name), fs.constants.COPYFILE_EXCL);
+    }
+  }
+  const actual = await tree(snapshot);
+  if (Object.keys(actual).length !== Object.keys(sourceFiles).length ||
+      Object.entries(sourceFiles).some(([name, digest]) => actual[name] !== digest)) {
+    fail(CODES.sourceChanged, 'Native source changed during preparation');
+  }
+}
+
+export async function stageBridgeSource(output, nativeRoot = path.dirname(OWNED_SOURCE)) {
+  const snapshot = await safePath(path.resolve(output));
+  const source = path.join(nativeRoot, NAME);
+  const shared = path.join(nativeRoot, 'Shared');
+  if (inside(snapshot, nativeRoot) || inside(snapshot, path.dirname(OWNED_SOURCE))) {
+    fail(CODES.unsafePath, 'Stage the bridge outside its source directories');
+  }
+  const sourceFiles = await bridgeSourceFiles(source, shared);
+  await fs.mkdir(path.dirname(snapshot), { recursive: true });
+  await materializeBridgeSource(snapshot, source, shared, sourceFiles);
+  return path.join(snapshot, NAME + '.uplugin');
+}
 
 // Only exclude a process when its image is in a different, verifiable engine.
 // Never return command lines (they may contain credentials).
@@ -182,17 +241,23 @@ async function validatePackage(root, engine, sourceFiles, sourceDescriptor, chec
 /** Test seams replace only OS/build operations. Filesystem safety checks remain real. */
 export function createBridgeManager(overrides = {}) {
   const ops = { ...defaults, ...overrides };
+  // Legacy embedders supplying their own kernel may authorize a separate prepare
+  // step. Bundled builds, Ops and all MCP calls require an already prepared cache.
+  const bundled = overrides.sourceRoot === undefined || overrides.opsRoot !== undefined;
+  const shared = overrides.sharedRoot ?? (overrides.sourceRoot === undefined ? OWNED_SHARED : undefined);
   const expectedBuildId = Object.hasOwn(overrides, 'expectedBuildId') ? overrides.expectedBuildId : (overrides.sourceRoot === undefined ? BUILD_ID : null);
-  return async function manageBridge(args = {}, { signal, approve } = {}) {
+  return async function manageBridge(args = {}, { signal, approve, editorRequest = ops.editorRequest,
+      writeOpsGrant = ops.writeOpsGrant, approvalBase, requirePrepared = bundled } = {}) {
     const action = args.action ?? 'check';
     let state = { action, liveVerified: false, nextAction: 'Resolve the reported error and run check again.' };
     let unlock;
-    async function permission(reason, step) {
+    async function permission(reason, step, viewOnly = false, request) {
       abort(signal);
-      if (typeof approve !== 'function' || await approve(reason, step) !== true) fail(CODES.approvalDenied, 'Approval required: ' + reason);
+      if (typeof approve !== 'function' || await approve(reason, step, viewOnly, request) !== true) fail(CODES.approvalDenied, 'Approval required: ' + reason);
       abort(signal);
     }
     try {
+      validateOpsArgs(args);
       if (!['check', 'prepare', 'deploy'].includes(action)) fail(CODES.invalidArgs, 'action must be check, prepare, or deploy');
       if (typeof args.project !== 'string' || !isLocalAbsolutePath(args.project) || path.extname(args.project).toLowerCase() !== '.uproject') fail(CODES.invalidArgs, 'project must be an absolute .uproject path');
       for (const key of ['engineRoot', 'cacheRoot']) if (args[key] !== undefined && (typeof args[key] !== 'string' || !isLocalAbsolutePath(args[key]))) fail(CODES.invalidArgs, key + ' must be absolute');
@@ -221,7 +286,8 @@ export function createBridgeManager(overrides = {}) {
       }
       await safePath(ops.sourceRoot);
       const sourceRoot = await fs.realpath(ops.sourceRoot);
-      const sourceFiles = await tree(sourceRoot);
+      const sharedRoot = shared === undefined ? undefined : await safePath(shared);
+      const sourceFiles = await bridgeSourceFiles(sourceRoot, sharedRoot);
       const sourceDescriptor = await json(path.join(sourceRoot, NAME + '.uplugin'));
       if (expectedBuildId !== null) {
         const contractPath = path.join(sourceRoot, 'Source', NAME, 'ViewContract.cpp');
@@ -242,12 +308,15 @@ export function createBridgeManager(overrides = {}) {
       const fingerprint = hash(JSON.stringify({ sourceFiles, engineRoot, buildId, version }));
       const cacheRoot = await safePath(args.cacheRoot ?? path.join(path.parse(engineRoot).root, 'DSHBuilds/UE427BridgeCache'));
       const cache = path.join(cacheRoot, fingerprint);
+      const opsRoot = ops.opsRoot ?? (overrides.sourceRoot === undefined ? OWNED_OPS : path.join(path.dirname(sourceRoot), 'OpsModules'));
+      const userRoot = approvalBase ?? ops.userRoot ?? process.env.LOCALAPPDATA;
+      if (inside(cacheRoot, opsRoot) || (userRoot && inside(cacheRoot, path.join(userRoot, NAME))))
+        fail(CODES.unsafeCache, 'Ops cache must be outside bundled Ops and user trust directories');
       const plugin = path.join(engineRoot, 'Engine', 'Plugins', NAME);
       const projectPlugin = path.join(projectDir, 'Plugins', NAME);
       await safePath(plugin);
       await safePath(projectPlugin);
-      const inside = (child, parent) => { const relative = path.relative(parent, child); return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative)); };
-      if (inside(cacheRoot, engineRoot) || inside(cacheRoot, sourceRoot) || inside(cacheRoot, path.join(projectDir, 'Plugins')) || inside(plugin, cacheRoot)) fail(CODES.unsafeCache, 'Cache must be outside engine, owned source, and project Plugins, and must not contain the deployment target');
+      if (inside(cacheRoot, engineRoot) || inside(cacheRoot, sourceRoot) || (sharedRoot && inside(cacheRoot, sharedRoot)) || inside(cacheRoot, path.join(projectDir, 'Plugins')) || inside(plugin, cacheRoot)) fail(CODES.unsafeCache, 'Cache must be outside engine, owned source, and project Plugins, and must not contain the deployment target');
       if (inside(projectDir, engineRoot)) fail(CODES.engineTargetRefused, 'Projects inside the engine installation cannot be deployed');
       const pluginBefore = action === 'check' ? null : await treeHash(plugin);
       const projectPluginBefore = await treeHash(projectPlugin);
@@ -308,13 +377,75 @@ export function createBridgeManager(overrides = {}) {
       }
       state = { ...state, installed, cacheValid: !!validated };
       await probeEditors();
-      if (action === 'check') return { ...state, ...maintenancePlan(state) };
+      const transactionId = args.recoverTransactionId ?? randomUUID();
+      const context = { engineRoot, engineBuildId: buildId, bridgeBuildId: BUILD_ID, project, pluginPath: plugin, cacheRoot, userRoot,
+        sharedRoot: sharedRoot ?? OWNED_SHARED, opsRoot, signal, editorRequest, writeOpsGrant, transactionId,
+        buildOpsModule: ops.buildOpsModule, renameTrust: ops.renameTrust, checkTarget };
+      async function checkTarget() {
+        await checkEngine();
+        if (await fs.readFile(project, 'utf8') !== originalProject || await treeHash(plugin) !== pluginBefore ||
+            await treeHash(projectPlugin) !== projectPluginBefore) fail(CODES.targetChanged, 'Deployment target changed after approval');
+        const copies = await scanCopies({ includeProjectTarget: true });
+        if (copies.engineCopies.length || copies.projectCopies.length || copies.additionalCopies.length)
+          fail(CODES.targetChanged, 'A conflicting plugin appeared after approval');
+      }
+      async function acquireLock() {
+        const lock = await safePath(path.join(engineRoot, '.dsh-bridge-deploy.lock'));
+        const handle = await fs.open(lock, 'wx').catch(async error => {
+          if (error.code !== 'EEXIST') throw error;
+          state.lockOwner = null;
+          try {
+            const info = await fs.lstat(lock);
+            if (info.isFile() && info.size <= 4096) {
+              const { pid, startedAt, action, transactionId } = await json(lock);
+              state.lockOwner = { pid, startedAt, action, transactionId };
+            }
+          } catch { /* An unreadable lock is still owned. */ }
+          fail(CODES.deployBusy, 'Engine-wide deployment lock exists; inspect it before retrying');
+        });
+        unlock = async () => {
+          await handle.close();
+          if ((await json(lock)).transactionId !== transactionId) throw new Error('Deployment lock owner changed');
+          await ops.unlinkDeployLock(lock);
+        };
+        await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), action, transactionId }));
+        await handle.sync();
+      }
+      const current = ['cache_verified', 'current_unverified'].includes(installed);
+      if (action === 'check' || action === 'prepare') {
+        state.ops = await inspectOps(context, { prepare: action === 'prepare' ? permission : undefined, signal });
+        if (current && pluginEnabled && !conflicts.length && state.ops.domains.length &&
+            (!state.ops.opsInstalled || state.ops.candidateManifestSha256 && state.ops.candidateManifestSha256 !== state.ops.activeManifestSha256))
+          state.opsDeployment = 'hot_update_available';
+        if (action === 'check') return { ...state, ...maintenancePlan(state) };
+      }
       if (action === 'deploy' && projectPluginPresent) fail(CODES.projectPluginConflict, `A project-local ${NAME} exists at ${projectPlugin}. Deployment is blocked: manually back it up and move it outside the project's Plugins directory, then retry. No files were moved or deleted.`);
       if (action === 'deploy' && engineCopies.length) fail(CODES.duplicatePluginConflict, `Competing engine plugin copies exist: ${engineCopies.join(', ')}. Manually inspect and remove/relocate duplicates before retrying; no copies were changed.`);
       if (action === 'deploy' && projectCopies.length) fail(CODES.duplicatePluginConflict, `Competing project plugin copies exist: ${projectCopies.join(', ')}. Manually inspect and remove/relocate duplicates before retrying; no copies were changed.`);
       if (action === 'deploy' && additionalCopies.length) fail(CODES.duplicatePluginConflict, `Competing additional plugin copies exist: ${additionalCopies.join(', ')}. Manually inspect and relocate duplicates before retrying; no copies were changed.`);
+      if (action === 'deploy' && (args.reloadOps || args.recoverTransactionId)) {
+        if (!current || !pluginEnabled || (args.reloadOps && installed !== 'cache_verified'))
+          fail('ops_kernel_not_current', 'A current enabled kernel is required. No kernel replacement attempted.');
+        if (typeof editorRequest !== 'function') fail(CODES.approvalDenied, 'Ops deployment requires live Editor verification');
+        state.transactionId = transactionId;
+        await permission(args.reloadOps ? 'Stage reviewed Ops pack and commit trust on activation.' : 'Verify live Ops identity and commit existing activation only.', 'deploy');
+        await acquireLock();
+        await checkTarget();
+        const result = await deployLive(context, args, permission);
+        state = { ...state, ...result };
+        if (state.diskCommitted && !state.errorCode) state.nextAction = 'Verify the activated Ops pack in the target Editor.';
+        if (state.runtimeActivated && state.editorScope.sameEngine > 1) {
+          state.opsDiagnostic = {
+            code: 'ops_other_sessions_unchanged', sameEngine: state.editorScope.sameEngine,
+            message: 'Only the target session activated this pack. Other running Editors may still use an earlier manifest. Check status in each project.',
+          };
+        }
+        return state;
+      }
       if (action === 'deploy' && state.editorScope.blocking) fail(CODES.editorBusy, 'Deployment deferred: affected or unidentified Editor processes are running.');
       if (!validated) {
+        if (action === 'deploy' && (requirePrepared || args.candidateManifestSha256))
+          fail(CODES.approvalDenied, 'Deploy requires a prepared kernel cache. Run prepare separately.');
         await permission(`Prepare native bridge: write isolated cache under ${cacheRoot} and run Unreal BuildPlugin using ${engineRoot}. Cancellation waits for UAT to exit; no force kill.`, 'prepare');
         await safePath(cacheRoot);
         await fs.mkdir(cacheRoot, { recursive: true });
@@ -323,8 +454,7 @@ export function createBridgeManager(overrides = {}) {
         state.buildPath = work;
         state.logPath = path.join(work, 'build.log');
         const snapshot = path.join(work, 'source');
-        await fs.cp(sourceRoot, snapshot, { recursive: true, dereference: false });
-        if (JSON.stringify(await tree(snapshot)) !== JSON.stringify(sourceFiles)) fail(CODES.sourceChanged, 'Native source changed during preparation');
+        await materializeBridgeSource(snapshot, sourceRoot, sharedRoot, sourceFiles);
         await ops.build({ engineRoot, sourceRoot: snapshot, output: path.join(work, 'package'), logPath: state.logPath, signal });
       abort(signal);
       // UE4.27 BuildPlugin clears bEnabledByDefault when packaging. Restore only
@@ -368,7 +498,10 @@ export function createBridgeManager(overrides = {}) {
         } finally { await handle.close(); await fs.unlink(publicationLock); }
       }
       state = { ...state, cacheValid: true, dllHash: validated.dllHash };
-      if (action === 'prepare') return { ...state, outcome: 'prepared', ...maintenancePlan(state) };
+      if (action === 'prepare') {
+        const { candidateManifestSha256, approvedImports, addedImports } = state.ops;
+        return { ...state, candidateManifestSha256, approvedImports, addedImports, outcome: 'prepared', ...maintenancePlan(state) };
+      }
       const backupRoot = path.join(engineRoot, 'DSHBridgeBackups');
       const enableProjectOverride = !state.pluginEnabled;
       await permission(`Deploy shared engine-level ${NAME} to ${plugin}, affecting ALL projects using this engine; preserve any prior engine plugin and project file outside Plugins in ${backupRoot}.`, 'deploy');
@@ -377,16 +510,14 @@ export function createBridgeManager(overrides = {}) {
       await safePath(plugin);
       await safePath(projectPlugin);
       await safePath(backupRoot);
-      const lock = path.join(engineRoot, '.dsh-bridge-deploy.lock');
-      const handle = await fs.open(lock, 'wx').catch(e => { if (e.code === 'EEXIST') fail(CODES.deployBusy, 'Engine-wide deployment lock exists; inspect it before retrying'); throw e; });
-      unlock = async () => { await handle.close(); await ops.unlinkDeployLock(lock); };
+      await acquireLock();
       if (await fs.readFile(project, 'utf8') !== originalProject || await treeHash(plugin) !== pluginBefore || await treeHash(projectPlugin) !== projectPluginBefore) fail(CODES.targetChanged, 'Project or plugin changed after approval; run check again');
       if (await probeEditors()) fail(CODES.editorBusy, 'Deployment deferred: an affected or unidentified Editor appeared after approval.');
       await checkEngine();
       const fresh = await validatePackage(path.join(cache, 'package'), engine, sourceFiles, sourceDescriptor);
       if (JSON.stringify(fresh.files) !== JSON.stringify(validated.files)) fail(CODES.cacheChanged, 'Cache changed after approval');
       await fs.mkdir(backupRoot, { recursive: true });
-      const transaction = path.join(backupRoot, randomUUID());
+      const transaction = path.join(backupRoot, transactionId);
       await fs.mkdir(transaction);
       const stage = path.join(transaction, 'stage');
       const backup = path.join(transaction, 'plugin');
@@ -400,11 +531,16 @@ export function createBridgeManager(overrides = {}) {
       if (await fs.readFile(project, 'utf8') !== originalProject || await treeHash(plugin) !== pluginBefore || await treeHash(projectPlugin) !== projectPluginBefore) fail(CODES.targetChanged, 'Deployment target changed before replacement');
       const finalCopies = await scanCopies({ includeProjectTarget: true });
       if (finalCopies.engineCopies.length || finalCopies.projectCopies.length || finalCopies.additionalCopies.length) fail(CODES.targetChanged, 'A conflicting plugin appeared after approval; manually back it up and move it outside plugin search paths, then run check again');
-      let moved = false, installedNew = false, projectReplaced = false;
-      if (await probeEditors()) fail(CODES.editorBusy, 'Deployment deferred: an affected or unidentified Editor appeared before replacement.');
-      await checkEngine();
-      abort(signal);
+      let moved = false, installedNew = false, projectReplaced = false, coldTx;
       try {
+        if (args.candidateManifestSha256) {
+          state.transactionId = transactionId;
+          coldTx = await stageDeployment(context, args);
+          await checkTarget();
+        }
+        if (await probeEditors()) fail(CODES.editorBusy, 'Deployment deferred: an affected or unidentified Editor appeared before replacement.');
+        await checkEngine();
+        abort(signal);
         if (pluginBefore) { await ops.rename(plugin, backup); moved = true; }
         await ops.rename(stage, plugin); installedNew = true;
         if (!state.pluginEnabled) {
@@ -417,7 +553,9 @@ export function createBridgeManager(overrides = {}) {
           try { await ops.rename(temp, project); projectReplaced = true; }
           finally { if (await exists(temp)) await fs.unlink(temp); }
         }
+        if (coldTx) Object.assign(state, await commitDeployment(context, coldTx));
       } catch (e) {
+        if (coldTx) await transitionOpsTransaction(context, coldTx, 'failed').catch(() => {});
         try {
           if (installedNew) await ops.rename(plugin, path.join(transaction, 'failed-new-plugin'));
           if (moved) await ops.rename(backup, plugin);
@@ -425,7 +563,7 @@ export function createBridgeManager(overrides = {}) {
         } catch (rollback) { fail(CODES.rollbackFailed, `Deployment failed; rollback also failed: ${rollback.message}. Recover from ${transaction}`); }
         throw e;
       }
-      state = { ...state, outcome: 'deployed', installed: 'cache_verified', pluginEnabled: true, nextAction: 'Open the project and run editor status for a live handshake. Disk verification is not live verification.' };
+      state = { ...state, outcome: state.errorCode ? 'failed' : 'deployed', installed: 'cache_verified', pluginEnabled: true, nextAction: 'Open the project and run editor status for a live handshake. Disk verification is not live verification.' };
       if (args.reopenEditor) {
         try {
           await permission(`Launch ${path.join(engineRoot, 'Engine/Binaries/Win64/UE4Editor.exe')} with project ${project}; this does not verify the live bridge.`, 'reopen');

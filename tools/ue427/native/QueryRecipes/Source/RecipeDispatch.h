@@ -1,5 +1,4 @@
 #pragma once
-#include "CoreMinimal.h"
+#include "RecipeRequest.h"
 class FReceiptBuilder;
-struct FValidatedRequest;
-void DispatchRecipeRequest(const FValidatedRequest&, FReceiptBuilder&);
+void DispatchRecipeRequest(const FRecipeRequest&, FReceiptBuilder&);

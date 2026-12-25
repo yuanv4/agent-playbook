@@ -1,8 +1,8 @@
+import { isEpoch, isSha, OPS_ABI } from './ops/ops-contract.mjs';
 import { resolve } from 'node:path';
 import { assertQueryEcho, logicalQueryRequest, queryRequestData, QUERY_CAPABILITY } from './reading/query-contract.mjs';
-import { snapshot } from './edit-operations.mjs';
+import { snapshot } from './snapshot.mjs';
 import { assertPropertyReadReceipt, sameReadSelection, propertyReadSelection } from './property-read-contract.mjs';
-import { editCapability } from './edit-schemas.mjs';
 import { assertDataBatchReceipt } from './data/data-batch-receipt.mjs';
 import { assertMaterialReceipt } from './material/material-receipt.mjs';
 import { assertActorBatchReceipt } from './actor/actor-batch-receipt.mjs';
@@ -16,7 +16,6 @@ import { assertBatchReceipt } from './blueprint/blueprint-batch-receipt.mjs';
 import { blueprintBatchCapabilities } from './blueprint/blueprint-batch.mjs';
 import { assertBlueprintStructureReceipt, assertBlueprintStructureLoadFacts } from './blueprint/blueprint-structure-receipt.mjs';
 import { assertBlueprintDiscoveryReceipt } from './blueprint/blueprint-discovery-receipt.mjs';
-import { DATA_EDIT_CAPABILITY, dataScalar } from './data/data-edit-operations.mjs';
 import {
   OPERATION_CAPABILITIES, BLUEPRINT_WIDGET_STORED_ENABLED_CAPABILITY, BLUEPRINT_WIDGET_STORED_VISIBILITY_CAPABILITY, BLUEPRINT_WIDGET_CACHED_TEXT_CAPABILITY, BUILD_ID, BLUEPRINT_RECEIPT_BUILDS, QUERY_READ_BUILDS, PROPERTY_READ_BUILD_ID, PREVIOUS_READ_BUILD_ID, OFFLINE_READ_BUILDS, HISTORICAL_BUILD_ID, HISTORICAL_DATA_BUILD_ID, BLUEPRINT_GRAPH_NODE_SLOTS_CAPABILITY, BLUEPRINT_PIN_RAW_FACTS_CAPABILITY, BLUEPRINT_NODE_USER_ENABLED_CAPABILITY, BLUEPRINT_NODE_COMMENT_CAPABILITY, BLUEPRINT_PIN_TEXT_SNAPSHOT_CAPABILITY, BLUEPRINT_GRAPH_STATE_CAPABILITY, BLUEPRINT_PIN_FLAGS_CAPABILITY, BLUEPRINT_PIN_DEFAULT_FLAGS_CAPABILITY, BLUEPRINT_MAP_VALUE_TYPE_CAPABILITY, BLUEPRINT_PIN_TYPE_FLAGS_CAPABILITY, BLUEPRINT_PIN_MEMBER_REFERENCE_CAPABILITY, REGISTRY_TAGS_CAPABILITY, REGISTRY_PACKAGE_FLAGS_CAPABILITY, REGISTRY_PACKAGE_EDGES_CAPABILITY, REGISTRY_DISK_SIZE_CAPABILITY, DISCOVERY_CLASS_CAPABILITY, DISCOVERY_TAGS_CAPABILITY, DEFAULT_NIAGARA_SECTIONS, LOADING_FLAGS, RECEIPT_SCHEMA, WORLD_COMPONENTS_CAPABILITY, WORLD_COMPONENT_STATE_CAPABILITY, WORLD_SCENE_VISIBILITY_CAPABILITY, WORLD_SCENE_FLAGS_CAPABILITY, WORLD_RELATIVE_TRANSFORM_CAPABILITY, WORLD_STATIC_MESH_CAPABILITY, WORLD_ACTOR_HIDDEN_CAPABILITY, WORLD_OBJECT_TAGS_CAPABILITY, WORLD_ACTOR_OWNER_CAPABILITY, WORLD_ACTOR_FOLDER_CAPABILITY, WORLD_ACTOR_LAYERS_CAPABILITY, WORLD_ACTOR_COLLISION_FLAG_CAPABILITY, WORLD_ACTOR_EDITOR_ONLY_FLAG_CAPABILITY, WORLD_PRIMITIVE_SHADOW_CAPABILITY, WORLD_PRIMITIVE_RENDER_PASS_CAPABILITY, WORLD_PRIMITIVE_CUSTOM_DEPTH_CAPABILITY, WORLD_PRIMITIVE_OWNER_VISIBILITY_CAPABILITY, WORLD_PRIMITIVE_DRAW_DISTANCE_CAPABILITY, WORLD_PRIMITIVE_DECALS_CAPABILITY, WORLD_PRIMITIVE_COLLISION_CAPABILITY, WORLD_PRIMITIVE_OBJECT_TYPE_CAPABILITY, WORLD_PRIMITIVE_RESPONSES_CAPABILITY, WORLD_PRIMITIVE_NOTIFY_COLLISION_CAPABILITY, WORLD_PRIMITIVE_BODY_PHYSICS_CAPABILITY, WORLD_STREAMING_CAPABILITY, WORLD_STREAMING_STATE_CAPABILITY, contractFor,
 } from './contract/wire.mjs';
@@ -974,6 +973,13 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
   } else if (value.status === 'ok' && request.operation === 'live_coding') {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.live_coding)) throw new Error('invalid live coding receipt capability');
     assertLiveCodingReceipt(value, request);
+  } else if (value.status === 'ok' && request.operation === 'ops_reload') {
+    const pack = value.ops_pack;
+    if (value.transaction_id !== request.transactionId || !value.capabilities?.includes(OPERATION_CAPABILITIES.ops_reload) ||
+        pack?.activeManifestSha256 !== request.manifestSha256 || pack.abiVersion !== OPS_ABI || pack.bridgeBuildId !== expectedBuild ||
+        !isEpoch(pack.epoch) || !isObject(pack.modules) || !Object.keys(pack.modules).length ||
+        Object.values(pack.modules).some(m => !isSha(m?.dllSha256) || !Number.isSafeInteger(m.generation) || m.generation <= 0))
+      throw new Error('Ops activation receipt mismatch');
   } else if (value.status === 'ok' && request.operation === 'native_action') {
     if (value.operation !== request.operation || value.build_id !== expectedBuild ||
         !value.capabilities?.includes(OPERATION_CAPABILITIES.native_action) || value.slot !== request.slot ||
@@ -1007,50 +1013,6 @@ function validateReceiptValue(value, expected, expectedBuild, offline) {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.create_blueprint) || typeof value.asset !== 'string' || ![request.asset, request.asset + '.' + request.asset.slice(request.asset.lastIndexOf('/') + 1)].some(path => path.toLowerCase() === value.asset.toLowerCase()) || value.asset_kind !== request.kind || value.mutation_attempted !== true || typeof value.parent_was_resident !== 'boolean' || typeof value.parent_load_attempted !== 'boolean' || typeof value.parent_loaded_by_request !== 'boolean' || (value.parent_was_resident && value.parent_load_attempted) || (value.parent_loaded_by_request && !value.parent_load_attempted) || value.saved !== false || value.asset_creation_undo !== 'removal_not_guaranteed' || value.possibly_modified_asset !== request.asset) throw new Error('Blueprint creation receipt invalid; inspect the asset before further action');
   } else if (value.status === 'ok' && request.operation === 'search_assets') {
     if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(OPERATION_CAPABILITIES.search_assets) || value.scope !== 'asset_registry_disk_index' || value.package_path !== request.packagePath || value.recursive !== request.recursive || value.limit !== request.limit || typeof value.truncated !== 'boolean' || typeof value.initial_scan_active !== 'boolean' || typeof value.complete_for_scope !== 'boolean' || value.complete_for_scope !== (!value.truncated && !value.initial_scan_active) || !Array.isArray(value.results) || value.results.length > request.limit || (value.truncated && value.results.length !== request.limit) || !value.results.every(item => isObject(item) && ['object_path', 'package_name', 'asset_name', 'asset_class'].every(key => isText(item[key])) && Object.keys(item).length === 4)) throw new Error('asset index search receipt invalid');
-  } else if (value.status === 'ok' && request.operation === 'edit_data_table') {
-    const operation = request.operations[0];
-    const result = value.operation_result;
-    const changed = operation.expected_value !== operation.value;
-    if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(DATA_EDIT_CAPABILITY) ||
-        typeof value.asset !== 'string' || ![request.asset, `${request.asset}.${request.asset.slice(request.asset.lastIndexOf('/') + 1)}`].some(path => path.toLowerCase() === value.asset.toLowerCase()) ||
-        value.op !== operation.op || !isObject(result) ||
-        !dataScalar(result.value_before, operation.expected_type) || !dataScalar(result.value_after, operation.expected_type) ||
-        result.value_before !== operation.expected_value || result.value_after !== operation.value ||
-        result.changed !== changed || result.mutation_attempted !== changed ||
-        result.notifications_started !== changed || result.notifications_completed !== changed ||
-        result.saved !== false || result.atomic !== false || result.row_aba_detection !== false) {
-      throw new Error('DataTable edit receipt invalid; result may have modified the asset; inspect before taking further action');
-    }
-  } else if (value.status === 'ok' && request.operation === 'edit_blueprint') {
-    const capability = editCapability(request.operations[0].op);
-    if (value.build_id !== expectedBuild || !Array.isArray(value.capabilities) || !value.capabilities.includes(capability) ||
-        typeof value.asset !== 'string' || value.op !== request.operations[0].op || typeof value.mutation_attempted !== 'boolean' ||
-        !Array.isArray(value.side_effects) || !value.side_effects.every((item) => typeof item === 'string') || value.saved !== false || value.atomic !== false ||
-        (request.operations[0].op === 'stage_int_variable_default' && value.requires_explicit_compile !== true) ||
-        (request.operations[0].op === 'stage_bool_variable_default' &&
-          (value.requires_explicit_compile !== true || value.compiled !== false ||
-            typeof value.cdo_before !== 'boolean' || typeof value.cdo_after !== 'boolean' ||
-            typeof value.pending_before !== 'string' || typeof value.pending_after !== 'string' ||
-            typeof value.changed !== 'boolean'))) {
-      throw new Error('edit receipt invalid; result may have modified the asset; inspect before taking further action');
-    }
-    if (request.operations[0].op === 'stage_float_variable_default') {
-      const operation = request.operations[0];
-      const binary32 = number => typeof number === 'number' && Number.isFinite(number) && Math.abs(number) <= 3.4028234663852886e38 && Math.fround(number) === number;
-      const pending = value.pending_after;
-      const decimal = typeof pending === 'string' && pending.length <= 4096 && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(pending);
-      const parsed = decimal ? Number(pending) : NaN;
-      if (value.requires_explicit_compile !== true || value.compiled !== false ||
-          ![value.cdo_before, value.cdo_after, value.target_value].every(binary32) ||
-          value.cdo_before !== operation.expected_cdo_value || value.cdo_after !== operation.expected_cdo_value ||
-          value.target_value !== Math.fround(operation.value) || value.pending_before !== operation.expected_pending_default ||
-          !decimal || !Number.isFinite(parsed) || Math.fround(parsed) !== value.target_value ||
-          (value.target_value === 0 && pending !== '0.0') ||
-          typeof value.changed !== 'boolean' || value.changed !== (value.pending_before !== pending) ||
-          value.mutation_attempted !== value.changed) {
-        throw new Error('edit receipt invalid; result may have modified the asset; inspect before taking further action');
-      }
-    }
   } else if (value.status === 'ok' && request.operation !== 'status') {
     const contract = contractFor(request.operation, request.view);
     if (!contract) throw new Error(`receipt for unsupported operation ${request.operation}/${request.view}`);

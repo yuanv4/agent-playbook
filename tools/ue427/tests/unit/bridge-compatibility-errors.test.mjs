@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUNDLED_BUILD_ID, isCompatibleBridge } from '../../src/bridge-compatibility.js';
-import { BUILD_ID, PREVIOUS_READ_BUILD_ID, HISTORICAL_BUILD_ID } from '../../src/contract/wire.mjs';
+import { BUILD_ID, OPERATION_CAPABILITIES, PREVIOUS_READ_BUILD_ID, HISTORICAL_BUILD_ID } from '../../src/contract/wire.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +13,7 @@ const base = ['inspect','read_editor_memory','member_name_filter','animations','
 const ready = {status:'ready',build_id:BUNDLED_BUILD_ID,capabilities:base};
 
 test('current native status allows handshake and query but requires each operation capability', () => {
-  const native = { status: 'ready', build_id: BUILD_ID, capabilities: ['runtime_identity_v1', 'cpp_query_v1', 'blueprint_edit_v1', 'blueprint_int_default_edit_v1', 'blueprint_bool_default_edit_v1', 'blueprint_float_default_edit_v1', 'widget_tree_edit_v1', 'widget_click_event_v1'] };
+  const native = { status: 'ready', build_id: BUILD_ID, capabilities: ['runtime_identity_v1', 'cpp_query_v1'] };
   assert.equal(isCompatibleBridge(native), true);
   assert.equal(isCompatibleBridge(native, 'query', 'query'), true);
   assert.equal(isCompatibleBridge({ ...native, capabilities: native.capabilities.filter(capability => capability !== 'cpp_query_v1') }, 'query', 'query'), false);
@@ -23,6 +23,8 @@ test('current native status allows handshake and query but requires each operati
 test('compatibility fails closed for malformed or stale handshakes', () => {
   for (const report of [null, {}, {...ready,status:'error'}, {...ready,build_id:'old'}, {...ready,capabilities:'inspect'}]) assert.equal(isCompatibleBridge(report), false);
   assert.equal(isCompatibleBridge(ready), true);
+  for (const name of ['edit_blueprint', 'edit_data_table', 'unknown']) assert.equal(isCompatibleBridge(ready, name), false);
+  assert.equal(isCompatibleBridge({ ...ready, build_id: 'UE427EditorBridge-0.12.4-cpp-query-v1' }), false);
 });
 test('historical build is rejected while the guarded build without dangerous capabilities is accepted', () => {
   assert.equal(HISTORICAL_BUILD_ID, 'UE427EditorBridge-0.10.0-world-lifecycle-guard-v1');
@@ -40,10 +42,10 @@ for (const [operation,view,capability] of [['inspect','defaults','blueprint_defa
 test('a bridge advertising any disabled dangerous capability is incompatible for every operation', () => {
   const operations = [
     ['status', 'full'], ['inspect', 'full'], ['inspect', 'world'], ['inspect', 'static_mesh'],
-    ['inspect_niagara', 'full'], ['edit_blueprint', 'full'], ['edit_data_table', 'full'],
+    ['inspect_niagara', 'full'], ['blueprint_batch', 'full'], ['data_batch', 'full'],
     ['discover_registry', 'full'], ['cached_registry_subpaths', 'full'],
   ];
-  const capabilities = [...base, 'editor_world_v1', 'niagara_inspect_v1', 'niagara_selective_v1', 'datatable_scalar_edit_v1'];
+  const capabilities = [...base, 'editor_world_v1', 'niagara_inspect_v1', 'niagara_selective_v1', OPERATION_CAPABILITIES.blueprint_batch, OPERATION_CAPABILITIES.data_batch];
   for (const disabled of ['editor_world_static_materials_v1', 'static_mesh_inspect_v1', 'asset_registry_v1', 'asset_registry_tags_v1', 'asset_registry_package_flags_v1', 'asset_registry_package_edges_v1', 'asset_registry_disk_size_v1', 'asset_registry_discovery_v1', 'asset_registry_discovery_tags_v1', 'asset_registry_discovery_class_filter_v1', 'asset_registry_cached_subpaths_v1']) {
     const report = {...ready, capabilities: [...capabilities, disabled]};
     assert.equal(isCompatibleBridge(report), false);

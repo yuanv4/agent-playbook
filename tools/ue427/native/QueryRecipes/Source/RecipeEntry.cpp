@@ -1,6 +1,6 @@
 #include "RecipeBinding.h"
 #include "RecipeDispatch.h"
-#include "RequestGate.h"
+#include "RecipeRequest.h"
 #include "ReceiptBuilder.h"
 #include "Containers/StringConv.h"
 #include "Serialization/JsonSerializer.h"
@@ -9,8 +9,8 @@
 #include "Misc/PackageName.h"
 #include "Editor.h"
 #include "UObject/GarbageCollection.h"
-
-FGateResult GateRecipeParameters(const TSharedRef<FJsonObject>&, const FString&, const FGateContext&);
+#include "UObject/Package.h"
+#include "UObject/UObjectGlobals.h"
 
 extern "C" __declspec(dllexport) int UE427QueryRun(const char* InputUtf8, unsigned InputBytes,
     void* OutputContext, void (*WriteOutput)(void*, const char*, unsigned))

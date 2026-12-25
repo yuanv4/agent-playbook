@@ -52,7 +52,7 @@ bool ReadObject(const FString& Path, TSharedPtr<FJsonObject>& Out) {
     return Size > 0 && Size <= 8 * 1024 * 1024 && FFileHelper::LoadFileToString(Text, *Path) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Out) && Out.IsValid();
 }
 bool WriteClaim(const FString& Path, const TSharedRef<FJsonObject>& Object) {
-    FString Text; if (!FJsonSerializer::Serialize(Object, TJsonWriterFactory<>::Create(&Text))) return false;
+    FString Text; if (!FJsonSerializer::Serialize(Object, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text))) return false;
     const FString Temp = Path + TEXT(".") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".tmp");
     if (!FFileHelper::SaveStringToFile(Text, *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) { IFileManager::Get().Delete(*Temp, false, true); return false; }
     const bool Moved = IFileManager::Get().Move(*Path, *Temp, false, true, false, true);
@@ -104,6 +104,7 @@ TSharedRef<FJsonObject> FRequestExecutor::Lookup(const TSharedRef<FJsonObject>& 
 }
 TSharedRef<FJsonObject> FRequestExecutor::Submit(const TSharedRef<FJsonObject>& Envelope, const FString& Credential) {
     FString Schema, Id, RequestedSession, RequestedProject; const TSharedPtr<FJsonObject>* Body = nullptr;
+    if (!IsInGameThread()) return Snapshot(Id, RequestedSession, EExecutionState::Rejected, TEXT("not_game_thread"));
     if (!Authenticate(Credential)) return Snapshot(Id, RequestedSession, EExecutionState::Rejected, TEXT("unauthorized"));
     if (!Envelope->TryGetStringField(TEXT("schema"), Schema) || Schema != TEXT("ue427.transport.v2") || !Envelope->TryGetObjectField(TEXT("request"), Body) || !Body || !Body->IsValid()) return Snapshot(Id, RequestedSession, EExecutionState::Rejected, TEXT("invalid_envelope"));
     (*Body)->TryGetStringField(TEXT("request_id"), Id); (*Body)->TryGetStringField(TEXT("session"), RequestedSession);
@@ -139,10 +140,28 @@ void FRequestExecutor::Tick() {
     if (Observer) Observer(Snapshot(Id, Session, EExecutionState::Running));
     FReceiptBuilder Receipt(Session, Project); Receipt.Begin(Id, TEXT("error")); DispatchRequest(Request, Receipt);
     Record = Records.Find(Id); if (!Record) return;
-    FString Serialized; const bool bSerialized = FJsonSerializer::Serialize(Receipt.Get(), TJsonWriterFactory<>::Create(&Serialized));
-    FTCHARToUTF8 Utf8(*Serialized);
+    auto Fits = [](const TSharedRef<FJsonObject>& Object, int32 MaxBytes)
+    {
+        FString Serialized;
+        if (!FJsonSerializer::Serialize(Object, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Serialized))) return false;
+        FTCHARToUTF8 Utf8(*Serialized);
+        return Utf8.Length() <= MaxBytes;
+    };
+    auto InBudget = [&]()
+    {
+        return Fits(Receipt.Get(), 8 * 1024 * 1024) &&
+            Fits(Snapshot(Id, Session, EExecutionState::Completed, FString(), Receipt.Get()), 8 * 1024 * 1024 + 4096);
+    };
+    bool bPublish = InBudget();
+    if (!bPublish)
+    {
+        Receipt.Begin(Id, TEXT("error"), TEXT("receipt_budget_exceeded"));
+        Receipt.Get()->SetStringField(TEXT("build_id"), BridgeIdentity::BuildId());
+        Receipt.Get()->SetBoolField(TEXT("possibly_modified"), true);
+        bPublish = InBudget();
+    }
     const FString ReceiptPath = BaseDir / TEXT("receipts") / (Id + TEXT(".json"));
-    if (bSerialized && Utf8.Length() <= 8 * 1024 * 1024 && Receipt.Publish(FString(), ReceiptPath, true)) { Record->Receipt = Receipt.Get(); Record->State = EExecutionState::Completed; }
+    if (bPublish && Receipt.Publish(FString(), ReceiptPath, true)) { Record->Receipt = Receipt.Get(); Record->State = EExecutionState::Completed; }
     else Record->State = EExecutionState::Unknown;
     auto Completed = Snapshot(Id, Session, Record->State, FString(), Record->Receipt);
     Records.Remove(Id);

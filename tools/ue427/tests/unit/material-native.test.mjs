@@ -5,16 +5,26 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Static text checks can false-pass; they do not execute or prove native runtime behavior.
-// After the mailbox refactor the material view's wire facts live in ViewContract/RequestGate,
+// The material view's wire facts live in ViewContract/RecipeParameters,
 // its guarded load in AssetResolver, and its payload in MaterialInspection.
 const dir = fileURLToPath(new URL('../../native/UE427EditorBridge/', import.meta.url));
 const querySourceDir = fileURLToPath(new URL('../../native/QueryRecipes/Source/', import.meta.url));
-const read = name => readFileSync(name === 'MaterialInspection.cpp' ? `${querySourceDir}${name}` : `${dir}Source/UE427EditorBridge/${name}`, 'utf8');
+const read = name => readFileSync(['AssetResolver.cpp', 'MaterialInspection.cpp'].includes(name) ? `${querySourceDir}${name}` : `${dir}Source/UE427EditorBridge/${name}`, 'utf8');
 const contract = read('ViewContract.cpp');
 const gate = readFileSync(`${querySourceDir}RecipeParameters.cpp`, 'utf8');
 const dispatcher = readFileSync(`${querySourceDir}RecipeDispatch.cpp`, 'utf8');
 const resolver = read('AssetResolver.cpp');
 const material = read('MaterialInspection.cpp');
+
+test('MaterialOps gates parameter identity before loading materials for reads or edits', () => {
+  const ops = file => readFileSync(new URL('../../native/OpsModules/MaterialOps/' + file, import.meta.url), 'utf8');
+  const batch = ops('MaterialBatch.cpp');
+  assert.match(batch, /bool ReadMaterialStructure\([^]*Resolve\(Asset\)[^]*bool ExecuteMaterialBatch\([^]*Resolve\(Asset\)/);
+  const entry = ops('MaterialOpsEntry.cpp');
+  assert.match(entry, /material_requires_session[^]*invalid_material_fields[^]*invalid_material_target/);
+  assert.match(entry, /invalid_material_name[^]*invalid_material_kind[^]*invalid_material_identity[^]*ParseMaterialBatch\([^]*invalid_material_batch/);
+  assert.match(entry, /Index == -1[^]*Request\.Kind != TEXT\("static_switch"\)[^]*Index >= 0 && Index < 4 && Index == FMath::FloorToDouble\(Index\)/);
+});
 
 test('material protocol is distinct and rejects every filter', () => {
   for (const token of ['material_inspect_v1', 'ue427-material-report-v1']) assert.ok(contract.includes(token), token);
@@ -22,7 +32,8 @@ test('material protocol is distinct and rejects every filter', () => {
     assert.ok(gate.includes(`TEXT("${error}")`), error);
   }
   assert.match(material, /bool InspectMaterialAsset\(/);
-  assert.match(dispatcher, /void DispatchMaterial\(/);
+  assert.match(dispatcher, /void DispatchMaterial\(const FRecipeRequest&/);
+  assert.match(readFileSync(new URL('../../native/Shared/ReflectedFields.h', import.meta.url), 'utf8'), /FReadFieldSets/);
   assert.ok(contract.includes('local-material-properties-expression-inputs-or-instance-overrides'));
 });
 

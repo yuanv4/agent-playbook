@@ -36,7 +36,7 @@ void FMailboxConsumer::Consume(const FString& Directory, FString& Cursor, bool b
         Snapshot = Executor->Submit(Object.ToSharedRef(), Token);
     } else Snapshot = Executor->Lookup(Object.ToSharedRef(), Token);
     FString Result;
-    if (!FJsonSerializer::Serialize(Snapshot.ToSharedRef(), TJsonWriterFactory<>::Create(&Result))) return;
+    if (!FJsonSerializer::Serialize(Snapshot.ToSharedRef(), TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Result))) return;
     FTCHARToUTF8 Utf8(*Result); if (Utf8.Length() > 8 * 1024 * 1024 + 4096) return;
     const FString Target = BaseDir / (bLookup ? TEXT("lookup-results") : TEXT("submission-results")) / (ResultId + TEXT(".json")); const FString Temp = Target + TEXT(".tmp");
     if (FFileHelper::SaveStringToFile(Result, *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) {

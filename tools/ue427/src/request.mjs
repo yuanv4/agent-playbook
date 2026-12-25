@@ -1,8 +1,8 @@
+import { isSha, isUuid } from './ops/ops-contract.mjs';
 import { isAbsolute } from 'node:path';
 import { queryRequestData } from './reading/query-contract.mjs';
 import { rejectLive } from './live-policy.mjs';
 import { propertyReadSelection, domainFieldSets } from './property-read-contract.mjs';
-import { dataEdit } from './data/data-edit-operations.mjs';
 import { parseDataBatch, preflightDataBatchInput } from './data/data-batch.mjs';
 import { parseMaterialBatch, materialName } from './material/material-batch.mjs';
 import { parseActorBatch } from './actor/actor-batch.mjs';
@@ -10,7 +10,7 @@ import { parseSavePackages } from './asset-save.mjs';
 import { parseRuntimeInspectParams } from './runtime-inspect.mjs';
 import { parsePlayControlParams } from './play-control.mjs';
 import { parsePythonExecParams } from './python-exec.mjs';
-import { validateEditOperation, snapshot, preflightEditRequest } from './edit-operations.mjs';
+import { snapshot } from './snapshot.mjs';
 import { parseEditBatch, preflightBatchInput, parseGraphSelector } from './blueprint/blueprint-batch.mjs';
 import {
   ACTION_SLOT, MAX_NAMES, MAX_NAME_LENGTH, NIAGARA_SECTIONS, OPERATIONS,
@@ -77,6 +77,15 @@ function nameListError(names, control) {
  * receipt checking and the reading policy.
  */
 export function createRequest(input) {
+  if (input && Object.hasOwn(input, 'operations')) throw new TypeError('unsupported top-level operations field');
+  if (input && Object.getOwnPropertyDescriptor(input, 'operation')?.value === 'ops_reload') {
+    const value = snapshot(input, 0, 'Ops reload');
+    assertAllowedKeys(value, ['operation', 'project', 'session', 'transactionId', 'manifestSha256', 'expectedRuntimeManifestSha256'], 'Ops reload');
+    assertProjectAndSession(value, 'Ops reload');
+    if (!isUuid(value.transactionId) || !isSha(value.manifestSha256) ||
+        !(value.expectedRuntimeManifestSha256 === '' || isSha(value.expectedRuntimeManifestSha256))) throw new TypeError('Invalid Ops reload identity');
+    return brandRequest({ ...value });
+  }
   if (input && Object.getOwnPropertyDescriptor(input, 'operation')?.value === 'native_action') {
     const value = snapshot(input, 0, 'native action');
     assertAllowedKeys(value, ['operation', 'project', 'session', 'slot', 'manifest', 'input', 'sha256'], 'native action');
@@ -229,9 +238,8 @@ export function createRequest(input) {
     ? ['operation', 'project', 'asset', 'session', 'view', 'loadIfNeeded', 'propertyNames', 'target', 'discover', 'readBudget']
     : discovery
       ? ['operation', 'project', 'packagePath', 'recursive', 'session', 'loadIfNeeded', ...(requestedOperation === 'discover_registry' ? ['assetClass', 'tagNames'] : [])]
-      : ['operation', 'project', 'asset', 'session', 'view', 'loadIfNeeded', 'memberNames', 'propertyNames', 'rowNames', 'sections', 'objectPaths', 'operations', 'fieldSets'];
+      : ['operation', 'project', 'asset', 'session', 'view', 'loadIfNeeded', 'memberNames', 'propertyNames', 'rowNames', 'sections', 'objectPaths', 'fieldSets'];
   preflightSelectors(input, discovery ? (requestedOperation === 'discover_registry' ? ['tagNames'] : []) : ['memberNames', 'propertyNames', 'rowNames', 'sections']);
-  if (['edit_blueprint', 'edit_data_table'].includes(requestedOperation)) preflightEditRequest(input);
   if (isPlainObject(input) && [Object.prototype, null].includes(Object.getPrototypeOf(input))) {
     if (discovery && Object.keys(input).some(key => !keys.includes(key))) throw new TypeError('discovery does not accept asset, view, filters or loading');
     if (requestedOperation === 'read' && Object.keys(input).some(key => !keys.includes(key))) throw new TypeError('unsupported property read argument');
@@ -270,22 +278,10 @@ export function createRequest(input) {
   if (typeof view !== 'string' || !VIEW_NAMES.has(view)) throw new TypeError('view must be full, functions, defaults, data, material, static_mesh, registry, or world');
   // status never loads, so the field is absent instead of a misleading true.
   if (['registry', 'world'].includes(view) && input.loadIfNeeded !== undefined && input.loadIfNeeded !== false) throw new TypeError(`${view} view never loads assets`);
-  const edits = ['edit_blueprint', 'edit_data_table'];
-  const loadIfNeeded = ['status', ...edits].includes(operation) ? undefined : ['registry', 'world'].includes(view) ? false : (input.loadIfNeeded === undefined ? false : input.loadIfNeeded);
-  if (edits.includes(operation) && input.loadIfNeeded !== undefined) throw new TypeError('edit does not accept loadIfNeeded');
-  if (!['status', ...edits].includes(operation) && typeof loadIfNeeded !== 'boolean') throw new TypeError('loadIfNeeded must be a boolean');
+  const loadIfNeeded = operation === 'status' ? undefined : ['registry', 'world'].includes(view) ? false : (input.loadIfNeeded === undefined ? false : input.loadIfNeeded);
+  if (operation !== 'status' && typeof loadIfNeeded !== 'boolean') throw new TypeError('loadIfNeeded must be a boolean');
 
-  const { project, asset, session, memberNames, propertyNames, rowNames, sections, objectPaths, operations } = input;
-  let editOperations;
-  if (operation === 'edit_data_table') {
-    if (!session || view !== 'full' || memberNames !== undefined || propertyNames !== undefined || rowNames !== undefined || sections !== undefined || objectPaths !== undefined) throw new TypeError('edit requires session and accepts no read filters');
-    if (!Array.isArray(operations) || operations.length !== 1) throw new TypeError('edit requires exactly one operation');
-    editOperations = Object.freeze([dataEdit(operations[0])]);
-  } else if (operation === 'edit_blueprint') {
-    if (!session || view !== 'full' || memberNames !== undefined || propertyNames !== undefined || rowNames !== undefined || sections !== undefined || objectPaths !== undefined) throw new TypeError('edit requires session and accepts no read filters');
-    if (!Array.isArray(operations) || operations.length !== 1 || !isPlainObject(operations[0])) throw new TypeError('edit requires exactly one operation');
-    editOperations = Object.freeze([validateEditOperation(operations[0])]);
-  } else if (operations !== undefined) throw new TypeError('operations are only accepted for edit');
+  const { project, asset, session, memberNames, propertyNames, rowNames, sections, objectPaths } = input;
   if (typeof project !== 'string' || !isAbsolute(project) || !project.toLowerCase().endsWith('.uproject') || CONTROL_C0.test(project)) {
     throw new TypeError('project must be an absolute .uproject path');
   }
@@ -340,7 +336,6 @@ export function createRequest(input) {
     rowNames: rowNames === undefined ? undefined : Object.freeze([...rowNames]),
     sections: sections === undefined ? undefined : Object.freeze([...sections]),
     objectPaths: objectPaths === undefined ? undefined : Object.freeze([...objectPaths]),
-    operations: editOperations,
     ...(input.fieldSets === undefined ? {} : { fieldSets: domainFieldSets(input.fieldSets, operation === 'inspect_niagara' ? 'niagara' : operation === 'inspect' && view === 'material' ? 'material' : undefined) }),
   };
   return brandRequest(request);
@@ -363,8 +358,6 @@ export function withSession(request, session) {
 /** Public tool surface: reject unknown keys and internal-only views/parameters. */
 const TOOL_REQUESTS = Object.freeze({
   ue427_editor_status: Object.freeze({ operation: 'status', keys: Object.freeze(['project']) }),
-  ue427_editor_edit: Object.freeze({ operation: 'edit_blueprint', keys: Object.freeze(['project', 'asset', 'session', 'operations']) }),
-  ue427_data_edit: Object.freeze({ operation: 'edit_data_table', keys: Object.freeze(['project', 'asset', 'session', 'operations']) }),
 });
 
 const EDIT_ACTION_SPECS = Object.freeze({
@@ -460,7 +453,6 @@ export function publicRequest(toolName, args) {
       if (typeof key === 'string' && !spec.keys.includes(key)) throw new Error(`Unsupported argument: ${key}`);
     }
   }
-  if (toolName === 'ue427_editor_edit' || toolName === 'ue427_data_edit') preflightEditRequest(args);
   args = snapshot(args);
   if (!args || typeof args.project !== 'string') throw new Error('project is required');
   for (const key of Object.keys(args)) {

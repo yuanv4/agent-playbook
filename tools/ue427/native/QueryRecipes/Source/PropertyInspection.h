@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Json.h"
-struct FValidatedRequest;
+struct FRecipeRequest;
 struct FResolvedAsset;
-bool InspectProperties(const FValidatedRequest& Request, const FResolvedAsset& Resolved,
+bool InspectProperties(const FRecipeRequest& Request, const FResolvedAsset& Resolved,
     const TSharedRef<FJsonObject>& Report, bool& bComplete, FString& Error);

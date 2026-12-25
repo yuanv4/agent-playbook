@@ -62,7 +62,7 @@ int Callback(lws* Socket, lws_callback_reasons Reason, void* User, void* Input, 
         TSharedRef<FJsonObject> Output = State.Path == TEXT("/request") ? Transport->Executor->Submit(InputObject.ToSharedRef(), State.Credential) :
             State.Path == TEXT("/lookup") ? Transport->Executor->Lookup(InputObject.ToSharedRef(), State.Credential) : MakeShared<FJsonObject>();
         if (State.Path != TEXT("/request") && State.Path != TEXT("/lookup")) return -1;
-        State.Credential.Empty(); FString Text; if (!FJsonSerializer::Serialize(Output, TJsonWriterFactory<>::Create(&Text))) return -1;
+        State.Credential.Empty(); FString Text; if (!FJsonSerializer::Serialize(Output, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text))) return -1;
         FTCHARToUTF8 Utf8(*Text); if (Utf8.Length() > 8 * 1024 * 1024 + 4096) return -1;
         State.Response.Append(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length()); lws_callback_on_writable(Socket); return 0;
     }
@@ -99,6 +99,6 @@ void FLoopbackTransport::Stop() { if (Executor) Executor->SetObserver(nullptr); 
 void FLoopbackTransport::Tick() { if (Context) lws_service(Context, 0); }
 void FLoopbackTransport::Publish(const TSharedRef<FJsonObject>& Snapshot) {
     auto Notification = MakeShared<FJsonObject>(); for (const auto& Field : Snapshot->Values) if (Field.Key != TEXT("receipt")) Notification->SetField(Field.Key, Field.Value);
-    FString Text; if (!FJsonSerializer::Serialize(Notification, TJsonWriterFactory<>::Create(&Text))) return;
+    FString Text; if (!FJsonSerializer::Serialize(Notification, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text))) return;
     for (auto& Item : Subscribers) { if (Item.Value.Num() >= 128) { Item.Value.RemoveAt(0); } Item.Value.Add(Text); lws_callback_on_writable(Item.Key); }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BUILD_ID, CAPABILITIES, mountFixture as mount, tool, operationSchema, domainReport } from '../fixtures/support.mjs';
+import { BUILD_ID, CAPABILITIES, mountFixture as mount, tool, domainReport } from '../fixtures/support.mjs';
 
 const capabilities = [...CAPABILITIES, 'niagara_inspect_v1', 'niagara_selective_v1'];
 
@@ -20,16 +20,17 @@ test('register tools with owned cleanup and render contracts', () => {
   mounted.disposers.reverse().forEach((fn) => fn());
   assert.equal(mounted.definitions.length, 0);
 });
-test('edit schema publishes individual graph link and widget child limits', async () => {
+test('only the active batch catalog supplies graph and widget schemas', async () => {
   const mounted = mount();
-  for (const op of ['graph_connect', 'graph_disconnect']) {
-    const schema = await operationSchema(mounted, op);
-    for (const field of ['expected_a_links', 'expected_b_links']) {
-      assert.equal(schema.properties[field].maxItems, 128);
-    }
+  for (const name of ['ue427_editor_edit', 'ue427_data_edit', 'ue427_editor_edit_schema']) {
+    assert.throws(() => tool(mounted, name), /not registered/);
   }
-  const widget = await operationSchema(mounted, 'widget_add');
-  assert.equal(widget.properties.expected_children.maxItems, 10000);
+  for (const op of ['connect', 'widget_add']) {
+    const { operationSchema, batch } = await tool(mounted, 'ue427_read').execute({ action: 'discover', editAction: 'batch', op });
+    assert.deepEqual(operationSchema.properties.op.enum, [op]);
+    assert.equal(batch.maxOperations, 64);
+  }
+  assert.deepEqual(mounted.requests, []);
 });
 
 test('bundled engine bridge is explicitly enabled by default', async () => {

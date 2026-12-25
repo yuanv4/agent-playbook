@@ -1,4 +1,4 @@
-import { snapshot } from '../edit-operations.mjs';
+import { snapshot } from '../snapshot.mjs';
 import { BLUEPRINT_DELETE_NODES_CAPABILITY, MAX_DELETE_NODES, BLUEPRINT_UNLUA_BIND_CAPABILITY, WIDGET_SET_VARIABLE_CAPABILITY, WIDGET_ANIMATION_PLAYBACK_RANGE_CAPABILITY, OPERATION_CAPABILITIES, UNLUA_MODULE_MAX_LENGTH, UNLUA_MODULE_PATTERN } from '../contract/wire.mjs';
 
 const identifier = value => typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(value);

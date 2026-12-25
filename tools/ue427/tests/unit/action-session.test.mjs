@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { fixture } from '../fixtures/mcp-fixture.mjs';
 import { ACTION_VERSION, BUILD_ID, operationEffect } from '../../src/contract/wire.mjs';
+import { OPS_DOMAINS } from '../../src/ops/ops-builder.mjs';
 import { requestBody } from '../../src/request-body.mjs';
 import { parseReceipt } from '../../src/protocol.mjs';
 import { generateActionModule, prepareAction } from '../../dev/prepare-action.mjs';
@@ -16,6 +17,9 @@ function setup(t, slot = 'edit.bounds') {
   const f = fixture(t, { ipc: true });
   const { dir, ready, project, deps, invoke } = f;
   const session = ready.session = randomUUID().toUpperCase();
+  const opsCaps = Object.values(OPS_DOMAINS).flatMap(d => d.capabilities);
+  ready.capabilities = ready.capabilities.filter(name => !opsCaps.includes(name));
+  ready.ops_pack = { epoch: 'd'.repeat(32), activeManifestSha256: '', modules: {}, builtinDomains: [] };
   const root = join(dir, 'Saved/UE427EditorBridge/Actions', session);
   const grants = join(dir, 'UE427EditorBridge/ActionApprovals', session);
   const trust = ready.action_trust = { version: ACTION_VERSION, epoch: 'a'.repeat(32), pins: {}, root,

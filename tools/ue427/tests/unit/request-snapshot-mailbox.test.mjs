@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { OPERATION_CAPABILITIES } from '../../src/contract/wire.mjs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { BUILD_ID, CAPABILITIES, mountFixture as mount, tool, domainReport } from '../fixtures/support.mjs';
@@ -81,12 +82,17 @@ test('static mesh is refused before approval, maintenance or mailbox', async () 
   assert.equal(clientCalls, 0);
 });
 
-const id = '0123456789abcdef0123456789abcdef';
-const pin = { node_guid: id, pin_name: 'Out', direction: 'output', id, category: 'exec', subcategory: '', subcategory_object: '', container: 0, is_reference: false, is_const: false };
-const link = { node_guid: id, pin_id: id, pin_name: 'In', direction: 'input' };
-const graphConnect = () => ({ op: 'graph_connect', expected_dirty: false, graph_path: '/Game/Test.Test:Graph', graph_guid: id, a: { ...pin }, b: { ...pin, pin_name: 'In', direction: 'input' }, expected_a_links: [{ ...link }], expected_b_links: [{ ...link, pin_name: 'Out', direction: 'output' }] });
+const graphConnect = () => ({
+  opId: 'wire', op: 'connect', graph: { name: 'EventGraph' },
+  a: { node: { guid: '1'.repeat(32) }, name: 'Out', direction: 'output' },
+  b: { node: { guid: '2'.repeat(32) }, name: 'In', direction: 'input' },
+});
+const batchArgs = operation => ({
+  project, action: 'batch', asset: '/Game/Test', session: 'session-A',
+  batch: { expectedDirty: false, compileAfter: false, operations: [operation] },
+});
 
-test('edit sends original nested graph pins and links after simulated approval', async () => {
+test('batch sends original nested graph and pin selectors after asynchronous approval', async () => {
   let approve, approvalStarted;
   const started = new Promise(resolve => { approvalStarted = resolve; });
   const decision = new Promise(resolve => { approve = resolve; });
@@ -94,41 +100,45 @@ test('edit sends original nested graph pins and links after simulated approval',
   const mounted = mount(() => { approvalStarted(); return decision; }, {
     async editorRequest(request) {
       sent.push(request);
-      return { report: request.operation === 'status' ? { status: 'ready', build_id: BUILD_ID, capabilities: [...CAPABILITIES, 'blueprint_edit_v1'], session: 'session-A' } : { status: 'ok' }, receiptPath: 'controlled-receipt', elapsedMs: 1 };
+      return { report: request.operation === 'status' ? { status: 'ready', build_id: BUILD_ID, capabilities: [...CAPABILITIES, OPERATION_CAPABILITIES.blueprint_batch], session: 'session-A' } : { status: 'ok' }, receiptPath: 'controlled-receipt', elapsedMs: 1 };
     },
   });
   const operation = graphConnect();
-  const original = structuredClone(operation);
-  const args = { project, asset: '/Game/Test', session: 'session-A', operations: [operation] };
-  const pending = tool(mounted, 'ue427_editor_edit').execute(args, context);
+  const args = batchArgs(operation);
+  const original = structuredClone(args.batch);
+  const pending = tool(mounted, 'ue427_edit').execute(args, context);
   await started;
   assert.equal(sent.length, 0);
-  operation.a.pin_name = 'Changed';
+  operation.a.name = 'Changed';
   operation.b.direction = 'output';
-  operation.expected_a_links[0].pin_name = 'Changed';
-  operation.expected_b_links.push({ ...link });
-  args.operations[0] = graphConnect();
+  operation.a.node.guid = '3'.repeat(32);
+  operation.graph.name = 'Changed';
+  args.batch.operations.push(graphConnect());
+  args.batch.operations[0] = graphConnect();
+  args.batch.expectedDirty = true;
   args.session = 'session-B';
   approve('allowed-once');
   assert.equal((await pending).report.status, 'ok');
-  assert.deepEqual(sent.map(request => request.operation), ['status', 'edit_blueprint']);
+  assert.deepEqual(sent.map(request => request.operation), ['status', 'blueprint_batch']);
   assert.equal(sent[0].session, 'session-A');
   assert.equal(sent[1].session, 'session-A');
-  assert.deepEqual(sent[1].operations, [original]);
+  assert.deepEqual(structuredClone(sent[1].batch), original);
+  assert.ok(Object.isFrozen(sent[1].batch.operations));
+  assert.ok(Object.isFrozen(sent[1].batch.operations[0].a.node));
 });
 
 test('nested edit and discovery getters are rejected before approval without execution', async () => {
-  for (const kind of ['pin', 'link', 'selector']) {
+  for (const kind of ['pin', 'node', 'selector']) {
     let getterCalls = 0, clientCalls = 0;
     const mounted = mount('allowed-once', { async editorRequest() { clientCalls++; }, async manageBridge() { clientCalls++; } });
     const operation = graphConnect();
     const args = kind === 'selector'
       ? { project, target: '/Game/UI', content: 'registry', fields: ['First'] }
-      : { project, asset: '/Game/Test', session: 'session-A', operations: [operation] };
-    const target = kind === 'pin' ? operation.a : kind === 'link' ? operation.expected_a_links[0] : args.fields;
-    const key = kind === 'selector' ? '0' : 'pin_name';
+      : batchArgs(operation);
+    const target = kind === 'pin' ? operation.a : kind === 'node' ? operation.a.node : args.fields;
+    const key = kind === 'selector' ? '0' : kind === 'node' ? 'guid' : 'name';
     Object.defineProperty(target, key, { enumerable: true, get() { getterCalls++; return 'First'; } });
-    await assert.rejects(tool(mounted, kind === 'selector' ? 'ue427_read' : 'ue427_editor_edit').execute(args, context), TypeError);
+    await assert.rejects(tool(mounted, kind === 'selector' ? 'ue427_read' : 'ue427_edit').execute(args, context), TypeError);
     assert.equal(getterCalls, 0);
     assert.equal(mounted.requests.length, 0);
     assert.equal(clientCalls, 0);

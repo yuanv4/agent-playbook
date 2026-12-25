@@ -3,9 +3,9 @@
 namespace
 {
 // The only place these wire identity literals exist in the native module.
-const TCHAR* const PluginVersionLiteral = TEXT("0.12.4");
+const TCHAR* const PluginVersionLiteral = TEXT("0.14.0");
 const TCHAR* const ModuleNameLiteral = TEXT("UE427EditorBridge");
-const TCHAR* const BuildIdLiteral = TEXT("UE427EditorBridge-0.12.4-cpp-query-v1");
+const TCHAR* const BuildIdLiteral = TEXT("UE427EditorBridge-0.14.0-ops-v1");
 
 const TCHAR* const ReportVersionBlueprint = TEXT("ue427-editor-report-v2");
 const TCHAR* const ReportVersionData = TEXT("ue427-data-report-v1");
@@ -48,12 +48,6 @@ const TCHAR* const CapabilityBlueprintWidgetAnimationStructure = TEXT("blueprint
 const TCHAR* const CapabilityBlueprintGraphNodeSlots = TEXT("blueprint_graph_node_slots_v1");
 const TCHAR* const CapabilityBlueprintNodeUserEnabled = TEXT("blueprint_node_user_enabled_v1");
 const TCHAR* const CapabilityLoadIfNeeded = TEXT("load_if_needed_v1");
-const TCHAR* const CapabilityBlueprintEdit = TEXT("blueprint_edit_v1");
-const TCHAR* const CapabilityIntDefaultEdit = TEXT("blueprint_int_default_edit_v1");
-const TCHAR* const CapabilityBoolDefaultEdit = TEXT("blueprint_bool_default_edit_v1");
-const TCHAR* const CapabilityFloatDefaultEdit = TEXT("blueprint_float_default_edit_v1");
-const TCHAR* const CapabilityWidgetTreeEdit = TEXT("widget_tree_edit_v1");
-const TCHAR* const CapabilityWidgetClickEvent = TEXT("widget_click_event_v1");
 
 // Limitations are wire payload: they must stay byte-identical to the legacy receipts.
 const TCHAR* const DataLimitationReflectedOnly = TEXT("Reflected instance or ordinary DataTable rows only; custom DataTable subclasses are rejected. Loading may run Unreal initialization; no explicit compile, save, spawn or CDO creation.");
@@ -148,18 +142,6 @@ bool FindViewContract(const FString& Operation, const FString& View, FViewContra
         Out.Limitations = TArray<const TCHAR*>{ TEXT("On-disk AssetRegistry entries only; no scan, wait, asset load, compile or save. Unknown paths may return an empty list; physical directory existence is not established."), TEXT("Selected tags are converted from TagsAndValues using AsString and may be culture-dependent, large or sensitive. Null means absent from TagsAndValues, not necessarily absent from the asset. UE extracts AssetBundleData into typed bundle data, which is not exported.") };
         return true;
     }
-    if (Operation == TEXT("edit_data_table"))
-    {
-        if (View != TEXT("full")) return false;
-        Out.Capabilities = TArray<const TCHAR*>{ TEXT("datatable_scalar_edit_v1") };
-        return true;
-    }
-    if (Operation == TEXT("edit_blueprint"))
-    {
-        if (View != TEXT("full")) return false;
-        Out.Capabilities = TArray<const TCHAR*>{ CapabilityBlueprintEdit, CapabilityIntDefaultEdit, CapabilityBoolDefaultEdit, CapabilityFloatDefaultEdit, CapabilityWidgetTreeEdit, CapabilityWidgetClickEvent };
-        return true;
-    }
     if (Operation == TEXT("inspect_niagara"))
     {
         if (View != TEXT("full")) return false;
@@ -249,7 +231,11 @@ bool FindViewContract(const FString& Operation, const FString& View, FViewContra
 
 TArray<const TCHAR*> StatusCapabilities()
 {
-    return TArray<const TCHAR*>{ TEXT("runtime_identity_v1"), TEXT("cpp_query_v1"), TEXT("native_action_v1"), TEXT("asset_index_search_v1"), TEXT("blueprint_create_v3"), TEXT("blueprint_batch_v4"), TEXT("blueprint_unlua_bind_v1"), TEXT("blueprint_delete_nodes_v1"), TEXT("widget_set_variable_v1"), TEXT("widget_animation_playback_range_v1"), TEXT("data_batch_typed_containers_v10"), TEXT("data_structure_typed_containers_v8"), TEXT("material_structure_v4"), TEXT("material_batch_v5"), TEXT("actor_batch_v1"), TEXT("runtime_inspect_v1"), TEXT("play_control_v1"), TEXT("python_exec_v1"), TEXT("live_coding_v1"), TEXT("dirty_packages_v1"), TEXT("explicit_save_v1"), TEXT("blueprint_structure_v3"), TEXT("blueprint_graph_discovery_v2"), CapabilityBlueprintEdit, CapabilityIntDefaultEdit, CapabilityBoolDefaultEdit, CapabilityFloatDefaultEdit, CapabilityWidgetTreeEdit, CapabilityWidgetClickEvent };
+    return TArray<const TCHAR*>{
+        TEXT("runtime_identity_v1"), TEXT("ops_pack_v1"), TEXT("cpp_query_v1"), TEXT("native_action_v1"),
+        TEXT("asset_index_search_v1"), TEXT("runtime_inspect_v1"), TEXT("play_control_v1"), TEXT("python_exec_v1"),
+        TEXT("live_coding_v1"), TEXT("dirty_packages_v1"), TEXT("explicit_save_v1")
+    };
 }
 
 namespace BridgeIdentity

@@ -56,10 +56,18 @@ test('isolated host supplies the request header closure and builds only the sele
     assert.equal(pluginPath, join(root, 'Plugins', moduleName, moduleName + '.uplugin'));
     const files = await readdir(sourceDir);
     const bridge = await readdir(new URL('../../native/UE427EditorBridge/Source/UE427EditorBridge/', import.meta.url));
+    const recipes = await readdir(new URL('../../native/QueryRecipes/Source/', import.meta.url));
+    const shared = await readdir(new URL('../../native/Shared/', import.meta.url));
+    const headers = new Set([...bridge, ...recipes, ...shared]);
+    assert.ok(files.includes('RecipeRequest.h'));
+    for (const name of ['RequestGate', 'BlueprintBatch', 'DataBatch', 'MaterialBatch', 'ActorBatch', 'ComponentScalar',
+      'MaterialScalar', 'MaterialVector', 'MaterialStatic', 'MaterialTexture', 'MaterialSources']) {
+      assert.ok(!files.includes(name + '.h'), name);
+    }
     for (const file of files) {
       const source = await readFile(join(sourceDir, file), 'utf8');
       for (const [, header] of source.matchAll(/^#include "([^/"]+\.h)"/gm)) {
-        if (bridge.includes(header)) assert.ok(files.includes(header), file + ' needs ' + header);
+        if (headers.has(header)) assert.ok(files.includes(header), file + ' needs ' + header);
       }
     }
     assert.ok(!files.some(name => /(?:Batch|Dispatcher|QueryHost|RequestGate)\.cpp$/.test(name)));

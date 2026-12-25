@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import { snapshot } from './edit-operations.mjs';
+import { snapshot } from './snapshot.mjs';
 
 const VERBOSITIES = Object.freeze(['fatal', 'error', 'warning', 'display', 'log', 'verbose', 'very_verbose', 'all']);
 const LOG_VERBOSITIES = Object.freeze(['fatal', 'error', 'warning', 'display', 'log', 'verbose', 'very_verbose']);

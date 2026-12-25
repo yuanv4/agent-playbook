@@ -1,5 +1,6 @@
 import { validBlueprintPinType } from './blueprint-pin-type-receipt.mjs';
-import { BUILD_ID } from '../contract/wire.mjs';
+import { BLUEPRINT_BUILDS_WITHOUT_WIDGET_ANIMATIONS } from '../contract/wire.mjs';
+
 const guid = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(value);
 const text = value => typeof value === 'string';
 const int32 = value => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
@@ -53,7 +54,7 @@ export function assertBlueprintStructureReceipt(value, request) {
     widgetComplete = tree.complete_for_scope;
     const anims = value.widget_animations;
     if (anims === undefined) {
-      if (value.build_id === BUILD_ID) throw new Error('missing WidgetAnimation inventory');
+      if (!BLUEPRINT_BUILDS_WITHOUT_WIDGET_ANIMATIONS.includes(value.build_id)) throw new Error('missing WidgetAnimation inventory');
     } else {
       const animFlags = ['invalid', 'budget_exhausted'];
       if (!anims || typeof anims !== 'object' || Array.isArray(anims) || anims.scope !== 'authored_widget_animations' || !animFlags.every(key => typeof anims[key] === 'boolean') || anims.complete_for_scope !== !animFlags.some(key => anims[key]) || !Array.isArray(anims.animations) || anims.animations.length > 256) throw new Error('invalid WidgetAnimation inventory');

@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ue427BridgeFiles, ue427StandaloneFiles } from './runtime-files.mjs';
+import { isProductionSourceEntry } from '../src/ops/production-source.mjs';
 
 const ueRoot = fileURLToPath(new URL('../', import.meta.url));
 const STRICT_SEMVER_RE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -48,7 +49,10 @@ export function buildRuntime({ outputDir, version } = {}) {
     const runtime = join(staging, 'runtime');
     mkdirSync(runtime, { recursive: true });
     for (const entry of [...ue427BridgeFiles, 'docs/mcp.md', ...ue427StandaloneFiles]) {
-      cpSync(join(ueRoot, entry), join(runtime, entry), { recursive: true });
+      cpSync(join(ueRoot, entry), join(runtime, entry), {
+        recursive: true,
+        filter: file => isProductionSourceEntry(basename(file)),
+      });
     }
 
     const esbuild = fileURLToPath(import.meta.resolve('esbuild/bin/esbuild'));

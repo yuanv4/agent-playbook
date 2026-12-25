@@ -23,7 +23,6 @@ bool FAsyncDispatcherIdleTest::RunTest(const FString&)
     Request.Operation = TEXT("inspect");
     Request.View = TEXT("functions");
     Request.Asset = TEXT("/Game/DSH_AsyncDispatcherMissing_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    Request.bLoadIfNeeded = false;
     FReceiptBuilder Receipt(TEXT("test-session"), TEXT("test-project"));
     Receipt.Begin(Request.RequestId, TEXT("pending"));
     DispatchRequest(Request, Receipt);

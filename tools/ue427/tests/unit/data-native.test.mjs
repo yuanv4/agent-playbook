@@ -4,17 +4,27 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Static text checks can false-pass; they do not execute or prove native runtime behavior.
-// After the mailbox refactor the data view's wire facts live in ViewContract/RequestGate,
+// The data view's wire facts live in ViewContract/RecipeParameters,
 // its guarded load in AssetResolver, and its payload in DataInspection.
 const dir = fileURLToPath(new URL('../../native/UE427EditorBridge/', import.meta.url));
 const querySourceDir = fileURLToPath(new URL('../../native/QueryRecipes/Source/', import.meta.url));
-const moved = new Set(['DataInspection.cpp', 'NiagaraInspection.cpp', 'NiagaraInspection.h']);
+const moved = new Set(['AssetResolver.cpp', 'DataInspection.cpp', 'NiagaraInspection.cpp', 'NiagaraInspection.h']);
 const read = name => readFileSync(moved.has(name) ? `${querySourceDir}${name}` : `${dir}Source/UE427EditorBridge/${name}`, 'utf8');
 const contract = read('ViewContract.cpp');
 const gate = readFileSync(`${querySourceDir}RecipeParameters.cpp`, 'utf8');
 const dispatcher = readFileSync(`${querySourceDir}RecipeDispatch.cpp`, 'utf8');
 const resolver = read('AssetResolver.cpp');
 const data = read('DataInspection.cpp');
+
+test('DataOps owns load-capable data reads and edits through the same resolver', () => {
+  const ops = file => readFileSync(new URL('../../native/OpsModules/DataOps/' + file, import.meta.url), 'utf8');
+  assert.match(ops('DataStructure.cpp'), /bool ReadDataStructure\([^]*ResolveDataAssetTarget\(ObjectPath\)/);
+  assert.match(ops('DataBatchExecution.cpp'), /bool ExecuteDataBatch\([^]*ResolveDataAssetTarget\(ObjectPath\)[^]*ExecuteDataBatchOnResident\(/);
+  assert.match(ops('DataAssetResolver.cpp'), /GetAssetByObjectPath\([^]*LoadObject</);
+  const entry = ops('DataOpsEntry.cpp');
+  assert.match(entry, /data_read_requires_session[^]*invalid_data_read_fields[^]*invalid_data_read_target[^]*invalid_data_row/);
+  assert.match(entry, /batch_requires_session[^]*invalid_batch_fields[^]*ParseDataBatch\([^]*invalid_data_batch/);
+});
 
 test('data routing and validation use shared contracts', () => {
   for (const token of ['data_assets_v1', 'ue427-data-report-v1']) assert.ok(contract.includes(token), token);
@@ -73,7 +83,7 @@ test('property and row filters avoid interning untrusted names and run before tr
   assert.ok(selection >= 0 && selection < selected && selected < readValue);
   assert.match(data, /for \(FProperty\* P:Selected\)/);
   assert.match(data, /FName Key\(\*Name,FNAME_Find\)/);
-  const fields = read('ReflectedFields.cpp');
+  const fields = readFileSync(new URL('../../native/Shared/ReflectedFields.cpp', import.meta.url), 'utf8');
   const select = fields.slice(fields.indexOf('TArray<FProperty*> Select('), fields.indexOf('TSharedRef<FJsonObject> Descriptor('));
   assert.doesNotMatch(select, /FName\s*\(/);
   assert.match(select, /GetName\(\)\.Equals\(Name,/);

@@ -36,4 +36,4 @@ disable-model-invocation: true
 
 - 开放决策用 `grilling`，模块边界用 `codebase-design`，术语和状态图用 `domain-modeling`，复杂排障用 `diagnosing-bugs`。读写 TS 可查 [TypeScript 实践](references/typescript-best-practices.md)。
 - 指令取舍用 `instruction-design`，可拒绝新增或下沉检查。仅评测用 `skill-eval`，精简用 `doc-ablation`，文档导航用 `doc-gardening`。工作区清理约束见 `file-hygiene`，经验筛选见 `experience-capture`。
-- 手动技能有 `benchmark-checklist`、`blast-radius`、`interrogate`、`tdd`、`technical-writing`、`worktree-cleanup`。按需工程原则见 [原则索引](references/principles.md)。
+- 手动技能有 `benchmark-checklist`、`blast-radius`、`handoff`、`interrogate`、`tdd`、`technical-writing`、`worktree-cleanup`。按需工程原则见 [原则索引](references/principles.md)。

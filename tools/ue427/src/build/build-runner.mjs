@@ -5,7 +5,7 @@ import { execFile, spawn } from 'node:child_process';
 import { editors, encoded, psQuote, registryEngine, reopen } from '../editor-process.mjs';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { snapshot } from '../edit-operations.mjs';
+import { snapshot } from '../snapshot.mjs';
 import { CODES } from '../errors.mjs';
 import { assertNoPathLinks } from '../path-safety.mjs';
 import { checkUe427Project } from './ue427-static-check.mjs';

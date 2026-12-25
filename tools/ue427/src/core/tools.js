@@ -115,7 +115,11 @@ export const rawToolDefinitions = [
       properties: {
         project,
         action: { type: 'string', enum: ['status', 'preflight', 'check', 'verify', 'prepare', 'deploy'], default: 'status' },
-        session: { type: 'string', description: 'Optional expected Editor session for action=preflight.' },
+        session: { type: 'string', description: 'Expected Editor session for preflight or Ops reload.' },
+        reloadOps: { type: 'boolean', description: 'Activate a reviewed Ops pack in this session without replacing the kernel.' },
+        candidateManifestSha256: { type: 'string', pattern: '^[0-9a-f]{64}$', description: 'Exact Ops candidate returned by prepare or check.' },
+        approvedImports: { type: 'object', additionalProperties: { type: 'array', items: { type: 'string' } }, description: 'Reviewed full import lists by Ops domain.' },
+        recoverTransactionId: { type: 'string', description: 'Commit OpsTrust for a verified activated_not_committed transaction. Never resubmits.' },
         expectedPluginPath: { type: 'string', description: 'Optional absolute plugin root for action=preflight path comparison.' },
         engineRoot: { type: 'string', description: 'Optional absolute UE4.27 engine root override for check/prepare/deploy.' },
         cacheRoot: { type: 'string', description: 'Optional absolute build cache directory for prepare/deploy.' },

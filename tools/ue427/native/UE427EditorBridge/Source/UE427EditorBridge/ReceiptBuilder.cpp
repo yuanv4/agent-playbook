@@ -17,7 +17,7 @@ enum class EJsonWriteResult
 EJsonWriteResult WriteUniqueJson(const FString& Path, const TSharedRef<FJsonObject>& Object)
 {
     FString Text;
-    TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Text);
+    auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
     if (!FJsonSerializer::Serialize(Object, *Writer)) return EJsonWriteResult::Failed;
     FTCHARToUTF8 Utf8(*Text);
     const FString TempPath = Path + TEXT(".tmp");

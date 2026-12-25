@@ -1,24 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BUILD_ID } from '../../src/contract/wire.mjs';
+import { discoverOpsSources, OPS_DOMAINS } from '../../src/ops/ops-builder.mjs';
+import { OPS_ABI } from '../../src/ops/ops-contract.mjs';
+import { BUILD_ID, OPERATION_CAPABILITIES } from '../../src/contract/wire.mjs';
 
 // Static text checks can false-pass; this suite cannot compile or execute Unreal code.
 // It pins architecture and security invariants, not exact implementation formatting.
 const root = fileURLToPath(new URL('../../native/UE427EditorBridge/', import.meta.url));
 const sourceDir = `${root}Source/UE427EditorBridge/`;
+const sharedDir = fileURLToPath(new URL('../../native/Shared/', import.meta.url));
 const read = name => readFileSync(`${sourceDir}${name}`, 'utf8');
 const descriptor = JSON.parse(readFileSync(`${root}UE427EditorBridge.uplugin`, 'utf8'));
 
-const files = Object.fromEntries(
-  readdirSync(sourceDir)
-    .filter(name => name.endsWith('.cpp') || name.endsWith('.h'))
-    .map(name => [name, read(name)]),
-);
 const recipeDir = fileURLToPath(new URL('../../native/QueryRecipes/Source/', import.meta.url));
-for (const name of readdirSync(recipeDir).filter(n => /\.(?:cpp|h)$/.test(n))) files[name] = readFileSync(`${recipeDir}${name}`, 'utf8');
-const cppFiles = Object.keys(files).filter(name => name.endsWith('.cpp'));
+const opsDir = fileURLToPath(new URL('../../native/OpsModules/', import.meta.url));
+const files = {};
+function loadSources(dir) {
+  const names = [];
+  for (const rel of readdirSync(dir, { recursive: true })) {
+    if (!/\.(?:cpp|h)$/.test(rel) || /(?:^|[\\/])(?:Binaries|Intermediate|Saved)[\\/]/i.test(rel)) continue;
+    const name = basename(rel);
+    assert.equal(Object.hasOwn(files, name), false, 'duplicate native source: ' + name);
+    files[name] = readFileSync(join(dir, rel), 'utf8');
+    names.push(name);
+  }
+  return names;
+}
+const kernel = loadSources(sourceDir);
+const shared = loadSources(sharedDir);
+loadSources(recipeDir);
+const modules = Object.fromEntries(Object.keys(OPS_DOMAINS).map(domain => [domain, loadSources(join(opsDir, domain))]));
+const cppFiles = Object.keys(files).filter(name => name.endsWith('.cpp')).sort();
 const readerFiles = ['DataInspection.cpp', 'MaterialInspection.cpp', 'NiagaraInspection.cpp', 'BlueprintDefaults.cpp'];
 const count = (name, pattern) => (files[name].match(pattern) ?? []).length;
 const onlyFileWith = (pattern) => cppFiles.filter(name => count(name, pattern) > 0);
@@ -30,7 +45,7 @@ test('native grants and image exports require case-sensitive matches before load
     assert.ok(action.includes('Matches(Grant, TEXT("' + key + '")'));
   }
   assert.ok(files['QueryHost.cpp'].includes('Matches(Grant, TEXT("manifestSha256")'));
-  assert.match(files['QueryImagePolicy.cpp'], /!Name\.Equals\(Entry, ESearchCase::CaseSensitive\)/);
+  assert.match(files['QueryImagePolicy.cpp'], /return Name\.Equals\(Entry, ESearchCase::CaseSensitive\)/);
 });
 
 test('query identities use exact strings while Windows paths keep case-insensitive checks', () => {
@@ -70,7 +85,7 @@ test('first automation run checks the shared controller before changing test sta
 });
 
 test('plugin identity and build id are single-sourced from ViewContract.cpp', () => {
-  assert.ok(Number.isSafeInteger(descriptor.Version) && descriptor.Version >= 18);
+  assert.ok(Number.isSafeInteger(descriptor.Version) && descriptor.Version >= 20);
   const contract = files['ViewContract.cpp'];
   const nativeVersion = /PluginVersionLiteral\s*=\s*TEXT[(]"([^"]+)"[)]/.exec(contract)?.[1];
   assert.equal(nativeVersion, descriptor.VersionName, 'native plugin version must match the descriptor');
@@ -87,9 +102,7 @@ test('plugin identity and build id are single-sourced from ViewContract.cpp', ()
 
 test('legacy readers stay resident-only and Blueprint loading uses its guarded seam', () => {
   assert.deepEqual(onlyFileWith(/StaticLoadObject\s*\(/g), []);
-  assert.deepEqual(onlyFileWith(/LoadObject</g), ['BlueprintAssetResolver.cpp', 'DataAssetResolver.cpp', 'DataTablePersistenceProbeTests.cpp', 'MaterialBatch.cpp']);
-  assert.match(files['DataTablePersistenceProbeTests.cpp'], /^#if WITH_DEV_AUTOMATION_TESTS/);
-  assert.equal(count('DataTablePersistenceProbeTests.cpp', /LoadObject</g), 1);
+  assert.deepEqual(onlyFileWith(/LoadObject</g), ['BlueprintAssetResolver.cpp', 'DataAssetResolver.cpp', 'MaterialBatch.cpp']);
   assert.deepEqual(onlyFileWith(/GetAssetByObjectPath\s*\(/g), ['BlueprintAssetResolver.cpp', 'DataAssetResolver.cpp', 'MaterialBatch.cpp']);
   const resolver = files['AssetResolver.cpp'];
   assert.match(resolver, /Resolved\.Asset = FindObject<UObject>\(nullptr, \*ObjectPath\);\s*Resolved\.bWasLoaded = Resolved\.Asset != nullptr;/);
@@ -119,7 +132,7 @@ test('recipe collectors report resolver errors with residency before returning',
 
 test('legacy and disabled Registry requests fail closed before native dispatch', () => {
   const gate = files['RequestGate.cpp'];
-  assert.match(gate, /if \(!bEdit\) return Reject\(TEXT\("legacy_read_operation_disabled"\)\)/);
+  assert.match(gate, /return Reject\(TEXT\("legacy_read_operation_disabled"\)\);\s*\}\s*$/);
   for (const value of ['registry', 'static_mesh', 'discover_registry', 'cached_registry_subpaths']) assert.ok(gate.includes(`TEXT("${value}")`), value);
   assert.match(gate, /return Reject\(TEXT\("query_domain_disabled"\)\)/);
   assert.doesNotMatch(files['Dispatcher.cpp'], /Dispatch(?:Blueprint|Data|Material|Niagara|World)\(/);
@@ -135,13 +148,152 @@ test('status contract does not advertise disabled registry capabilities', () => 
   for (const [identifier, value] of [...contract.matchAll(/const\s+TCHAR\s*\*\s*const\s+(\w+)\s*=\s*TEXT\("([^"]+)"\)/g)].map(match => [match[1], match[2]])) {
     if (new RegExp(`\\b${identifier}\\b`).test(status[1])) literals.push(value);
   }
-  assert.ok(literals.includes('cpp_query_v1'), 'status advertises generic queries');
+  assert.deepEqual(literals, [
+    'runtime_identity_v1', 'ops_pack_v1', 'cpp_query_v1', 'native_action_v1', 'asset_index_search_v1',
+    'runtime_inspect_v1', 'play_control_v1', 'python_exec_v1', 'live_coding_v1', 'dirty_packages_v1', 'explicit_save_v1',
+  ]);
+  const host = files['OpsHost.cpp'];
+  assert.match(host, /void WriteOpsStatus[^]*if \(HasActiveOps\(Domain\.Name\)\)\s+for \(const auto& Name : Domain\.Capabilities\) Names\.AddUnique\(Name\)/);
+  assert.match(host, /SetArrayField\(TEXT\("builtinDomains"\), FJsonValues\{\}\)/);
+  assert.doesNotMatch(host, /IsBuiltinOpsOperation/);
   for (const capability of ['asset_registry_v1', 'asset_registry_tags_v1', 'asset_registry_package_flags_v1', 'asset_registry_package_edges_v1', 'asset_registry_disk_size_v1', 'asset_registry_discovery_v1', 'asset_registry_discovery_tags_v1', 'asset_registry_discovery_class_filter_v1', 'asset_registry_cached_subpaths_v1']) {
     assert.ok(!literals.includes(capability), capability);
   }
 });
 
-test('shared resolver never calls registry or loads assets', () => {
+test('Query owns the resident resolver and Shared owns reflection and scalar parsing', () => {
+  for (const name of ['AssetResolver.cpp', 'AssetResolver.h', 'AssetResolverTests.cpp']) {
+    assert.equal(existsSync(sourceDir + name), false, name);
+    assert.ok(existsSync(recipeDir + (name.endsWith('Tests.cpp') ? 'Tests/' : '') + name), name);
+  }
+  for (const name of ['ReflectedFields.h', 'ReflectedFields.cpp', 'ReflectedValueWriter.h', 'ReflectedValueWriter.cpp', 'ReflectedValueTraversal.h', 'PropertyReadTypes.h',
+    'BridgeUtils.h', 'UniqueLoadedClass.h', 'BatchScalarParsing.h', 'BatchScalarParsing.cpp', 'ComponentScalar.h', 'ComponentScalar.cpp', 'EditorBusy.h', 'EditorBusy.cpp', 'OpsAbi.h']) {
+    assert.ok(existsSync(sharedDir + name), name);
+    assert.equal(existsSync(sourceDir + name), false, name);
+    assert.doesNotMatch(files[name], /IMPLEMENT_\w+_AUTOMATION_TEST|#include "(?:Blueprint\w+|Dispatcher|RequestGate|BuiltinOpsAdapter)\.h"/, name);
+  }
+  for (const name of ['BlueprintBatchParser.cpp', 'DataScalarValue.cpp', 'DataStructure.cpp']) {
+    assert.match(files[name], /#include "BatchScalarParsing.h"/);
+    assert.match(files[name], /\bScalar\(/);
+  }
+  for (const fn of ['Fields', 'Text', 'Scalar']) {
+    assert.ok(files['BatchScalarParsing.cpp'].includes('bool ' + fn + '('));
+    assert.ok(!files['BlueprintBatchParser.cpp'].includes('bool ' + fn + '('));
+  }
+  for (const name of ['FReflectedValueResultTest', 'FReflectedValueTraversalTest']) {
+    assert.deepEqual(onlyFileWith(new RegExp('IMPLEMENT_SIMPLE_AUTOMATION_TEST\\(' + name)), ['ReflectedValueWriterTests.cpp']);
+  }
+  for (const name of readdirSync(sourceDir).filter(name => /\.(cpp|h)$/.test(name))) {
+    assert.doesNotMatch(read(name), /#include\s+"(?:AssetResolver|BlueprintEditing|GraphEditing|DataTableEditing)\.h"/, name);
+  }
+});
+
+test('the kernel queues a frozen input only after resolving an active Ops domain', () => {
+  const gate = files['RequestGate.cpp'], dispatcher = files['Dispatcher.cpp'], header = files['RequestGate.h'];
+  const moved = new Set(Object.values(modules).flat());
+  for (const name of kernel) {
+    assert.ok(!moved.has(name), name);
+    assert.doesNotMatch(name, /BuiltinOpsAdapter|^(?:Actor|Data|Material|Blueprint)(?:Batch|Structure|Create|Discovery)/);
+    assert.doesNotMatch(files[name], /BuiltinOps|OpsRawBody/, name);
+    for (const [, include] of files[name].matchAll(/#include\s+"([^"]+)"/g)) {
+      assert.ok(!moved.has(basename(include)), name + ' includes ' + include);
+    }
+  }
+  assert.doesNotMatch(header + gate + dispatcher, /#include "PropertyReadTypes\.h"/);
+  assert.doesNotMatch(header, /\b(?:EditBatch|DataBatch|MaterialBatch|ActorBatch|SearchGraph|ParentClassPath|BlueprintKind|SearchQuery|SearchOwner|MemberNames|PropertyNames|RowNames|NiagaraSections|NiagaraObjectPaths|Target|bDiscover|ReadBudget|FieldSets|TagNames|bHasTagNames|bLoadIfNeeded|AssetClass)\b/);
+  assert.match(header, /FString OpsInputUtf8;/);
+  assert.match(header, /FOpsBoundModule OpsBound;/);
+  assert.match(gate, /Request\.OpsBound\.Domain = OpsDomainFor\(Request\.Operation\);\s*if \(!Request\.OpsBound\.Domain\.IsEmpty\(\)\)\s*\{\s*if \(!HasActiveOps\(Request\.OpsBound\.Domain\)\) return Reject\(TEXT\("ops_module_unavailable"\)\);/);
+  assert.match(gate, /ops_module_unavailable[^]*Serialize\(Body,[^]*TCondensedJsonPrintPolicy<TCHAR>[^]*&Request\.OpsInputUtf8[^]*if \(!BindOpsRequest\(Request, Result\.ErrorCode\)\) return Result;\s*Result\.bAccepted = true;/);
+  assert.doesNotMatch(gate, /Deserialize/);
+  assert.doesNotMatch(dispatcher, /HasActiveOps|#include "(?:Blueprint|Actor|Data|Material)/);
+  assert.match(dispatcher, /if \(!Request\.OpsBound\.Domain\.IsEmpty\(\) \|\| Request\.OpsBound\.bBoundToOpsHost\)\s*\{\s*ExecuteOpsRequest\(Request, Receipt\); return;\s*\}\s*FString Reason;\s*if \(IsEditorBusy\(Reason\)\)/);
+  for (const op of ['save_packages', 'live_coding', 'exec_python', 'search_assets', 'query']) {
+    assert.ok(dispatcher.indexOf('Request.Operation == TEXT("' + op + '")') > dispatcher.indexOf('IsEditorBusy(Reason)'), op);
+  }
+  assert.deepEqual(onlyFileWith(/bool NativeModule::Executing\s*=/), ['NativeModule.cpp']);
+  assert.match(files['RequestExecutor.cpp'], /FRequestExecutor::Submit\([^]*?if \(!IsInGameThread\(\)\) return Snapshot\(Id, RequestedSession, EExecutionState::Rejected, TEXT\("not_game_thread"\)\);\s*if \(!Authenticate/);
+});
+
+for (const [domain, declaration] of Object.entries(OPS_DOMAINS)) {
+  test(domain + ' owns its parser, execution and four-argument exports', () => {
+    const name = domain.slice(0, -3);
+    const entry = files[domain + 'Entry.cpp'], header = files[domain + 'Entry.h'];
+    const parser = files[name + 'BatchParserTests.cpp'];
+    for (const file of [name + 'Batch.cpp', name + 'Batch.h', domain + 'Entry.cpp', domain + 'Entry.h']) {
+      assert.ok(modules[domain].includes(file), file);
+    }
+    assert.ok(existsSync(join(opsDir, domain, 'Tests', name + 'BatchParserTests.cpp')));
+    assert.match(parser, /WITH_DEV_AUTOMATION_TESTS[^]*UE427OpsDescribe[^]*UE427OpsValidate/);
+    for (const operation of declaration.operations) {
+      assert.ok(parser.includes('TEXT("' + operation + '")'), operation);
+      assert.ok(entry.includes('TEXT("' + OPERATION_CAPABILITIES[operation] + '")'), operation);
+    }
+    const expected = JSON.stringify({ abiVersion: OPS_ABI, domain, ...declaration });
+    assert.equal(/Description\[\] = R"\((.+)\)";/.exec(entry)[1], expected);
+    assert.ok(entry.includes('IMPLEMENT_MODULE(FDefaultModuleImpl, ' + domain + ')'));
+    assert.ok(entry.includes('Parse' + name + 'Batch(') && entry.includes('Execute' + name + 'Batch('));
+    assert.match(entry, /FUTF8ToTCHAR[^]*FTCHARToUTF8[^]*FMemory::Memcmp[^]*Deserialize/);
+    assert.match(entry, /if \(!bParsed\)[^]*"possibly_modified"\), false[^]*"saved"\), false[^]*TCondensedJsonPrintPolicy<TCHAR>[^]*UE427OpsAbi::RunMaxBytes/);
+    for (const file of modules[domain]) assert.doesNotMatch(files[file], /ReceiptBuilder|RequestGate\.h|BuiltinOpsAdapter/, file);
+    for (const fn of ['Describe', 'Validate', 'Run']) {
+      const signature = new RegExp('extern "C" __declspec\\(dllexport\\) int UE427Ops' + fn +
+        '\\(const char\\*\\w*(?: \\w+)?, unsigned(?: \\w+)?, void\\*(?: \\w+)?, UE427OpsAbi::FEmit(?: \\w+)?\\)');
+      assert.match(header, signature);
+      assert.match(entry, signature);
+      assert.ok(entry.includes('static_assert(std::is_same<decltype(&UE427Ops' + fn + '), UE427OpsAbi::F' + fn + '>::value'));
+    }
+    const rules = readFileSync(join(opsDir, domain, domain + '.Build.cs'), 'utf8');
+    assert.match(rules, /UseExplicitOrSharedPCHs[^]*bEnableExceptions = true[^]*PrivateIncludePaths.Add.*"Shared"/);
+    if (domain === 'BlueprintOps') assert.match(rules, /UE427_BRIDGE_HAS_LIVE_CODING_HEADERS=0/);
+    else assert.doesNotMatch(rules, /UMG|MovieScene|BlueprintGraph|Slate/);
+  });
+}
+
+test('each Ops build stages exactly the transitive Shared headers and their implementations', async () => {
+  const sources = await discoverOpsSources({ opsRoot: opsDir, sharedRoot: sharedDir });
+  assert.deepEqual(sources.modules.map(m => m.domain), Object.keys(OPS_DOMAINS));
+  for (const { domain, files: staged } of sources.modules) {
+    const required = new Set();
+    const scan = new Set(modules[domain].filter(file => !file.endsWith('Tests.cpp')));
+    for (const file of scan) {
+      for (const [, header] of files[file].matchAll(/#include\s+"([^"]+)"/g)) {
+        if (!shared.includes(header)) continue;
+        for (const part of [header, header.replace(/\.h$/, '.cpp')]) {
+          if (shared.includes(part)) {
+            scan.add(part);
+            required.add('Shared/' + part);
+          }
+        }
+      }
+    }
+    assert.deepEqual([...staged.keys()].filter(k => k.startsWith('Shared/')).sort(), [...required].sort(), domain);
+  }
+});
+
+test('ops ABI names, budgets and result codes are frozen independently of loader rollout', () => {
+  const abi = files['OpsAbi.h'];
+  assert.ok(abi.includes('#define UE427_OPS_ABI_VERSION TEXT("ue427-ops-abi-v1")'));
+  assert.match(abi, /extern "C"/);
+  assert.doesNotMatch(abi, /FString|FJson|TShared|#include/);
+  for (const [name, budget] of [['Describe', '64 * 1024'], ['Validate', '4 * 1024'], ['Run', '7 * 1024 * 1024']]) {
+    assert.ok(abi.includes(`"UE427Ops${name}"`));
+    assert.ok(abi.includes(`${name}MaxBytes = ${budget};`));
+  }
+  assert.match(abi, /Ok = 0, Error = 1, BudgetExceeded = 2, Exception = 3/);
+});
+
+test('reload checks transactions and probes only an already loaded Live Coding module', () => {
+  const busy = files['EditorBusy.cpp'];
+  assert.deepEqual(onlyFileWith(/bool IsEditorBusy\(/), ['EditorBusy.cpp']);
+  assert.match(files['BlueprintBatchInternal.h'], /#include "EditorBusy.h"/);
+  assert.doesNotMatch(files['BlueprintBatchInternal.h'], /Dispatcher.h/);
+  assert.match(busy, /IsOpsReloadBusy\([^]*IsEditorBusy\(Reason\)[^]*!GEditor \|\| !GEditor->Trans \|\| GUndo \|\| GIsTransacting \|\| GEditor->IsTransactionActive\(\)/);
+  assert.match(busy, /#if UE427_BRIDGE_HAS_LIVE_CODING_HEADERS\s+if \(!FModuleManager::Get\(\).IsModuleLoaded\(TEXT\("LiveCoding"\)\)\) return false;[^]*GetModulePtr<ILiveCodingModule>[^]*->IsCompiling\(\)[^]*#endif\s+Reason = TEXT\("live_coding_status_unavailable"\)/);
+  assert.doesNotMatch(busy, /LoadModule/);
+});
+
+test('Query resolver never calls registry or loads assets', () => {
   const resolver = files['AssetResolver.cpp'];
   assert.doesNotMatch(resolver, /\b(?:[A-Za-z_]\w*Registry\w*|Registry\w*)\s*(?:\(|::|->|\.)/i);
   assert.doesNotMatch(resolver, /\b(?:StaticLoadObject|LoadObject|LoadPackage)\s*(?:<|\()/);
@@ -240,85 +392,23 @@ test('receipt publication preserves atomic size checks', () => {
   assert.match(files['ReceiptBuilder.cpp'], /PublishedSize != static_cast<int64>\(Utf8\.Length\(\)\)/);
 });
 
-test('editing loading guards include adjacent async loading guards', () => {
-  for (const name of ['BlueprintEditing.cpp', 'GraphEditing.cpp']) {
-    const source = files[name];
-    const checks = [...source.matchAll(/(!?)\bIsLoading\s*\(\s*\)/g)];
-    assert.ok(checks.length >= 5, `${name} retains its loading checks`);
-    for (const check of checks) {
-      const following = source.slice(check.index + check[0].length);
-      const asyncGuard = check[1] ? /^\s*&&\s*!IsAsyncLoading\s*\(\s*\)/ : /^\s*\|\|\s*IsAsyncLoading\s*\(\s*\)/;
-      assert.match(following, asyncGuard, `${name} loading check at offset ${check.index}`);
-    }
+test('legacy single edits fail before claiming a request and have no dispatch or view implementation', () => {
+  for (const name of ['BlueprintEditing', 'GraphEditing', 'DataTableEditing']) {
+    for (const ext of ['.cpp', '.h']) assert.equal(existsSync(sourceDir + name + ext), false, name + ext);
   }
-});
-
-test('unsafe graph node creation operations fail closed at both native entries', () => {
-  const expected = ['graph_add_call_node', 'graph_add_library_call', 'graph_add_node', 'graph_add_widget_variable_node'];
-  const dispatch = /void DispatchBlueprintEdit\([^]*?\n\}/.exec(files['Dispatcher.cpp'])?.[0];
-  assert.ok(dispatch, 'DispatchBlueprintEdit exists');
-  const dispatchGate = /if \((Op == TEXT\("graph_add_call_node"\)[^]*?)\)\s*\{\s*Receipt\.Fail\(TEXT\("graph_node_creation_disabled_pending_reentrancy_validation"\), TEXT\("unsupported"\)\);\s*return;\s*\}/.exec(dispatch);
-  assert.ok(dispatchGate, 'dispatcher rejects disabled operations');
-  assert.deepEqual([...dispatchGate[1].matchAll(/Op == TEXT\("([^"]+)"\)/g)].map(match => match[1]).sort(), expected);
-  assert.equal(dispatchGate[1].split('||').length, 4);
-  const beforeDispatchGate = dispatch.slice(0, dispatchGate.index);
-  assert.match(beforeDispatchGate, /SetBoolField\(TEXT\("may_have_modified"\), false\)/);
-  assert.doesNotMatch(beforeDispatchGate, /\b(?:ApplyGraphEdit|ApplyBlueprintEdit)\s*\(|->Modify\(|SetBoolField\(TEXT\("may_have_modified"\), true\)/);
-  assert.match(dispatch.slice(dispatchGate.index + dispatchGate[0].length), /SetBoolField\(TEXT\("may_have_modified"\), true\)/);
-  const body = /bool ApplyGraphEdit\([^]*?\n\}/.exec(files['GraphEditing.cpp'])?.[0];
-  assert.ok(body, 'ApplyGraphEdit exists');
-  const gate = /if \(Operation->TryGetStringField\(TEXT\("op"\), DisabledOp\)\s*&&\s*\(([^]*?)\)\)\s*\{\s*Result->SetStringField\(TEXT\("op"\), DisabledOp\);\s*return GraphEditFail\(Error, TEXT\("graph_node_creation_disabled_pending_reentrancy_validation"\)\);\s*\}/.exec(body);
-  assert.ok(gate, 'the disabled operations return before mutation');
-  const operations = [...gate[1].matchAll(/DisabledOp == TEXT\("([^"]+)"\)/g)].map(match => match[1]);
-  assert.deepEqual(operations.sort(), ['graph_add_call_node', 'graph_add_library_call', 'graph_add_node', 'graph_add_widget_variable_node']);
-  assert.equal(gate[1].split('||').length, 4);
-  const before = body.slice(0, gate.index);
-  assert.match(before, /SetBoolField\(TEXT\("mutation_attempted"\), false\)/);
-  assert.doesNotMatch(before, /->Modify\(|Attempt\(Result\)|IsInGameThread\(/);
-  assert.match(body.slice(gate.index + gate[0].length), /if \(!IsInGameThread\(\)/);
-});
-
-test('callback rechecks include loading guards in each affected edit branch', () => {
-  const branch = (source, name) => {
-    const start = source.indexOf(`if (Op == TEXT("${name}"))`);
-    assert.ok(start >= 0, `${name} exists`);
-    const next = source.indexOf('\n    if (Op == TEXT(', start + 1);
-    assert.ok(next > start, `${name} has a following branch`);
-    return source.slice(start, next);
-  };
-  const loading = /IsLoading\(\)\s*\|\|\s*IsAsyncLoading\(\)/;
-  for (const type of ['int', 'bool', 'float']) {
-    const body = branch(files['BlueprintEditing.cpp'], `stage_${type}_variable_default`);
-    assert.match(body, /auto MatchState = \[&\]\([^]*?IsLoading\(\)\s*\|\|\s*IsAsyncLoading\(\)[^]*?return nullptr;/);
-    assert.match(body, /BP->Modify\(\);[^]*?Found = MatchState\(Pending\);\s*if \(!Found\) return Fail\(Error, TEXT\("precondition_changed_during_modify"\)\);\s*Found->DefaultValue = Canonical;/);
-    assert.match(body, /MarkBlueprintAsModified\(BP\);\s*if \(!MatchState\(Canonical\)\)/);
-  }
-  for (const op of ['graph_add_widget_click', 'graph_add_variable_node']) {
-    const body = branch(files['GraphEditing.cpp'], op);
-    assert.match(body, /auto Refresh = \[&\]\([^]*?if \(IsLoading\(\)\s*\|\|\s*IsAsyncLoading\(\)\) return false;/);
-    for (const object of ['BP', 'Graph']) {
-      assert.match(body, new RegExp(`${object}->Modify\\(\\);\\s*if \\(!Refresh\\(nullptr, true\\)\\) return GraphEditFail\\(Error, TEXT\\("precondition_changed_during_modify"\\)\\);`), op);
-    }
-    const verifier = op === 'graph_add_widget_click' ? 'EventMatches' : 'NodeMatches';
-    assert.match(body, new RegExp(`if \\(!${verifier}\\(\\)\\)[^;]*;\\s*FBlueprintEditorUtils::MarkBlueprintAs(?:Structurally)?Modified\\(BP\\);\\s*if \\(!${verifier}\\(\\)\\)`), op);
-    assert.match(body, new RegExp(`auto ${verifier} = \\[&\\]\\(\\)[^]*?!Refresh\\(Node, false\\)`), op);
-    assert.match(body, new RegExp(`Creator\\.Finalize\\(\\);[^]*?if \\(!${verifier}\\(\\)\\)`), op);
-  }
-  for (const op of ['graph_add_call_node', 'graph_add_widget_variable_node', 'graph_add_library_call', 'graph_add_node']) {
-    const body = branch(files['GraphEditing.cpp'], op);
-    for (const object of ['BP', 'Graph']) {
-      assert.match(body, new RegExp(`${object}->Modify\\(\\);\\s*if \\(IsLoading\\(\\) \\|\\| IsAsyncLoading\\(\\)\\) return GraphEditFail\\(Error, TEXT\\("precondition_changed_during_modify"\\)\\);`), op);
-    }
-    assert.match(body, /Creator\.Finalize\(\);\s*\}?\s*(?:else\s*\{[^}]*Creator\.Finalize\(\);\s*\}\s*)?if \(IsLoading\(\) \|\| IsAsyncLoading\(\)/, op);
-    assert.match(body, /MarkBlueprintAsModified\(BP\);\s*if \(IsLoading\(\) \|\| IsAsyncLoading\(\)/, op);
-    assert.match(body, loading, op);
-    if (op === 'graph_add_call_node') assert.match(body, /ResolvedFunction = Node->GetTargetFunction\(\);\s*if \(IsLoading\(\) \|\| IsAsyncLoading\(\)/);
-  }
+  const gate = files['RequestGate.cpp'], dispatch = files['Dispatcher.cpp'];
+  const condition = /if \(Request\.Operation == TEXT\("edit_blueprint"\) \|\| Request\.Operation == TEXT\("edit_data_table"\)\)/;
+  assert.match(gate, new RegExp(condition.source + String.raw`\s*return Reject\(TEXT\("legacy_edit_operation_disabled"\)\);`));
+  assert.match(dispatch, new RegExp(condition.source + String.raw`\s*\{\s*Receipt\.Fail\(TEXT\("legacy_edit_operation_disabled"\), TEXT\("unsupported"\)\);\s*return;\s*\}\s*Receipt\.Fail\(TEXT\("legacy_read_operation_disabled"\)`));
+  assert.doesNotMatch(dispatch, /DispatchBlueprintEdit|DispatchDataTableEdit/);
+  assert.doesNotMatch(files['RequestGate.h'] + gate + files['RecipeParameters.cpp'], /\bEditOperation\b/);
+  assert.doesNotMatch(files['ViewContract.cpp'], /edit_blueprint|edit_data_table/);
+  assert.match(files['RequestExecutor.cpp'], /GateRequest\([^;]+;\s*if \(!Gate\.bAccepted\) return Snapshot\([^;]+EExecutionState::Rejected, Gate\.ErrorCode\);[^]*?WriteClaim\(ClaimPath/);
 });
 
 test('status handshake bypasses busy while queries still honour it', () => {
   const dispatcher = files['Dispatcher.cpp'];
-  const busyFunction = /bool IsEditorBusy\([^]*?\n\}/.exec(dispatcher)?.[0];
+  const busyFunction = /bool IsEditorBusy\([^]*?\n\}/.exec(files['EditorBusy.cpp'])?.[0];
   assert.ok(busyFunction, 'IsEditorBusy exists');
   assert.match(busyFunction, /if \(IsAsyncLoading\(\)\)\s*\{\s*Reason = TEXT\("async_loading"\);\s*return true;\s*\}/);
   const dispatch = /void DispatchRequest\([^]*?\n\}/.exec(dispatcher)?.[0];
@@ -327,8 +417,8 @@ test('status handshake bypasses busy while queries still honour it', () => {
   const busy = dispatch.indexOf('IsEditorBusy(Reason)');
   assert.ok(status >= 0 && busy >= 0 && status < busy);
   assert.match(dispatcher, /DispatchStatus\(Contract, Receipt\)/);
-  for (const error of ['blueprint_compiling', 'not_game_thread', 'garbage_collection', 'package_save', 'object_loading', 'pie_active']) {
-    assert.ok(dispatcher.includes(`TEXT("${error}")`), error);
+  for (const error of ['not_game_thread', 'garbage_collection', 'package_save', 'object_loading', 'pie_active']) {
+    assert.ok(busyFunction.includes(`TEXT("${error}")`), error);
   }
   assert.match(dispatcher, /Receipt\.Fail\(Reason, TEXT\("busy"\)\)/);
   assert.match(dispatcher, /legacy_read_operation_disabled/);
@@ -367,16 +457,16 @@ test('Niagara stays optional with selectors, gating and semantic omissions', () 
 test('inspection modules never compile, save, mutate or cap report output', () => {
   for (const [name, text] of Object.entries(files)) {
     // The explicit opt-in persistence fixture saves its isolated package, never through a reader.
-    if (['VariableRenameModifyTests.cpp', 'WidgetClickModifyTests.cpp', 'VariableNodeModifyTests.cpp', 'WidgetVariableAndAnimBatchTests.cpp'].includes(name)) {
+    if (['CallTargetIdentityTests.cpp', 'WidgetVariableAndAnimBatchTests.cpp'].includes(name)) {
       assert.match(text, /#if WITH_DEV_AUTOMATION_TESTS/);
       assert.doesNotMatch(text, /\b(?:SavePackage|SaveAsset)\s*\(/);
       continue;
     }
-    if (['PersistenceProbeTests.cpp', 'WidgetPersistenceProbeTests.cpp', 'ComponentPersistenceProbeTests.cpp', 'WidgetClickPersistenceProbeTests.cpp', 'WidgetClickLinkPersistenceProbeTests.cpp', 'VariableNodePersistenceProbeTests.cpp', 'DataSchemaFixtureTests.cpp', 'DataTablePersistenceProbeTests.cpp', 'BlueprintMapLiveFixtureTests.cpp', 'WorldFolderFixtureTests.cpp', 'WorldAsyncLoadingTests.cpp'].includes(name)) {
+    if (['PersistenceProbeTests.cpp', 'WidgetPersistenceProbeTests.cpp', 'ComponentPersistenceProbeTests.cpp', 'WidgetClickPersistenceProbeTests.cpp', 'WidgetClickLinkPersistenceProbeTests.cpp', 'VariableNodePersistenceProbeTests.cpp', 'DataSchemaFixtureTests.cpp', 'BlueprintMapLiveFixtureTests.cpp', 'WorldFolderFixtureTests.cpp', 'WorldAsyncLoadingTests.cpp'].includes(name)) {
       assert.match(text, /#if WITH_DEV_AUTOMATION_TESTS/);
       continue;
     }
-    if (['BlueprintEditing.cpp', 'BlueprintCreate.cpp', 'BlueprintBatch.cpp', 'BlueprintBatchExecution.cpp', 'BlueprintComponentBatch.cpp', 'BlueprintWidgetBatch.cpp', 'BlueprintUnLuaBatch.cpp', 'GraphEditing.cpp', 'DataTableEditing.cpp', 'DataBatchExecution.cpp', 'MaterialScalar.cpp', 'MaterialVector.cpp', 'MaterialStatic.cpp', 'MaterialTexture.cpp', 'MaterialBatch.cpp', 'ActorBatch.cpp', 'PlaySessionController.cpp', 'RuntimeInspect.cpp', 'PythonBridge.cpp', 'DataStructValue.cpp', 'DataContainerValue.cpp', 'DataScalarContainerValue.cpp', 'DataReferenceValue.cpp', 'DataRowExecution.cpp'].includes(name)) continue;
+    if (['BlueprintCreate.cpp', 'BlueprintBatch.cpp', 'BlueprintBatchExecution.cpp', 'BlueprintComponentBatch.cpp', 'BlueprintWidgetBatch.cpp', 'BlueprintUnLuaBatch.cpp', 'DataBatchExecution.cpp', 'MaterialScalar.cpp', 'MaterialVector.cpp', 'MaterialStatic.cpp', 'MaterialTexture.cpp', 'MaterialBatch.cpp', 'ActorBatch.cpp', 'PlaySessionController.cpp', 'RuntimeInspect.cpp', 'PythonBridge.cpp', 'DataStructValue.cpp', 'DataContainerValue.cpp', 'DataScalarContainerValue.cpp', 'DataReferenceValue.cpp', 'DataRowExecution.cpp'].includes(name)) continue;
     assert.doesNotMatch(text, /\b(?:CompileBlueprint|CompileFunction|SavePackage|SaveAsset|MarkPackageDirty|ProcessEvent|RequestCompile|ExportTextItem)\s*\(/, name);
     assert.doesNotMatch(text, /->Modify\(|\.Modify\(/, name);
   }
@@ -413,4 +503,30 @@ test('blueprint report is a separate module and functions view stays narrow', ()
   assert.match(report, /RequestedNames\.Add\(FName\(\*Name, FNAME_Find\)\)/);
   assert.doesNotMatch(report, /RequestedNameStrings\[Index\]\.Len\(\)/);
   assert.ok(files['BlueprintReport.h'].includes('BuildBlueprintReport'));
+});
+
+test('OpsHost limits declarations to the same nine official operations as the builder', () => {
+  const host = files['OpsHost.cpp'];
+  const table = host.split('const FDomain Domains[] = {')[1].split('\n};')[0];
+  assert.deepEqual([...table.matchAll(/TEXT\("([^"]+)"\)/g)].map(m => m[1]),
+    Object.entries(OPS_DOMAINS).flatMap(([name, entry]) => [name, ...entry.operations, ...entry.capabilities]));
+  assert.equal(Object.values(OPS_DOMAINS).flatMap(d => d.operations).length, 9);
+  assert.match(host, /ValidateOpsModuleDeclaration[\s\S]*ExactSet\(Operations, Allowed\.Operations\)/);
+  assert.match(host, /Describe\(nullptr, 0, &Out, &CopyOutput\)/);
+  assert.match(host, /NormalizePath\(GrantProject\)\.Equals\(NormalizePath\(Request.Project\), ESearchCase::IgnoreCase\)/);
+  assert.match(host, /Active->Validate\([^]*ops_validation_failed[^]*!Out.bExceeded && OpsRouting::IsValidationCode[^]*FUTF8ToTCHAR/);
+  assert.match(host, /OpsRouting::Generation\(Previous, Pair.Value, LastGeneration\)/);
+  for (const name of ['Describe', 'Validate', 'Run']) {
+    assert.match(files['OpsAbi.h'], new RegExp('typedef int \\(\\*F' + name + '\\)\\(const char\\* InputUtf8, unsigned InputBytes, void\\* Context, FEmit Emit\\)'));
+    assert.ok(host.includes('std::is_same<UE427OpsAbi::F' + name + ', FEntry>'));
+    assert.ok(host.includes('UE427OpsAbi::' + name + 'Export'));
+  }
+  assert.match(host, /AuditNativeImage\(Bytes, Imports, Required, true,[^]*LoadLibraryExW[^]*Image\.DetachModule\(\)/);
+  assert.doesNotMatch(host, /FreeLibrary/);
+  assert.match(files['NativeModule.h'], /FLockedImage\(const FLockedImage&\) = delete;[^]*operator=\(const FLockedImage&\) = delete;[^]*HMODULE DetachModule\(\)/);
+  assert.match(files['QueryImagePolicy.cpp'], /RequiredExports[^]*Missing\.RemoveAtSwap[^]*Missing\.Num\(\) == 0/);
+  assert.match(host, /Active->Generation != Bound.Generation[^]*Active->DllSha256 != Bound.DllSha256[^]*ops_generation_changed_while_queued[^]*Bound.RunFn\(/);
+  assert.match(host, /EReturnCode::Error[^]*ops_invalid_output[^]*MoveTemp\(Result->Values\)/);
+  assert.match(files['RequestExecutor.cpp'], /TCondensedJsonPrintPolicy[^]*Fits\(Receipt.Get\(\), 8 \* 1024 \* 1024\)[^]*8 \* 1024 \* 1024 \+ 4096[^]*receipt_budget_exceeded/);
+  for (const f of ['ReceiptBuilder.cpp', 'MailboxConsumer.cpp', 'LoopbackTransport.cpp']) assert.match(files[f], /TCondensedJsonPrintPolicy/);
 });

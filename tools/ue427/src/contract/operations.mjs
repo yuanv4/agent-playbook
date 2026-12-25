@@ -69,6 +69,7 @@ export const OPERATIONS = Object.freeze({
   'build.compile': op('build.compile', 'ue427_compile', 'exec', { wireOperation: 'live_coding', requiresProject: true }),
   'bridge.prepare': op('bridge.prepare', 'ue427_bridge_maintain', 'exec', { requiresProject: true }),
   'bridge.deploy': op('bridge.deploy', 'ue427_bridge_maintain', 'write_disk', { requiresProject: true }),
+  'bridge.ops_reload': op('bridge.ops_reload', 'ue427_bridge_maintain', 'exec', { layer: 'bridge_substep', wireOperation: 'ops_reload', requiresProject: true, requiresSession: true }),
   'bridge.enable_project': op('bridge.enable_project', 'ue427_bridge_maintain', 'write_disk', { layer: 'bridge_substep', requiresProject: true }),
   'bridge.reopen': op('bridge.reopen', 'ue427_bridge_maintain', 'control', { layer: 'bridge_substep', requiresProject: true }),
   'native.query': op('native.query', 'ue427_native', 'exec', { wireOperation: 'query', viewOnly: true, requiresProject: true, requiresSession: true }),

@@ -45,7 +45,7 @@ export function withRecovery(error, { published, operation, requestId, receiptPa
   error.recovery = {
     publication: published ? 'published' : 'not_published',
     outcome: !published ? 'not_executed' : receiptReceived ? 'rejected' : 'unknown',
-    mayHaveModifiedAsset: published && mayModify,
+    mayHaveModifiedAsset: published && mayModify && !(receiptReceived && error.report?.possibly_modified === false),
     replayAllowed: false,
     nextAction: !published ? 'resolve_failure_before_new_request' : mayModify ? 'check_original_receipt_then_inspect_current_state' : 'check_original_receipt_before_new_read',
   };

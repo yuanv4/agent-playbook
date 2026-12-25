@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { queryIdentity } from '../query/compiler.mjs';
 import { createHash } from 'node:crypto';
-import { snapshot } from '../edit-operations.mjs';
+import { snapshot } from '../snapshot.mjs';
 import { BUILD_ID, QUERY_READ_BUILDS } from '../contract/wire.mjs';
 
 export const QUERY_VERSION = 'ue427-cpp-query-v1';

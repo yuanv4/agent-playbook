@@ -1,4 +1,4 @@
-import { snapshot } from './edit-operations.mjs';
+import { snapshot } from './snapshot.mjs';
 
 const EXEC_MODES = Object.freeze(['execute_statement', 'evaluate_statement', 'execute_file']);
 const FILE_SCOPES = Object.freeze(['private', 'public']);

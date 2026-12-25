@@ -20,6 +20,23 @@ function fixture(t) {
   return { parent, root, invoke };
 }
 
+test('unknown and uncommitted activation stay non-ok with transaction evidence after truncation', () => {
+  const evidence = { transactionId: 'tx-1', diskCommitted: false, runtimeActivated: true, candidateManifestSha256: 'f'.repeat(64) };
+  for (const [value, category, code] of [['unknown', 'unknown', 'outcome_unknown'], ['activated_not_committed', 'failed', 'activated_not_committed']]) {
+    for (const wrap of [data => data, report => ({ report })]) {
+      assert.deepEqual(outcome(wrap({ outcome: value })), { category, code });
+      const result = wrap({ ...evidence, outcome: value, errorCode: 'manifest_write', details: 'x'.repeat(5000) });
+      const status = outcome(result);
+      assert.deepEqual(status, { category, code: 'manifest_write' });
+      const brief = JSON.parse(formatResult({}, status, result, 512).json);
+      assert.equal(brief.ok, false);
+      assert.equal(brief.truncated, true);
+      assert.equal(brief.outcome, value);
+      for (const [key, expected] of Object.entries(evidence)) assert.equal(brief[key], expected);
+    }
+  }
+});
+
 test('offline discovery needs no project and preserves explicit output budgets', async t => {
   const { invoke } = fixture(t);
   const args = { action: 'discover' };

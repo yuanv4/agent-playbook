@@ -126,7 +126,7 @@ export function checkUe427Invariants() {
   const readEffects = new Set(['offline', 'read', 'disk', 'local_read']);
   const sideEffects = new Set(['load', 'write_memory', 'write_disk', 'control', 'exec']);
   const validWireOps = new Set([
-    'status', 'query', 'inspect_runtime', 'play_control', 'search_assets',
+    'status', 'query', 'ops_reload', 'inspect_runtime', 'play_control', 'search_assets',
     'read_blueprint_structure', 'read_data_structure', 'read_material_structure', 'discover_blueprint_graph',
     'create_blueprint', 'blueprint_batch', 'data_batch', 'material_batch', 'actor_batch', 'save_packages',
     'exec_python', 'live_coding', 'native_action',

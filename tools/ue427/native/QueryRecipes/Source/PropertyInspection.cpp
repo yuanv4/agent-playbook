@@ -1,5 +1,5 @@
 #include "PropertyInspection.h"
-#include "RequestGate.h"
+#include "RecipeRequest.h"
 #include "AssetResolver.h"
 #include "ReflectedFields.h"
 #include "ReflectedValueWriter.h"
@@ -34,7 +34,7 @@ bool Allowed(UObject* Object, FString& Error)
 }
 }
 
-bool InspectProperties(const FValidatedRequest& Request, const FResolvedAsset& Resolved,
+bool InspectProperties(const FRecipeRequest& Request, const FResolvedAsset& Resolved,
     const TSharedRef<FJsonObject>& Report, bool& bComplete, FString& Error)
 {
     bComplete = false;

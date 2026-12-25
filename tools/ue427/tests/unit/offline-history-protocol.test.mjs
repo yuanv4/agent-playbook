@@ -82,7 +82,7 @@ test('offline binds request identity and validates advertised capabilities', () 
 });
 
 test('offline rejects status, edit, and non-inspection operations', () => {
-  for (const operation of ['status', 'edit_blueprint', 'edit_data_table', 'discover_registry', 'cached_registry_subpaths']) {
+  for (const operation of ['status', 'blueprint_batch', 'data_batch', 'edit_blueprint', 'edit_data_table', 'discover_registry', 'cached_registry_subpaths']) {
     assert.throws(() => parse(full(old), expected({ request: { ...request, operation } }, old)));
   }
 });
@@ -143,7 +143,7 @@ test('static-mesh historical build is offline data-only and keeps existing valid
   for (const view of [undefined, 'full', 'functions', 'defaults', 'material', 'static_mesh', 'world', 'registry', 'unknown']) {
     assert.throws(() => parse({ ...receipt, view }, expected({ request: { ...req, view } }, dataBuild)));
   }
-  for (const operation of ['inspect_niagara', 'status', 'edit_blueprint', 'edit_data_table', 'discover_registry', 'cached_registry_subpaths']) {
+  for (const operation of ['inspect_niagara', 'status', 'blueprint_batch', 'data_batch', 'edit_blueprint', 'edit_data_table', 'discover_registry', 'cached_registry_subpaths']) {
     assert.throws(() => parse(receipt, expected({ request: { ...req, operation } }, dataBuild)));
   }
   assert.throws(() => parseReceipt(JSON.stringify(receipt), opts));

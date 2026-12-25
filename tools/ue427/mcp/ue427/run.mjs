@@ -1,8 +1,9 @@
+import { validateOpsArgs } from '../../src/ops/ops-contract.mjs';
 import { dirname, relative } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { createUE427Service, isOfflineRead, MCP_TOOL_ANNOTATIONS, toolDefinitions as coreDefinitions } from '../../src/core/index.js';
 import { contents, recipes, readParameters } from '../../src/reading/registry.mjs';
-import { snapshot } from '../../src/edit-operations.mjs';
+import { snapshot } from '../../src/snapshot.mjs';
 import { isStrictAbsolute, localPath, projectPath } from './files.mjs';
 import { executeLive } from './live.mjs';
 import { queryResolver } from './query.mjs';
@@ -255,13 +256,13 @@ export const toolDefinitions = [
   {
     name: 'ue427_bridge_maintain',
     annotations: annFor('ue427_bridge_maintain'),
-    description: 'Build cached UE4.27 bridge binaries (action=prepare; running Editor may stay open) or deploy the prepared cache into the shared engine plugin directory affecting ALL projects using that engine (action=deploy; requires an already-prepared cache, refuses closeEditor, and requires explicit enableProject=true if the .uproject must be modified to enable the plugin). Use ue427_bridge for check/status/preflight/verify.',
+    description: 'Build cached UE4.27 bridge binaries (action=prepare; running Editor may stay open) or deploy the prepared cache into the shared engine plugin directory affecting ALL projects using that engine (action=deploy; requires an already-prepared cache, refuses closeEditor, and requires explicit enableProject=true if the .uproject must be modified to enable the plugin). For an Ops-only deployment specify reloadOps=true, session, candidateManifestSha256 and approvedImports. Use recoverTransactionId alone to finish a verified activation. Use ue427_bridge for check/status/preflight/verify.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['action', 'project'],
       properties: {
-        ...pick(bridgeProps, ['project', 'engineRoot', 'cacheRoot', 'reopenEditor']),
+        ...pick(bridgeProps, ['project', 'engineRoot', 'cacheRoot', 'reopenEditor', 'reloadOps', 'session', 'candidateManifestSha256', 'approvedImports', 'recoverTransactionId']),
         action: { type: 'string', enum: ['prepare', 'deploy'] },
         project: projectProp('Absolute local .uproject path.'),
         engineRoot: { ...structuredClone(bridgeProps.engineRoot), description: 'Optional absolute UE4.27 engine root override. Defaults to UE427_ROOT when configured, else EngineAssociation registry lookup.' },
@@ -458,6 +459,9 @@ function routeRequest(name, rawArgs, options) {
       if (!['prepare', 'deploy'].includes(args.action)) {
         throw new TypeError('ue427_bridge_maintain only accepts prepare or deploy.');
       }
+      validateOpsArgs(args);
+      if ((args.reloadOps || args.recoverTransactionId) && options.ipc !== true)
+        throw Object.assign(new Error('Ops activation and recovery require IPC'), { code: 'approval_denied' });
       if (args.closeEditor) throw new TypeError('Bridge deployment cannot close Editors');
       if (args.action === 'prepare') {
         rejectKeys(args, ['reopenEditor', 'enableProject'], 'ue427_bridge_maintain action=prepare');

@@ -51,10 +51,8 @@ test('lookup rejection after published edit leaves outcome unknown', async t => 
   t.after(() => new Promise(done => server.close(done)));
   const path = resolve(mailbox, 'endpoint.json'), endpoint = JSON.parse(await readFile(path, 'utf8'));
   endpoint.http_url = 'http://127.0.0.1:' + server.address().port; endpoint.ws_url = 'ws://127.0.0.1:' + server.address().port; await writeFile(path, JSON.stringify(endpoint));
-  const id = '0123456789abcdef0123456789abcdef';
-  const pin = { node_guid: id, pin_name: 'Out', direction: 'output', id, category: 'exec', subcategory: '', subcategory_object: '', container: 0, is_reference: false, is_const: false };
-  const edit = { op: 'graph_connect', expected_dirty: false, graph_path: '/Game/Test.Test:Graph', graph_guid: id, a: pin, b: { ...pin, direction: 'input' }, expected_a_links: [], expected_b_links: [] };
-  await assert.rejects(editorRequest(createRequest({ project, operation: 'edit_blueprint', asset: '/Game/Test', session: 'session-A', operations: [edit] })), error => {
+  const batch = { expectedDirty: false, operations: [{ opId: 'fn', op: 'add_function', name: 'Test' }] };
+  await assert.rejects(editorRequest(createRequest({ project, operation: 'blueprint_batch', asset: '/Game/Test', session: 'session-A', batch })), error => {
     assert.equal(error.recovery.outcome, 'unknown'); assert.equal(error.recovery.mayHaveModifiedAsset, true); assert.equal(error.recovery.replayAllowed, false); assert.equal(error.requestId, submitted.request_id); return true;
   });
   assert.equal(submissions, 1);
@@ -116,15 +114,14 @@ test('mailbox wire ignores toJSON added after request validation', async (t) => 
     import { resolve } from 'node:path';
     import assert from 'node:assert/strict';
     const project = process.argv[1], mailbox = process.argv[2];
-    const id = '0123456789abcdef0123456789abcdef';
-    const pin = { node_guid: id, pin_name: 'Out', direction: 'output', id, category: 'exec', subcategory: '', subcategory_object: '', container: 0, is_reference: false, is_const: false };
-    const link = { node_guid: id, pin_id: id, pin_name: 'In', direction: 'input' };
-    const edit = { op: 'graph_connect', expected_dirty: false, graph_path: '/Game/Test.Test:Graph', graph_guid: id, a: pin, b: { ...pin, direction: 'input' }, expected_a_links: [link], expected_b_links: [] };
+    const batch = { expectedDirty: false, compileAfter: true, operations: [
+      { opId: 'health', op: 'add_variable', name: 'Health', type: { category: 'int', container: 'none' } },
+    ] };
     const requests = [
       createRequest({ project, operation: 'status' }),
       createRequest({ project, operation: 'inspect', asset: '/Game/Test', view: 'defaults', loadIfNeeded: false, propertyNames: ['Mass'] }),
       createRequest({ project, operation: 'inspect_niagara', loadIfNeeded: false, asset: '/Game/FX', sections: ['graphs'], objectPaths: ['/Game/FX.FX:Emitter'] }),
-      createRequest({ project, operation: 'edit_blueprint', asset: '/Game/Test', session: 'session-A', operations: [edit] }),
+      createRequest({ project, operation: 'blueprint_batch', asset: '/Game/Test', session: 'session-A', batch }),
     ];
     let calls = 0;
     Object.prototype.toJSON = function() { calls++; return 'corrupted'; };
@@ -150,7 +147,8 @@ test('mailbox wire ignores toJSON added after request validation', async (t) => 
     assert.equal(bodies[1].operation, 'inspect'); assert.equal(bodies[1].asset, '/Game/Test'); assert.equal(bodies[1].view, 'defaults'); assert.deepEqual(bodies[1].property_names, ['Mass']);
     assert.equal(bodies[2].operation, 'inspect_niagara'); assert.equal(bodies[2].asset, '/Game/FX'); assert.deepEqual(bodies[2].sections, ['graphs']); assert.deepEqual(bodies[2].object_paths, ['/Game/FX.FX:Emitter']);
     assert.throws(() => createRequest({ project, operation: 'discover_registry', packagePath: '/Game' }), /registry_inspection_disabled_pending_synchronization/);
-    assert.equal(bodies[3].operation, 'edit_blueprint'); assert.equal(bodies[3].session, 'session-A'); assert.deepEqual(bodies[3].operations, [edit]);
+    assert.equal(bodies[3].operation, 'blueprint_batch'); assert.equal(bodies[3].session, 'session-A'); assert.deepEqual(bodies[3].batch, batch);
+    assert.ok(!Object.hasOwn(bodies[3], 'operations'));
   `;
   const child = runNode(['--input-type=module', '-e', script, project, mailbox]);
   assert.equal(child.status, 0, child.stderr);
@@ -160,8 +158,8 @@ test('mailbox rejects inherited and copied request brands before publication', a
   const { project, mailbox } = await fixture(t);
   const valid = statusRequest(project);
   const inherited = Object.create(valid);
-  Object.defineProperties(inherited, { operation: { value: 'edit_blueprint', enumerable: true }, asset: { value: '/Game/Test', enumerable: true }, operations: { value: [{ op: 'invalid' }], enumerable: true } });
-  const copied = { ...valid, operation: 'edit_blueprint', asset: '/Game/Test', operations: [{ op: 'invalid' }] };
+  Object.defineProperties(inherited, { operation: { value: 'blueprint_batch', enumerable: true }, asset: { value: '/Game/Test', enumerable: true }, batch: { value: { operations: [{ op: 'invalid' }] }, enumerable: true } });
+  const copied = { ...valid, operation: 'blueprint_batch', asset: '/Game/Test', batch: { operations: [{ op: 'invalid' }] } };
   for (const symbol of Object.getOwnPropertySymbols(valid)) Object.defineProperty(copied, symbol, Object.getOwnPropertyDescriptor(valid, symbol));
   assert.equal(isRequest(valid), true);
   assert.equal(isRequest(withSession(valid, 'session-A')), true);
@@ -618,4 +616,44 @@ test('large and adversarial reports always produce bounded valid JSON summaries'
   assert.ok(Buffer.byteLength(nearLimit) <= MAX_MODEL_BYTES);
   assert.equal(JSON.parse(nearLimit).receiptPathTruncated, true);
   for (const value of [null, {}, { report: [], receiptPath: 'a', elapsedMs: 0 }, { report: {}, receiptPath: 'a', elapsedMs: NaN }]) assert.throws(() => summarize(value), TypeError);
+});
+
+for (const reason of ['ops_generation_changed_while_queued', 'ops_module_unavailable', 'business_rule_failed']) {
+  test(reason + ' preserves a completed no-modification failure', async t => {
+    const { project, mailbox } = await fixture(t);
+    const batch = { expectedDirty: false, operations: [{ opId: 'fn', op: 'add_function', name: 'Test' }] };
+    const pending = editorRequest(createRequest({ project, operation: 'blueprint_batch', asset: '/Game/Test', session: 'session-A', batch }));
+    const check = assert.rejects(pending, error => {
+      assert.equal(error.recovery.mayHaveModifiedAsset, false);
+      assert.equal(error.recovery.replayAllowed, false);
+      assert.equal(!!error.rejectedBeforeExecution, reason.startsWith('ops_'));
+      assert.equal(error.report.saved, false);
+      assert.equal(error.report.possibly_modified, false);
+      return true;
+    });
+    await respond(mailbox, await nextRequest(mailbox), { status: 'error', error: reason, possibly_modified: false, saved: false });
+    await check;
+  });
+}
+
+test('ops_reload binds one pre-recorded ID and keeps grant authority off the wire', async t => {
+  const { project, mailbox } = await fixture(t);
+  const requestId = '12345678-1234-4234-9234-123456789012';
+  const transactionId = '22345678-1234-4234-9234-123456789012';
+  const request = createRequest({ operation: 'ops_reload', project, session: 'session-A', transactionId,
+    manifestSha256: 'a'.repeat(64), expectedRuntimeManifestSha256: '' });
+  await assert.rejects(editorRequest(request, { requestId }), /requires a recorded/);
+  let grants = 0, cleaned = 0;
+  const pending = editorRequest(request, { requestId, beforeOpsReloadPublish: id => {
+    assert.equal(id, requestId); grants++; return () => { cleaned++; };
+  } });
+  const body = await nextRequest(mailbox);
+  assert.deepEqual(body, { project: project.replaceAll('\\', '/'), request_id: requestId, operation: 'ops_reload', session: 'session-A',
+    schema: 'ue427-editor-request-v1', transaction_id: transactionId, manifest_sha256: request.manifestSha256, expected_runtime_manifest_sha256: '' });
+  await respond(mailbox, body, { build_id: BUILD_ID, transaction_id: transactionId, capabilities: ['ops_pack_v1'],
+    ops_pack: { epoch: 'a'.repeat(32), activeManifestSha256: request.manifestSha256, abiVersion: 'ue427-ops-abi-v1', bridgeBuildId: BUILD_ID,
+      modules: { ActorOps: { generation: 1, dllSha256: 'b'.repeat(64) } } } });
+  assert.equal((await pending).report.transaction_id, transactionId);
+  assert.equal(grants, 1);
+  assert.equal(cleaned, 1);
 });

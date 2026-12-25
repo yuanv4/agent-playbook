@@ -1,0 +1,5 @@
+interface:
+  display_name: "会话交接"
+  short_description: "将当前对话压缩为保存到系统临时目录的跨会话交接文档"
+policy:
+  allow_implicit_invocation: false

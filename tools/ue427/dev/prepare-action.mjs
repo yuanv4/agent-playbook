@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { BUILD_ID, ACTION_SLOT, ACTION_VERSION } from '../src/contract/wire.mjs';
 import { localPath, readBytes, utf8 } from '../mcp/ue427/files.mjs';
-import { buildNativeModule } from './prepare-query.mjs';
+import { buildNativeModule } from '../src/ops/native-module-builder.mjs';
 
 // Trusted C++ from a local file. No source or compilation through MCP.
 export async function generateActionModule({ hostParent, source, identity }) {
@@ -60,7 +60,7 @@ export async function prepareAction({ slot, file, engineRoot, build = false }) {
   const identity = { version: ACTION_VERSION, slot, bridge: BUILD_ID, codeSha256: createHash('sha256').update(source).digest('hex') };
   if (!build) return { ...identity, status: 'planned', approved: false, deployed: false };
   return buildNativeModule({ engineRoot, plan: { source }, identity, generate: generateActionModule,
-    entry: 'UE427ActionRun', folder: 'actions', kind: 'action' });
+    entry: 'UE427ActionRun', outputDir: fileURLToPath(new URL('../dist/actions/', import.meta.url)), kind: 'action' });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

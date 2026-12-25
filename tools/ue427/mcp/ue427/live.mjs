@@ -1,3 +1,4 @@
+import { writeGrant } from './host-grant.mjs';
 import { stat } from 'node:fs/promises';
 import { createUE427Service } from '../../src/core/index.js';
 import { lookupEditorRequest } from '../../src/client.js';
@@ -42,6 +43,8 @@ export async function executeLive(route, args, signal, options, policyArgs = arg
     }
     : options.manageBridge;
   const query = kind === 'native_query' ? sessionQueries(args, options) : { editorRequest: options.editorRequest };
-  const service = createUE427Service({ ...query, manageBridge, policy, buildDependencies: options.buildDependencies });
+  const service = createUE427Service({ ...query, manageBridge, policy,
+    approvalBase: options.approvalBase,
+    writeOpsGrant: grant => writeGrant(options.approvalBase ?? process.env.LOCALAPPDATA, grant, signal, 'ops'), buildDependencies: options.buildDependencies });
   return service.run(opId, args, { signal });
 }
