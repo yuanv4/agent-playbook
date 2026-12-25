@@ -31,6 +31,32 @@
       {
         "prompt": "不改外部 API，把现有的三个重复工具函数合并掉",
         "expectedPlaybook": "refactor"
+      },
+      {
+        "prompt": "方案已敲定，请直接修改 AGENTS.md 和对应 SKILL.md 并在提交前跑完完整消融实验",
+        "expectedPlaybook": "instruction-change"
+      }
+    ]
+  },
+  {
+    "playbook": "instruction-change",
+    "trigger": [
+      "新技能的职责和正反例方案已经定了，按既定设计新增技能文件、索引与回归用例，并在提交前走完完整盲评消融",
+      "帮我精简 AGENTS.md 与技能说明文档，删掉重复条款后按提交前门禁跑完隔离盲评消融再提交",
+      "微调一下现有剧本的措辞并同步技能索引，按仓内规则先完成完整消融实验验证无退化"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "先只读评估这两条新规则值不值得加进 AGENTS.md，暂不改任何文件",
+        "expectedPlaybook": "design"
+      },
+      {
+        "prompt": "给业务 API 新增一个分页过滤参数并补单元测试，不改任何技能或指令文档",
+        "expectedPlaybook": "feature"
+      },
+      {
+        "prompt": "只读审查这份已经改好的 SKILL.md diff 有没有漏洞，不要动手改",
+        "expectedPlaybook": "review"
       }
     ]
   },
@@ -38,8 +64,7 @@
     "playbook": "feature",
     "trigger": [
       "给 CLI 新增 --json 输出选项，并补齐参数校验和自动化测试",
-      "在现有 MCP 截图工具上扩展可选 inlineImage 开关，默认保持兼容并验证端到端返回",
-      "新技能的职责和正反例方案已经定了，按既定设计新增技能文件、索引与回归用例"
+      "在现有 MCP 截图工具上扩展可选 inlineImage 开关，默认保持兼容并验证端到端返回"
     ],
     "nearMiss": [
       {
@@ -49,6 +74,10 @@
       {
         "prompt": "先别写新功能，帮我把当前没有自动化测试的模块建起回归入口",
         "expectedPlaybook": "verification"
+      },
+      {
+        "prompt": "按既定方案新增一个项目剧本并同步更新 SKILL.md 与索引",
+        "expectedPlaybook": "instruction-change"
       }
     ]
   },
