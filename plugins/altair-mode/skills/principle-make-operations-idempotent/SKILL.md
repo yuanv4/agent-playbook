@@ -1,27 +1,19 @@
 ---
 name: principle-make-operations-idempotent
-description: 让命令与生命周期步骤在重试/中断后收敛至终态，并发写入先拆分目标（吸收 separate-before-serializing-shared-state）；显式排除结果不明的 UE 副作用重放。仅按需显式调用。
+description: "Apply when designing commands, lifecycle steps, or processing loops that run amid crashes, restarts, and retries. Converge to the same end state regardless of partial prior runs."
 disable-model-invocation: true
 ---
 
-# Make Operations Idempotent（幂等与无共享并发）
+# Make Operations Idempotent
 
-## 适用时机
+For UE4.27, read the [recovery rules](references/ue427.md) first. After any uncertain side effect, preserve the original request and check existing evidence. Block dependent actions until the outcome is confirmed. Never replay an unresolved operation.
 
-设计构建脚本、安装/发布步骤、批处理命令、原子落盘逻辑，或协调可能并发写入同一资源的任务时。
+Design each retryable operation to converge to the correct state however many times it runs and wherever the previous run stopped.
 
-## 动作
+Derive each step from the state that exists, not from what the previous run meant to do. Read the current state, compare it to the goal, and apply only the difference.
 
-- 面向**确定且可安全重跑**的本地命令与生命周期步骤：使用临时目录原子替换、显式终态检查或内容摘要，确保中断后重跑收敛至同一终态。
-- 并发写入先**拆分目标消除共享**（独立目录、独立文件、独立分支），仅对无法消除的真实不变量加锁串行化。
-- **UE4.27 硬性例外**：对于 `ue427_edit`、`ue427_save`、`ue427_play`、`ue427_compile`、`ue427_bridge_maintain`、`ue427_native`、`ue427_python` 等可能产生副作用的操作，**一旦超时或结果不明，严禁套用本原则自动重放**；必须保留 `project`、`session`、`requestId`、`receiptPath` 与 `recovery`，用 `ue427_lookup` 回查并保持阻塞直至确认。
+Anything a run leaves behind (a lock, a temporary file, a half-written record, a claimed job) must be recognizable as stale by the next run, by evidence that holds wherever the previous run could have stopped. Write to a temporary path and rename it into place.
 
-## 典型误区
+Keep concurrent writers' outputs separate. When they publish to a shared destination, make the version check and the switch one atomic decision. Protect readers still using an older version.
 
-- 在不确定上一条写入是否已生效时，盲目重试有副作用的命令导致重复修改、覆盖或损坏。
-- 两个并发任务直接共写同一文件或构建目录，再试图靠脆弱的等待或事后合并兜底。
-- 构建脚本中途失败留下半成品目录，下一次运行又把它当成完整产物。
-
-## 验证证据
-
-对于可幂等命令，给出重复执行/中断后复跑收敛到同一终态的实测输出；对于并发任务，指出隔离目标路径或锁机制；对于 UE 副作用路径，证明未决时调用 `ue427_lookup` 而非重放。
+The test: what happens if this runs twice? What if the previous run crashed at every possible point? If the answer depends on what was left behind, add a reconciliation step.

@@ -1,33 +1,50 @@
 ---
 name: blast-radius
-description: 核查改动在 diff 之外可能破坏的消费者、协议或生命周期，并通过运行真实代码证明核心安全前提。仅显式调用。
+description: "Find what a change could break somewhere else before it ships, beyond the diff, and prove the one fact it's safe because of by running real code instead of writing it up. Use for 'blast radius of X', 'what could this break', or reviewing a small diff you don't trust."
 disable-model-invocation: true
 ---
 
-# Blast Radius
+# Blast radius
 
-找的是 `grep` 找不到的隐蔽破坏，并把安全性证明从“口头推理”推到“跑真实代码”。
+Find what a change breaks somewhere else, before it ships. Use for "blast radius of X", "what could this break", or reviewing a small diff you don't trust yet.
 
-## 确定性阶梯（越往下越可靠）
+Respect read-only and offline limits. Use authorized, isolated fixtures for probes that could change state. If execution is unavailable, state what is unproven and give the smallest safe check.
 
-1. 仅口头声称（无效）。
-2. 指向真实 `file:line` 或依赖库源码。
-3. 逐步推演确认坏路径不可达。
-4. **实际运行脚本/测试调用真实代码验证**，错了就明确报错。
-5. 在运行态应用中复现验证。
+Listing the callers is not the job. The agent can grep those in a second. The job is the breakage grep won't show you.
 
-## 步骤
+## Don't trust your own writeup
 
-1. **读完整变更**：看 diff 及增删改符号、隐性行为变化。
-2. **锁定核心安全前提**：找出“这个改动之所以安全，全靠哪 1–2 个事实”（例如“只清理已失效缓存”），集中验证它。
-3. **查 `grep` 够不到的地方**：依赖库实现与锁定版本、执行时序/卸载清理、JSON/wire 格式、跨语言同字节协议、配置开关与三跳外的间接消费者。
-4. **诚实区分风险与已排除项**：只引用真实 `file:line`，搜索为空也是证据，严禁编造调用方。
-5. **跑代码证明**：写最小脚本或复跑真实测试验证核心安全前提，粘贴实测输出；做不到则明确标 `未证实`。
+A blast-radius writeup that sounds right is worthless. It reads as convincing whether or not it's true. So don't hand back the writeup. Find the one or two facts the whole thing depends on and prove them by running code.
 
-## 输出结构
+### How sure are you
 
-- **改动内容**（含不明显的行为变化）
-- **核心安全前提与证据层级**（已证明 + 实测输出，或 `未证实`）
-- **已确认风险**（破坏路径、`file:line`、概率/影响与复现命令）
-- **已排查安全项**（查过什么及为何安全）
-- **合入前最小验证**（可直接复跑的命令）
+For each fact the change's safety depends on, get it as far down this list as is cheap, and say where it stopped.
+
+1. You said so. Worthless on its own.
+2. You pointed at the line. A real `file:line`, or the library's own source.
+3. You showed the bad case can't happen. You walked the failure step by step and it doesn't reach.
+4. You ran it. A script or test that calls the real code and fails loud if you're wrong.
+5. You reproduced it in the running app.
+
+Step 4 is usually one small script that imports the same library the app ships and calls the exact function you're worried about.
+
+## Steps
+
+1. Read the change. The diff, the symbols it adds, changes, and deletes, and what it now does differently, including the part the diff doesn't spell out. Use the supplied diff or available history.
+2. Find the one fact it's safe because of. Most changes that look risky are safe because of a single fact, like "this call only drops already-dead cache entries and does nothing else". Find that fact. If it holds, most risky cases are cleared at once. Spend your time here, not on a long list of maybes.
+3. Look where grep stops. Read the source of the library you call, and check its pinned version and any local patch. Work out when things run: microtasks, unmount and teardown, Solid versus React. Follow what a symbol search misses: the JSON an API returns, a DB column, a wire format, another language reading the same bytes, a feature flag, code three hops downstream.
+4. Be honest about each risk. Give it a real chance of happening and a real cost if it does. Keep the risks you confirmed. List the ones you checked and cleared separately. Cite a real `file:line`, a search that finds nothing is still an answer, and never make up a caller or an API. A search with no hits cannot rule out dynamic or external callers.
+5. Prove the one fact. Write a script or test that runs the real code, run it, and paste what happened.
+6. For wide changes, seek independent review only when delegation is authorized and available. Otherwise check different failure paths yourself and identify them as your own work.
+
+## What to hand back
+
+- **What it does.** What changed, including the part that isn't obvious.
+- **The one fact it's safe because of.** State it, say which step you got it to, and show the proof. If you couldn't prove it, write unproven.
+- **Risks.** Each names how it breaks, the `file:line`, how likely and how bad, and how to check. Paste the proof for the ones that matter.
+- **Cleared.** What you checked and why it's fine.
+- **Before you merge.** The cheapest test or repro that catches the real bug, including the script you wrote.
+
+Cite real code and remove private data from the evidence.
+
+**Reply:** the writeup above, with the one safety fact either proven or marked unproven.

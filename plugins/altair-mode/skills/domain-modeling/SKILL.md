@@ -1,41 +1,78 @@
 ---
 name: domain-modeling
-description: 构建与锤炼项目领域模型、统一术语（GLOSSARY.md）、ADR 与状态转换图（吸收 statechart）。在讨论领域术语、记录关键架构决策或梳理复杂状态机时使用。
+description: Build a shared business vocabulary, separate contexts, model legal state transitions, edit a glossary or record an architecture decision. Use codebase-design for module interfaces.
 ---
 
 # Domain Modeling
 
-在设计与讨论过程中主动澄清领域模型：质疑模糊术语、用具体边界场景压测关系、沉淀术语表与少量关键 ADR，并用显式状态图收敛状态逻辑。
+Establish precise language, test it against edge cases, and capture decisions within the authorized scope. For discussion or review, propose wording without writing files.
 
-## 目录约定（按需惰性创建）
+## File structure
 
-- 单上下文仓库：根目录 `GLOSSARY.md` + `docs/adr/0001-<slug>.md`。
-- 多上下文仓库：根目录 `GLOSSARY-MAP.md` 指向各子域的 `GLOSSARY.md` 与 `docs/adr/`。
-- 仅在真正有已敲定术语或决策时创建，不预建空文件。
+Most repos have a single [bounded context](https://martinfowler.com/bliki/BoundedContext.html), in the DDD sense:
 
-## 会话纪律
-
-1. **核对术语一致性**：用户用词与 `GLOSSARY.md` 冲突时立刻指出并对齐。
-2. **消解模糊词**：把泛化词（如“账号”“任务”）拆清为精确的规范名词。
-3. **用具体场景压测**：构造边界案例，对照真实代码检查模型与实现是否矛盾。
-4. **即时更新 `GLOSSARY.md`**：只写领域概念定义，**绝不混入实现细节、计划或临时笔记**。建议条目格式：`**<规范词>**: <一句话精确定义>（避免混用：<旧/模糊词>）`。
-
-## 节制创建 ADR
-
-只有同时满足以下 3 条时才提议记录 ADR：**① 回退成本高**、**② 无上下文会让人费解**、**③ 真实权衡后的选择**。推荐精简模板：
-
-```markdown
-# ADR-XXXX: <决策标题>
-- 状态：accepted / superseded
-- 背景与约束：<为何必须决策>
-- 决策：<选定方案与单一理由>
-- 备选与取舍：<放弃了什么、接受了什么代价>
+```
+/
+├── GLOSSARY.md
+├── docs/
+│   └── adr/
+│       ├── 0001-event-sourced-orders.md
+│       └── 0002-postgres-for-write-model.md
+└── src/
 ```
 
-## 状态图建模（吸收 `statechart`）
+If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The map points to where each one lives:
 
-当逻辑包含多个布尔标志、异步阶段或跨文件状态假设时，先画出显式状态机（状态、触发事件、守卫条件、转移与终态）：
+```
+/
+├── GLOSSARY-MAP.md
+├── docs/
+│   └── adr/                          ← system-wide decisions
+├── src/
+│   ├── ordering/
+│   │   ├── GLOSSARY.md
+│   │   └── docs/adr/                 ← context-specific decisions
+│   └── billing/
+│       ├── GLOSSARY.md
+│       └── docs/adr/
+```
 
-- 用 Mermaid `stateDiagram-v2` 列出所有合法状态与转移，标明哪些组合非法且必须由数据结构消除。
-- 逐一检查：初态是否唯一、终态是否收敛、取消/超时/重试是否会落入悬空状态、并发事件是否可能破坏不变量。
-- 与代码核对，确保每条转移都有唯一处理点。
+Follow the existing repository conventions. Create or change documents only when authorized and when a term or decision has been resolved.
+
+## During the session
+
+### Challenge against the glossary
+
+When the user uses a term that conflicts with the existing language in `GLOSSARY.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?"
+
+### Sharpen fuzzy language
+
+When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
+
+### Discuss concrete scenarios
+
+When domain relationships are being discussed, stress-test them with specific scenarios. Invent scenarios that probe edge cases and force the user to be precise about the boundaries between concepts.
+
+### Cross-reference with code
+
+When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?"
+
+### Maintain the glossary
+
+In an authorized glossary edit, record each resolved term in its context. Preserve unrelated entries. Follow the existing style or use [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+
+`GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
+
+### Offer ADRs sparingly
+
+Only offer to create an ADR when all three are true:
+
+1. **Hard to reverse**: the cost of changing your mind later is meaningful
+2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
+3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
+
+If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
+
+## State transitions
+
+For lifecycles, name the state owner, start and terminal states, events and guards. List legal transitions and check the disputed or forbidden ones against the implementation. Include late events, cancellation and retries. Keep business invariants distinct from implementation details. Use a Mermaid state diagram when it clarifies the model.

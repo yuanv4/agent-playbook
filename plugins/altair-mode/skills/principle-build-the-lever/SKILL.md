@@ -1,27 +1,16 @@
 ---
 name: principle-build-the-lever
-description: 非平凡工作优先编写可复跑脚本/检查器，并把反复出现的教训下沉为结构约束（吸收 encode-lessons-in-structure）。仅按需显式调用。
+description: "Apply to non-trivial edits, migrations and repeatable checks. Build the tool that does it or proves it (codemod, script, generator, or a skill your subagents follow) instead of working by hand. The tool is the artifact a reviewer can rerun."
 disable-model-invocation: true
 ---
 
-# Build the Lever（造杠杆与结构固化）
+# Build the Lever
 
-## 适用时机
+Stay within the user's scope. For advice or a judgment call, give a concrete example and a way to check it without writing files. For repeatable checks, reuse existing tests or tools first.
 
-需要批量核对/迁移、重复执行同类手工操作，或发现自己第二次在文档里写同一条人工叮嘱时。
+For non-trivial implementation work, build the tool that does it (a codemod, script, generator, or rerunnable check). Skip the tool for a couple of obvious edits.
 
-## 动作
-
-- 非平凡任务优先构造可复跑的脚本、静态检查器、Schema 或生成器作为审阅者可重跑的交付物，而非纯手工操作。
-- 把反复出现的规则按优先级下沉为结构约束：架构单所有权 → 类型/Schema → lint/CI 报错并提示替代写法 → 行为测试；散文仅留给判断类约定。
-- 为新检查补负例，证明它确实会拦截真实旧失误。
-
-## 典型误区
-
-- 用肉眼核对数十个文件或契约项，留下不可复验的“已人工检查”。
-- 在 `AGENTS.md` 或 `SKILL.md` 里越写越长，却没有任何机器检查拦截违规。
-- 造出一次性的黑盒脚本，报错信息不说明该如何修复。
-
-## 验证证据
-
-给出可复跑工具/检查命令、正例通过输出以及针对真实旧失误（或负例夹具）的失败拦截输出。
+- Do the first unit by hand, then build the tool and prove it by rerunning it on that unit. Make it safe to rerun.
+- A deterministic tool beats fan-out. If delegation is authorized and useful, write the recipe, the verification contract, and the fences as one skill the delegates read and cannot edit.
+- For a recurring failure, leave a rerunnable regression test or check in the diff. Show it catches the old failure and accepts a nearby valid case. Commit only when authorized.
+- Build the smallest script that does or proves the job, never a framework.

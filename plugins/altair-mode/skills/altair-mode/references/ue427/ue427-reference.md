@@ -13,7 +13,7 @@
 
 - `WITH_EDITOR` 包裹编辑器行为代码，`WITH_EDITORONLY_DATA` 包裹编辑器专用数据，不可互换；后者不等价于当前正在运行 Editor。须核对声明、实现与序列化路径在目标配置中的一致性。
 - 模块类型和目标以当前 checkout 的 `.uproject`、`.uplugin`、`.Build.cs` 与 `.Target.cs` 为准。Runtime 对 `UnrealEd`、`UMGEditor` 等模块的直接或传递依赖会使非 Editor 目标失败；仅 Editor 构建成功不能排除依赖泄漏；不同 worktree 须分别核对。
-- 公开蓝图函数、属性、引脚可能被原生、Blueprint、UnLua 与已保存资产消费。名称扫描只是线索，不能证明无资产引用；改名可能影响节点 GUID、连线、实例 override、序列化数据、默认值与地图实例。日常消费者盘点归 [develop](../playbooks/develop.md)，跨模块反射契约迁移归 [system-change](../playbooks/system-change.md)。
+- 公开蓝图函数、属性、引脚可能被原生、Blueprint、UnLua 与已保存资产消费。名称扫描只是线索，不能证明无资产引用；改名可能影响节点 GUID、连线、实例 override、序列化数据、默认值与地图实例。日常消费者盘点归 [develop](../../playbooks/ue427/develop.md)，跨模块反射契约迁移归 [system-change](../../playbooks/ue427/system-change.md)。
 
 ## 版本适配（UE4.27）
 

@@ -1,33 +1,26 @@
 ---
 name: worktree-cleanup
-description: 安全清理当前 Git worktree 及其本地分支。仅在用户显式调用或明确要求清理当前 worktree 时执行。
+description: 仅在明确要求清理当前附加 Git 工作树时使用。先核对身份、未跟踪和忽略文件、提交去向与授权范围。删除本地分支需另有明确要求。
 disable-model-invocation: true
 ---
 
-# Worktree 收尾清理流程
+# 安全移除当前附加工作树
 
-执行清理前，必须严格按以下顺序检查，任何安全检查不通过都应立即停止并向用户汇报：
+只给方案或检查时停在核对结果。清理工作树不自动包含删除本地分支、推送、清理其他工作树或远端操作。
 
-## 1. 识别当前环境
-- 运行 `git rev-parse --show-toplevel` 获取当前 worktree 路径（记为 `WT_PATH`）。
-- 运行 `git branch --show-current` 获取当前分支名（记为 `BRANCH_NAME`）。
-- 运行 `git worktree list --porcelain` 获取主仓库路径（列表中的第一个 `worktree` 路径，记为 `MAIN_PATH`）。
-- **护栏**：如果 `WT_PATH` 等于 `MAIN_PATH`，说明当前在主仓库中，**立即中止**并告知用户。
+## 核实目标
 
-## 2. 安全检查
-- 运行 `git status --porcelain`：如果输出非空（存在未提交修改或未跟踪文件），**立即中止**，列出变动文件并询问用户如何处理。
-- 检查远端同步状态：运行 `git status -sb` 或 `git log @{u}..HEAD --oneline`。如果存在未推送到远端的 commit，先暂停并向用户确认是否要先 push 或放弃。
-- 若当前分支未配置上游（`@{u}` 报错）或处于 detached HEAD，改用 `git log <主分支>..HEAD --oneline` 检查未合并提交；只要存在未推送或未合并的 commit，同样先暂停并向用户确认，再进入第 3 步。
+1. 从当前目录运行 `git rev-parse --show-toplevel`、`git rev-parse HEAD`、`git branch --show-current` 和 `git worktree list --porcelain`。记录当前树、提交、分支和主树。对照实际绝对路径，不按目录名猜测。脚本解析含特殊字符的路径时用 `--porcelain -z`。
+2. 当前为主树、裸仓、未登记、已锁定、路径身份不一致或检查失败时立即停止。分支名为空表示 detached HEAD，不存在可顺带删除的分支。
+3. 运行 `git status --porcelain=v1 --ignored --untracked-files=all --ignore-submodules=none`。逐项核对已暂存、未暂存、未跟踪、忽略文件和子模块。可能丢失的内容未获明确处置前停止。不要输出私密文件内容、自动 stash、重置或强制删除。
 
-## 3. 执行清理（关键：先切出目录）
-在 Windows 下，如果终端当前工作目录仍在 `WT_PATH` 内，删除会因目录占用而失败。必须先切到主仓库再执行清理：
+## 确认提交去向
 
-```bash
-cd "<MAIN_PATH>"
-git worktree remove "<WT_PATH>"
-git branch -d "<BRANCH_NAME>"
-```
+- 从任务和仓库确认应保留提交的目标引用。用 `git merge-base --is-ancestor HEAD <目标引用>` 核对当前提交已包含在该引用中。退出码 1 表示未包含，其他非零表示检查失败。无上游或 detached HEAD 同样要核对，不能直接假定主分支名或把当前 HEAD 自身当目标。
+- 有上游时再查 `git log '@{u}..HEAD' --oneline`。本地跟踪引用可能过期。提交未合并、未推送、引用缺失或状态不明时先保留，说明风险，待明确处置。不自动推送或放弃。
 
-- 如果 `BRANCH_NAME` 为空（detached HEAD），跳过 `git branch -d`。
-- 如果 `git branch -d` 因分支尚未合并而失败，**立即停止**并向用户确认后再决定是否使用 `git branch -D`。
-- 如有残留元数据，可执行 `git worktree prune` 并运行 `git worktree list` 复核结果。
+## 移除与复验
+
+1. 从工作树之外的已确认主仓目录操作，复核同一目标、分支、HEAD 和文件状态。期间有变化即停。
+2. 仅在移除已获明确授权时执行 `git worktree remove -- "<目标绝对路径>"`。命令失败立即停止。用 `git worktree list --porcelain` 和路径存在性复查目标已移除，其他树未受影响。
+3. 仅在另有删除本地分支的明确要求时，核对分支仍指向记录的提交且未被别的工作树使用，再运行 `git branch -d -- "<分支名>"` 并复查。失败保留现场，禁自动升级到 `-D`、`--force` 或全局 `prune`。

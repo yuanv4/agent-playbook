@@ -1,27 +1,13 @@
 ---
 name: principle-prove-it-works
-description: 以真实产物与可观察行为验证结果（吸收 test-behavior-not-implementation 与 explain-the-number），不以编译或自述充当证据。仅按需显式调用。
+description: "Apply after completing a task, before declaring done. Verify against the real artifact (run the feature, read the actual value, inspect the diff), not a proxy, self-report, or 'it compiles.'"
 disable-model-invocation: true
 ---
 
-# Prove It Works（真实证据与行为验收）
+# Prove It Works
 
-## 适用时机
+Verify every output by checking the real thing directly: run the feature, read the actual value, inspect the diff. Proxies (file mtimes, self-reports, cached output, "it compiles") do not count. When a check fails, suspect the observation method before the system.
 
-任务收尾、编写或审查测试、报告性能/评测数字，以及即将声明“已完成/已修复”前。
+Script the check when you can. A deterministic script that reruns the comparison beats a one-time look. Keep its output where the human can see it, and commit only when authorized.
 
-## 动作
-
-- 在用户真实使用的产物与入口上验证（构建产物、CLI、协议握手、运行态界面），不只停留在“能编译”或“代码看着对”。
-- 测试断言用户可观察行为，确保行为坏时必然失败、仅调整内部实现时依然通过。
-- 采信或引用测量数字前，查清瓶颈并排除“测到了缓存、空操作、报错快路径或错误对象”。
-
-## 典型误区
-
-- 用只验证 mock 调用次数的单测代替真实集成冒烟。
-- 把单次带噪音的基准跑分或未验证的推测当作优化结论汇报。
-- 跳过未运行的检查却声称全部通过。
-
-## 验证证据
-
-报告实际执行的命令、目标产物路径、通过/失败/跳过计数与关键输出；涉及数字时附单位、重复次数、波动区间与限制项；未运行项明确标为未验证。
+Test the public behavior. Demonstrate that a representative broken implementation fails while an equivalent implementation passes. For a speedup, measure the effect on the whole user path and verify equal work.

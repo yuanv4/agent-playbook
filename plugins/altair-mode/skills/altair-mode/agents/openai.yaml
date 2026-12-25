@@ -1,5 +1,5 @@
 interface:
-  display_name: "Altair 工程总模式"
-  short_description: "跨宿主通用工程总工作流模式（8 本剧本、检查点接力与子代理规范）"
+  display_name: "Altair 工程模式"
+  short_description: "按交付目标选择工程剧本，只在任务涉及特定领域时加载专项流程"
 policy:
   allow_implicit_invocation: false

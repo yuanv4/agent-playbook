@@ -1,5 +1,0 @@
-interface:
-  display_name: "UE4.27 工程模式"
-  short_description: "UE4.27 开发、系统变更、运行诊断与构建打包的手动模式入口"
-policy:
-  allow_implicit_invocation: false

@@ -25,12 +25,12 @@
 | `ue427_build` | `true/false/true/false` | Allow | 只读 `plan`、`check`、`diagnose_log` |
 | `ue427_lookup` | `true/false/true/false` | Allow | 按 `project`、`session`、`requestId` 回查不明请求的状态与回执 |
 | `ue427_performance` | `true/false/true/false` | Allow | 离线性能证据核验（`verify`）或单份帧耗 CSV 汇总（`summarize`） |
-| `ue427_load` | `false/false/false/false` | Allow（宿主配置） | 固定结构加载读（`blueprint.structure`/`data.structure`/`material.structure`）与蓝图 `graph` 发现 |
+| `ue427_load` | `false/false/false/false` | Allow（宿主配置） | 可能触发 PostLoad 的固定结构加载读（`blueprint.structure`/`data.structure`/`material.structure`）与蓝图 `graph` 发现 |
 | `ue427_screenshot` | `false/true/false/false` | Allow（宿主配置） | 落盘 PNG 截图（项目内绝对路径，显式 `overwrite`；默认仅返路径 JSON，可选 `inlineImage: true` 附带 `<= 4 MiB` 校验 PNG） |
-| `ue427_edit` | `false/true/false/false` | Allow（宿主配置） | 创建蓝图与四类内存批次（不落盘） |
-| `ue427_play` | `false/true/false/true` | Allow（宿主配置） | PIE 启停与 Automation 执行/停止 |
+| `ue427_edit` | `false/true/false/false` | Allow（宿主配置） | 创建蓝图与内存批次 `batch`、`data_batch`、`material_batch`、`actor_batch`，不落盘 |
+| `ue427_play` | `false/true/false/true` | Allow（宿主配置） | 仅控制自有 PIE，执行或停止 Automation |
 | `ue427_save` | `false/true/false/false` | Ask | 显式 `packages[]` 保存到磁盘，禁 PIE |
-| `ue427_compile` | `false/true/false/true` | Ask | 项目锁 UBT / Live Coding 编译 |
+| `ue427_compile` | `false/true/false/true` | Ask | 项目锁 UBT / Live Coding 编译，禁止静默 Hot Reload，关重开 Editor 需显式授权和参数 |
 | `ue427_bridge_maintain` | `false/true/false/true` | Ask | 桥接缓存 `prepare` 与共享插件 `deploy`（需已备缓存、禁 `closeEditor`、改 `.uproject` 需 `enableProject: true`） |
 | `ue427_native` | `false/true/false/true` | 始终 Ask | 原生 DLL 查询（`mode="query"`）与动作（`mode="action"`） |
 | `ue427_python` | `false/true/false/true` | 始终 Ask | 启用 PythonScriptPlugin 的 Editor 内执行 Python（无沙箱，PIE 期间禁用） |

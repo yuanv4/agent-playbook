@@ -1,25 +1,15 @@
 ---
 name: interrogate
-description: 对变更或设计方案做对抗式审查，只保留经过命令、测试或复现脚本实证的缺陷。默认只读，不直接修改代码。仅显式调用。
+description: "Use for \"interrogate\", \"adversarial review\", \"multi-model review\", \"challenge this\", \"stress test this code\", \"find blind spots\", or \"tear this apart\". Adversaries try to break a change or design, and only findings proven by a run survive."
 disable-model-invocation: true
 ---
 
 # Interrogate
 
-以对手视角尝试击破目标变更或设计。**只有被真实运行证明的问题才能留下来。**只汇报发现，不直接改代码。
+Read-only by default. State the intended behavior and review only the requested change. Leave fixes to a separately authorized task.
 
-## 流程
+Try to disprove one claim at a time. Exercise the public entry point with a counterexample and a control. Run probes in memory or in a permitted, isolated copy. Do not write files during a read-only review. Delegate only when explicitly allowed. Never present your own second pass as an independent review.
 
-1. **界定意图与范围**：明确审查对象（用户指定范围，或当前分支相对基线的 diff + 工作区改动），用自己的话复述预期意图；意图不清先询问。
-2. **对抗式取证**：派发或分视角独立扮演审查者，按下列标准尝试击破目标：
-   - 对代码变更：写/跑失败测试、复现脚本或命令，证明实际输出违背意图。
-   - 对设计或计划：做最小原型或探测当前代码树，证明前提不成立或边界缺失。
-   - 严禁把临时复现写入主工作区（隔离在 OS 临时目录或独立工作树）。
-   - **直接丢弃未运行项**：纯风格、命名偏好、抽象建议，以及必须依赖未来假设性改动才会出错的臆测一律不报。
-3. **复跑核验与去重**：亲自重跑每条发现的复现命令；仅保留确实失败且违背意图的条目，合并同根因问题。
+Reproduce each finding. Show the affected location, input, command, observed result and violated requirement. Combine findings with one root cause. Omit style preferences and speculative defects.
 
-## 输出结构
-
-- **意图复述**
-- **已证实发现**：逐条列出标题、精确复现命令、实测输出、违反了哪条意图（无发现写“无已证实发现”）。
-- **已丢弃项**：简要说明丢弃数量及原因（未运行、未违背意图或纯风格）。
+When code or permission is missing, report the unresolved claim separately. Give the smallest example that distinguishes a real failure from a valid implementation and state exactly what to check across the whole result. No confirmed findings leaves untested claims open.

@@ -1,9 +1,15 @@
-import { lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectKeys = new Set('version project engine_root uproject targets modules conventions verification performance_thresholds restrictions'.split(' '));
-const stepId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// The installed skill must detect drift even if a step and its protection vanish together.
+const builtinAnchors = new Map([
+  ['ue427.build-package', 'context first-error environment command handoff verify'],
+  ['ue427.develop', 'context handshake observe consumers edit verify'],
+  ['ue427.diagnose', 'context reproduce hypotheses observe repair review'],
+  ['ue427.system-change', 'context ownership baseline consumers slice review'],
+]);
 const read = file => new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)).replaceAll('\r\n', '\n');
 
 function requireValid(ok, message) {
@@ -84,16 +90,14 @@ function updateFence(fence, line) {
   return fence;
 }
 
-const samePath = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
-
 function builtin(skillDir, errors) {
   const books = new Map();
-  const dir = join(skillDir, 'playbooks');
+  const dir = join(skillDir, 'playbooks', 'ue427');
   for (const file of readdirSync(dir).sort().filter(name => name.endsWith('.md'))) {
     attempt(errors, file, () => {
       const { id, protected_steps: protectedSteps, body } = document(join(dir, file), ['id', 'protected_steps']);
       const stem = file.slice(0, -3);
-      requireValid(stepId.test(stem) && id === 'ue427.' + stem && !books.has(id), 'invalid or duplicate id');
+      requireValid(id === 'ue427.' + stem && builtinAnchors.has(id), 'invalid builtin id: ' + id);
       const steps = new Map();
       let fence = null;
       for (const line of body.split('\n')) {
@@ -108,10 +112,16 @@ function builtin(skillDir, errors) {
       requireValid(steps.size, 'missing steps');
       requireValid(Array.isArray(protectedSteps) && protectedSteps.length && new Set(protectedSteps).size === protectedSteps.length &&
         protectedSteps.every(key => steps.has(key)), 'invalid protected_steps');
+      requireValid(steps.has('context') && !protectedSteps.includes('context') &&
+        protectedSteps.length === steps.size - 1, 'only context may be outside protected_steps');
+      const expected = builtinAnchors.get(id);
+      requireValid([...steps.keys()].join(' ') === expected, 'expected ordered anchors: ' + expected);
       books.set(id, { steps, protectedSteps: new Set(protectedSteps) });
     });
   }
-  requireValid(books.size || errors.length, 'no builtin playbooks');
+  for (const id of builtinAnchors.keys()) {
+    if (!books.has(id)) errors.push('missing valid builtin: ' + id);
+  }
   return books;
 }
 
@@ -167,7 +177,7 @@ function patch(path, file, books, ids, changes, errors) {
     const key = base + ':' + anchor;
     const group = changes.get(key) ?? { Before: [], Replace: [], After: [] };
     if (action === 'Replace') {
-      requireValid(!book.protectedSteps.has(anchor), 'protected step: ' + anchor);
+      requireValid(anchor === 'context' && !book.protectedSteps.has(anchor), 'protected step: ' + anchor);
       requireValid(!group.Replace.length, 'conflicting Replace: ' + anchor);
     }
     group[action].push({ action, anchor, file, id, when, text });
@@ -217,7 +227,9 @@ export function checkProjectPlaybooks(skillDir, projectRoot) {
 }
 
 const script = fileURLToPath(import.meta.url);
-if (process.argv[1] && samePath(resolve(process.argv[1]), script)) {
+// An installation link can give argv and the module URL different spellings.
+const entry = process.argv[1];
+if (entry && existsSync(entry) && realpathSync.native(entry) === realpathSync.native(script)) {
   try {
     let skillDir = resolve(dirname(script), '..'), root, show = false;
     const args = process.argv.slice(2);

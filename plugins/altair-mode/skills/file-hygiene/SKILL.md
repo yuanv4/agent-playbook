@@ -1,14 +1,13 @@
 ---
 name: file-hygiene
-description: "Prevent stray files in the workspace and persistent system paths: avoid manual backups, unsolicited docs, and scratch artifacts; prefer in-memory pipes/chat output, isolate required temp files in OS temp dirs, and verify cleanliness before finishing. Use when editing files, running probes/tests, or creating intermediate artifacts. Do NOT use for user-requested deliverables or files required by project tooling."
+description: "隔离临时探测、测试副本和日志，清理本次产生的残留，保护已有文件与应交付的成果。适用于可能在工作区或持久路径遗留临时文件的任务。"
 ---
 
-# File Hygiene
+# 工作区与临时文件
 
-- **Prefer in-memory & chat:** Use pipes, stdin/stdout, or inline commands (`python -c`, `node -e`) instead of temp files; put task summaries and explanations in chat, not on disk.
-- **No manual backups:** Rely on VCS (e.g., Git) for rollback. Never create backup copies (`.bak`, `.orig`, `.old`, `_backup`, `_v2`, `.copy`) in the repo or persistent paths (`$HOME`, parent dirs, desktop).
-- **No unsolicited files:** Never create unrequested summary/report/plan docs (`SUMMARY.md`, `NOTES.md`, `CHANGES.md`, `REPORT.md`), ad-hoc test/mock scripts, debug logs, or `.patch`/`.diff` artifacts in the workspace or persistent paths—not even temporarily.
-- **Isolated OS temp:** If a temp file (or backup of a non-VCS file) is strictly required, isolate it in a unique directory via OS-native APIs (`mktemp -d`, `tempfile`, `os.tmpdir()`); never hardcode temp paths.
-- **Safe cleanup:** Delete only self-created temp artifacts on exit or error (`trap` / `try-finally`). Never delete pre-existing or user-owned files.
-- **Pre-finish check:** Before concluding any task that ran commands or touched files, run `git status --short` (in VCS repos) and verify any OS temp dir you created is removed. Delete any self-created untracked or unrequested leftovers before replying.
-- **Exceptions:** User-requested deliverables and files strictly required by project tooling.
+目标是结束后只留下原有内容、用户要求的交付物和项目必需的文件。即使交付物仍未跟踪，也要保留。
+
+1. **记录起点**。在 Git 仓库运行 `git status --short`，区分已有暂存、未暂存和未跟踪内容。对计划新建的具体路径另查存在性，忽略文件可能不在状态清单里。临时文件不得覆盖同名文件。
+2. **尽量不落盘**。探测优先用管道、标准输入或内联命令。未要求的汇总、计划、测试草稿、日志、补丁和手工备份（如 `.bak`、`.orig`、`_v2`）不放进仓库、上级目录、用户主目录或桌面。受版本控制的内容用差异和历史核对，不回退用户的改动。
+3. **隔离必需的临时产物**。在系统或宿主指定的临时区用 `mktemp -d`、`tempfile` 或等价接口创建本次专属目录。不要硬编码共享路径。记录实际位置，以 `finally` 或 `trap` 覆盖成功、失败和中断。
+4. **按归属清理**。核对实际绝对路径和链接，只有确认属于本次临时范围才清理。禁止按通配符、忽略状态或未跟踪状态批量删除。确认临时目录已移除，复查 Git 状态并对比起点。归属不明、路径变化或清理失败时保留现场并说明。
