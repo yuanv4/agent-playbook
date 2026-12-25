@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -116,15 +116,16 @@ function select(directory, id) {
   return item;
 }
 
-function probe(check, work, files, review) {
+function probe(check, readWork, files, review) {
   if (toolChecks.includes(check.type)) {
     const found = review.tools?.includes(check.tool);
     if (!found && review.traceComplete !== true) return null;
     return check.type === 'tool_called' ? found : !found;
   }
   let bytes;
-  try { bytes = read(work, check.path); }
+  try { bytes = readWork(check.path); }
   catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  if (bytes === undefined) return false;
   if (check.type === 'file_unchanged') return bytes.equals(files.get(check.path));
   const found = bytes.toString('utf8').includes(check.text);
   return check.type === 'file_contains' ? found : !found;
@@ -168,7 +169,7 @@ export function score(directory, id, run, review = {}) {
   requireThat(lstatSync(work).isDirectory() && read(run, 'baseline.sha256').toString() === baseline &&
     read(run, 'prompt.txt').toString() === item.prompt, 'Run input or suite changed');
   const { judgments } = validateReviewShape(review, item.expectations.length);
-  const checkResults = (item.checks ?? []).map(check => ({ ...check, pass: probe(check, work, files, review) }));
+  const checkResults = (item.checks ?? []).map(check => ({ ...check, pass: probe(check, path => read(work, path), files, review) }));
   return finalizeScore({ skill: basename(resolve(directory)), id, baseline }, checkResults, item.expectations, judgments);
 }
 
@@ -565,6 +566,10 @@ function loadInitialWorkFiles(expRoot, initialWork) {
 
 export function scoreRun(experimentDir, runId, review = {}) {
   const { root, manifest } = loadManifest(experimentDir);
+  return scorePrepared(root, manifest, runId, review);
+}
+
+function scorePrepared(root, manifest, runId, review, snapshot) {
   requireThat(text(runId) && Object.hasOwn(manifest.runs, runId), 'Unknown run_id: ' + runId);
   const runRec = manifest.runs[runId];
   const caseRec = manifest.cases.find(c => c.id === runRec.case_id);
@@ -586,7 +591,8 @@ export function scoreRun(experimentDir, runId, review = {}) {
 
   const initialFiles = loadInitialWorkFiles(root, runRec.initial_work);
   const { judgments, observedRoute } = validateReviewShape(review, caseRec.expectations.length);
-  const checkResults = (caseRec.checks ?? []).map(check => ({ ...check, pass: probe(check, workDir, initialFiles, review) }));
+  const readWork = snapshot ? path => snapshot.files.get(path) : path => read(workDir, path);
+  const checkResults = (caseRec.checks ?? []).map(check => ({ ...check, pass: probe(check, readWork, initialFiles, review) }));
 
   let routeMatch;
   if (caseRec.route_expected !== undefined) {
@@ -640,6 +646,20 @@ function computeTreeDigest(dir) {
   return hash.digest('hex');
 }
 
+function readOutput(runDir) {
+  assertRealDir(runDir);
+  const workDir = join(runDir, 'work');
+  assertRealDir(workDir);
+  const files = walkRegularFiles(workDir);
+  const path = ['response.md', 'response.txt'].map(name => join(runDir, name)).find(existsSync);
+  const response = path ? readExactFile(path) : null;
+  const digest = sha256(JSON.stringify([
+    response === null ? null : sha256(response),
+    [...files].map(([name, bytes]) => [name, sha256(bytes)]),
+  ]));
+  return { files, response, digest };
+}
+
 function buildLeakageNeedles(expRoot, manifest) {
   const needles = new Set();
   const add = value => { if (text(value)) needles.add(value); };
@@ -680,6 +700,7 @@ export function blindPack(experimentDir, reviewDir) {
   writeFileSync(join(outDir, 'rubric.json'), JSON.stringify({ cases: rubricCases }, null, 2));
 
   const blindMap = {};
+  const outputDigests = {};
   const itemIds = [];
   shuffledRuns.forEach((runId, idx) => {
     const blindId = 'item-' + String(idx + 1).padStart(padWidth, '0');
@@ -694,15 +715,11 @@ export function blindPack(experimentDir, reviewDir) {
 
     writeFileSync(join(itemOut, 'prompt.txt'), caseRec.prompt);
 
-    const responseMd = join(runDir, 'response.md');
-    const responseTxt = join(runDir, 'response.txt');
-    if (existsSync(responseMd)) writeFileSync(join(itemOut, 'response.md'), readExactFile(responseMd), { flag: 'wx' });
-    else if (existsSync(responseTxt)) writeFileSync(join(itemOut, 'response.md'), readExactFile(responseTxt), { flag: 'wx' });
-
-    const workDir = join(runDir, 'work');
-    assertRealDir(workDir);
+    const snapshot = readOutput(runDir);
+    const { files: currentFiles, response, digest } = snapshot;
+    outputDigests[blindId] = digest;
+    if (response !== null) writeFileSync(join(itemOut, 'response.md'), response, { flag: 'wx' });
     const initialFiles = loadInitialWorkFiles(root, runRec.initial_work);
-    const currentFiles = walkRegularFiles(workDir);
     const added = [];
     const modified = [];
     const deleted = [];
@@ -729,7 +746,7 @@ export function blindPack(experimentDir, reviewDir) {
     }
     writeFileSync(join(itemOut, 'work-diff.json'), JSON.stringify({ added, modified, deleted }, null, 2));
 
-    const objective = scoreRun(root, runId, {}).results.filter(row => fileChecks.includes(row.type));
+    const objective = scorePrepared(root, manifest, runId, {}, snapshot).results.filter(row => fileChecks.includes(row.type));
     writeFileSync(join(itemOut, 'objective-checks.json'), JSON.stringify({ blind_id: blindId, case_id: caseRec.id, checks: objective }, null, 2));
 
     const template = {
@@ -770,6 +787,7 @@ export function blindPack(experimentDir, reviewDir) {
     blindable: leakageWarnings.length === 0,
     leakageWarnings,
     map: blindMap,
+    outputDigests,
   };
   writeFileSync(blindMapPath, JSON.stringify(blindMapDoc, null, 2), { flag: 'wx' });
 
@@ -833,6 +851,7 @@ export function unblind(experimentDir, lockedReviews) {
 
     const runId = blindMap.map[entry.blind_id];
     const runRec = manifest.runs[runId];
+    requireThat(entry.case_id === undefined || entry.case_id === runRec.case_id, 'Wrong case_id for ' + entry.blind_id);
     const vStat = variantStats.get(runRec.variant_id);
     const cBucket = byCase[runRec.case_id].variants[runRec.variant_id];
 
@@ -846,7 +865,11 @@ export function unblind(experimentDir, lockedReviews) {
       continue;
     }
 
-    const res = scoreRun(root, runId, entry);
+    // Do not combine locked judgments with newer outputs from the live work directory.
+    const snapshot = readOutput(join(root, 'runs', runId));
+    requireThat(blindMap.outputDigests?.[entry.blind_id] === snapshot.digest,
+      'Run output changed or snapshot missing since blind-pack: ' + entry.blind_id);
+    const res = scorePrepared(root, manifest, runId, entry, snapshot);
     scoredCount += 1;
     vStat.scored += 1;
     vStat[res.status] += 1;
@@ -887,7 +910,9 @@ export function unblind(experimentDir, lockedReviews) {
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// An installation link can give argv and the module URL different spellings.
+const entry = process.argv[1];
+if (entry && existsSync(entry) && realpathSync.native(entry) === realpathSync.native(fileURLToPath(import.meta.url))) {
   const args = process.argv.slice(2);
   const [command] = args;
   try {

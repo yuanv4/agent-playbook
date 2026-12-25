@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 function requireThat(ok, message) {
@@ -40,7 +39,9 @@ export function compare({ tasks, disqualified, blinded }) {
   return { medians, means, selected, regressions, status: !selected || regressions.length ? 'blocked' : 'eligible' };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// An installation link can give argv and the module URL different spellings.
+const entry = process.argv[1];
+if (entry && existsSync(entry) && realpathSync.native(entry) === realpathSync.native(fileURLToPath(import.meta.url))) {
   try {
     requireThat(process.argv.length === 3, 'Usage: select.mjs SCORES.json');
     const result = compare(JSON.parse(readFileSync(process.argv[2], 'utf8')));

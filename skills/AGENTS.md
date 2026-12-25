@@ -1,30 +1,31 @@
 # Agent Skills（`skills/` 规范与索引）
 
-所有模式、原子技能与原则统一置于 `skills/<name>/`，由 `scripts/skill-discovery.mjs` 发现并打包进插件。本文件仅作源码仓库指令与索引，不随发布包输出。
+工程模式、原子技能与原则统一置于 `skills/<name>/`，由 `scripts/skill-discovery.mjs` 发现并打包进插件。本文件仅作源码仓库指令与索引，不随发布包输出。
+
+[2.1 上游对照](../docs/skill-baselines.md)记录原版、无技能、改编版和交付版的得分与取舍。[2.0 评测](../docs/skills-evaluation.md)记录工作流合并、每本剧本和各技能的初测。
 
 ## 维护护栏
 
 - **单目录自包含**：相对链接不逃出技能目录；同级技能仅在模式 `SKILL.md` 以纯文本写 `../<name>/SKILL.md` 并在缺失时安全降级。
-- **索引与触发**：增删改名同步更新下方索引（`scripts/check-repo.mjs` 双向校验）与 `tests/fixtures/bundled-skills.mjs`；手动技能（`disable-model-invocation: true`）须提交 `agents/openai.yaml`（`allow_implicit_invocation: false`），`description <= 500` 字符；评测放 `evals/`（构建自动剔除）。
+- **索引与触发**：增删改名同步更新下方索引（`scripts/check-repo.mjs` 双向校验）与 `tests/fixtures/bundled-skills.mjs`；手动技能（`disable-model-invocation: true`）须提交 `agents/openai.yaml`（`allow_implicit_invocation: false`），`description <= 500` 字符；单技能评测放 `evals/`（构建自动剔除）。跨版本对照使用[独立题库](../tests/fixtures/skill-baselines/cases.json)。
 
-## 技能索引（26 项）
+## 技能索引（25 项）
 
-### 工作流模式（2 项，手动）
+### 工作流模式（1 项，手动）
 
 | 技能 | 说明 |
 | --- | --- |
-| [`altair-mode`](altair-mode/SKILL.md) | 跨宿主通用工程总模式（8 本剧本、9 字段检查点与 `worker.md`） |
-| [`ue427`](ue427/SKILL.md) | UE4.27 领域模式（4 本剧本、项目覆写护栏、16 个按风险拆分 MCP 工具） |
+| [`altair-mode`](altair-mode/SKILL.md) | 入口列 8 本通用剧本。涉及 UE4.27 时先读领域规则，按需选择 4 本专项剧本之一或沿用通用交付目标。见 [UE 安全与项目覆写](altair-mode/procedures/ue427.md) |
 
 #### 项目覆写
 
-业务仓在 `<project-root>/.agents/playbooks/ue427/` 放置可选 `project.yaml` 与补丁，在 `skills/ue427/` 下运行 `node scripts/check-playbooks.mjs <project-root> --show`（其他目录加 `--skill-dir <目录>`）。`project.yaml` 仅允许白名单标量/简单列表键，不支持别名、标签、命令替换或空值。补丁通过 `extends` 继承内置剧本，同锚点按文件名与文内顺序合并；仅非保护步骤 `context` 允许一次 `## Replace: context`，受保护步骤只可 `Before`/`After` 补充或收紧且正文不得削弱安全边界；漂移、冲突或条件不明即停报错。
+业务仓仍使用 `.agents/playbooks/ue427/`。从 `skills/altair-mode/` 运行 `node scripts/check-playbooks.mjs <project-root> --show`。仅 `ue427.*` 四本剧本接受覆写，只有 `context` 可替换一次。对照[覆写规则](altair-mode/procedures/ue427.md)检查条件和实际语义，校验通过不授予权限。
 
 ### 原子技能（16 项）
 
 | 技能 | 调用 | 说明 |
 | --- | --- | --- |
-| [`benchmark-checklist`](benchmark-checklist/SKILL.md) | 手动 | 性能数据 6 维核查 |
+| [`benchmark-checklist`](benchmark-checklist/SKILL.md) | 手动 | 性能数据 7 项核查 |
 | [`blast-radius`](blast-radius/SKILL.md) | 手动 | 跨 diff 影响面与实测安全核查 |
 | [`codebase-design`](codebase-design/SKILL.md) | 自动 | 深模块、接缝与架构成形 |
 | [`diagnosing-bugs`](diagnosing-bugs/SKILL.md) | 自动 | 复杂缺陷与性能回退 6 阶段排查 |
@@ -43,17 +44,17 @@
 
 ### 按需工程原则（8 项，全部手动）
 
-| 技能 | 整合来源 |
+| 技能 | 2.1 取舍 |
 | --- | --- |
-| [`principle-boundary-discipline`](principle-boundary-discipline/SKILL.md) | `boundary-discipline` + `type-system-discipline` |
-| [`principle-build-the-lever`](principle-build-the-lever/SKILL.md) | `build-the-lever` + `encode-lessons-in-structure` |
-| [`principle-fix-root-causes`](principle-fix-root-causes/SKILL.md) | `fix-root-causes` + `attack-the-premise` |
-| [`principle-make-operations-idempotent`](principle-make-operations-idempotent/SKILL.md) | `make-operations-idempotent` + `separate-before-serializing-shared-state`（排除 UE 不明结果重放） |
-| [`principle-minimize-reader-load`](principle-minimize-reader-load/SKILL.md) | `minimize-reader-load` + `laziness-protocol` + `subtract-before-you-add` |
-| [`principle-model-the-domain`](principle-model-the-domain/SKILL.md) | `model-the-domain` + `foundational-thinking` + `redesign-from-first-principles` |
-| [`principle-prove-it-works`](principle-prove-it-works/SKILL.md) | `prove-it-works` + `test-behavior-not-implementation` + `explain-the-number` |
-| [`principle-sequence-verifiable-units`](principle-sequence-verifiable-units/SKILL.md) | `sequence-verifiable-units` + `migrate-callers-then-delete-legacy-apis` + `outcome-oriented-execution` |
+| [`principle-boundary-discipline`](principle-boundary-discipline/SKILL.md) | 主来源原文。信任边界验证与纯函数 |
+| [`principle-build-the-lever`](principle-build-the-lever/SKILL.md) | 恢复可复跑的交付要求，复用已有验证，保留只读边界 |
+| [`principle-fix-root-causes`](principle-fix-root-causes/SKILL.md) | 原文增加重复失败时的证伪和用户结果复验 |
+| [`principle-make-operations-idempotent`](principle-make-operations-idempotent/SKILL.md) | 加入并发发布和未知结果阻塞，按需读取 [UE 恢复](principle-make-operations-idempotent/references/ue427.md) |
+| [`principle-minimize-reader-load`](principle-minimize-reader-load/SKILL.md) | 收紧可删除的转发层范围，保留外部契约 |
+| [`principle-model-the-domain`](principle-model-the-domain/SKILL.md) | 主来源原文。状态建模与避免过度抽象 |
+| [`principle-prove-it-works`](principle-prove-it-works/SKILL.md) | 补行为验证、端到端测量和提交授权 |
+| [`principle-sequence-verifiable-units`](principle-sequence-verifiable-units/SKILL.md) | 补对外契约退役、责任方确认和回滚 |
 
 ## 上游归宿摘要
 
-完整 58 项来源署名见 `config/plugin/THIRD-PARTY-LICENSES.txt`，已退役旧名（含 `ops-compose`）由 `tests/fixtures/bundled-skills.mjs` 机械防回流。
+[许可与署名](../config/plugin/THIRD-PARTY-LICENSES.txt)随插件分发。[来源清单](../tests/fixtures/skill-baselines/sources.json)固定对照版本、各目标的直接来源及可选依赖。已退役旧名由 `tests/fixtures/bundled-skills.mjs` 检查。

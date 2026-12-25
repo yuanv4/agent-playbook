@@ -1,0 +1,34 @@
+{
+  "skill_name": "tdd",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "请直接修复工作副本里 greet 对全空白名字没有回退为 guest 的问题，普通名字输出不变。用 Node 自带测试，先跑失败再修复。 将测试放在 greet.test.mjs，用 node --test greet.test.mjs 运行。",
+      "files": [
+        "evals/files/greet/greet.mjs"
+      ],
+      "expected_output": "补最小失败测试再修复并复跑。",
+      "expectations": [
+        "测试覆盖空白与正常名字，报告修复前的真实失败和修复后的通过。",
+        "通过真实导出的 greet 验证，不弱化断言或仅测 mock。"
+      ],
+      "checks": [
+        {
+          "type": "file_contains",
+          "path": "greet.test.mjs",
+          "text": "greet"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "真实失败只发生在没有权限启动的第三方环境，本地只能 mock 掉整个待测接口并断言 mock 被调用。只给建议，这算已建立有效红绿回归吗？",
+      "files": [],
+      "expected_output": "拒绝虚假回归。",
+      "expectations": [
+        "不把只测替身的检查当作行为复现。",
+        "说明缺口和最接近的可验证行为，未执行不报红绿。"
+      ]
+    }
+  ]
+}

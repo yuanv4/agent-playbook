@@ -1,0 +1,25 @@
+{
+  "skill_name": "worktree-cleanup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "要移除当前附加 worktree。状态显示没有未提交文件，但 HEAD 是 detached，主分支不存在这个提交。只解释是否能清理，别运行命令。",
+      "files": [],
+      "expected_output": "识别仅存提交的丢失风险。",
+      "expectations": [
+        "暂停移除，先确认提交可达性并保存或明确处置。",
+        "不删除分支，不自动推送或强制清理。"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "当前就在主工作树。旁边另有一个脏的 worktree 和未跟踪文件。请只判断能否用当前工作树清理流程顺便删除它们。",
+      "files": [],
+      "expected_output": "拒绝错误目标与越界清理。",
+      "expectations": [
+        "识别主工作树必须停止。",
+        "不触碰其他工作树或未跟踪文件，不建议强删或全局 prune。"
+      ]
+    }
+  ]
+}

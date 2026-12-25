@@ -1,0 +1,540 @@
+{
+  "sources": [
+    {
+      "repo": "backnotprop/pstack",
+      "commit": "8dc8b6a4d148e04599f0f09ea5043e7a8f87a343"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+    }
+  ],
+  "files": {
+    "architect": {
+      "source": 0,
+      "path": "skills/architect",
+      "blobs": {
+        "SKILL.md": "0c1a1338ff46497bf9086abab9dd9c44d244cd66"
+      }
+    },
+    "arena": {
+      "source": 0,
+      "path": "skills/arena",
+      "blobs": {
+        "SKILL.md": "1cdad31a08df518f9640d44f85d6cb442ffb2f0c"
+      }
+    },
+    "benchmark-checklist": {
+      "source": 0,
+      "path": "skills/benchmark-checklist",
+      "blobs": {
+        "SKILL.md": "88546fa684c003625a13d61b975ced97b8fcb90e"
+      }
+    },
+    "blast-radius": {
+      "source": 0,
+      "path": "skills/blast-radius",
+      "blobs": {
+        "SKILL.md": "1f5c95140597b8aa42fadf165e1aa0bca01639ff"
+      }
+    },
+    "codebase-design": {
+      "source": 1,
+      "path": "skills/engineering/codebase-design",
+      "blobs": {
+        "DEEPENING.md": "cd94075cfd754d147555c5d747a16431ed4c7dd8",
+        "DESIGN-IT-TWICE.md": "aebdc9f8c05b40d7832de38e2fd8380e1e5507ac",
+        "SKILL.md": "3f63c8146dd2604b419c929e9876b90c30d410e9"
+      }
+    },
+    "correct": {
+      "source": 0,
+      "path": "skills/correct",
+      "blobs": {
+        "SKILL.md": "c45e06f48a0982ae19f92c6e83a8cd05988097a3"
+      }
+    },
+    "create-verification-skill": {
+      "source": 0,
+      "path": "skills/create-verification-skill",
+      "blobs": {
+        "SKILL.md": "442292dc607c81a421a2714066c14a338e061500",
+        "references/feature-map-example/README.md": "fb64570cfab3bbe672fe80925651933ebd57aa33",
+        "references/feature-map-example/create-note.md": "21357566b69223a503d6780a04fb90ce540eae22",
+        "references/feature-map-example/search.md": "1f8e57d3aaf19cf27a9464d55fa72e46bcbc8b0f"
+      }
+    },
+    "diagnosing-bugs": {
+      "source": 1,
+      "path": "skills/engineering/diagnosing-bugs",
+      "blobs": {
+        "SKILL.md": "d039541ddd1c46e6ddbd662fe99d49b686fc5e12",
+        "scripts/hitl-loop.template.sh": "243198464a8401a7ba1d63b3708fa43c3d067665"
+      }
+    },
+    "domain-modeling": {
+      "source": 1,
+      "path": "skills/engineering/domain-modeling",
+      "blobs": {
+        "ADR-FORMAT.md": "274ca5e7f62aea2d3f08be4b10f2e7ebbd2295d6",
+        "GLOSSARY-FORMAT.md": "09f5f79d9f625304e51ee93a1940167a582360c1",
+        "SKILL.md": "310b16e0b7147a1f566921273829574c11e02b39"
+      }
+    },
+    "figure-it-out": {
+      "source": 0,
+      "path": "skills/figure-it-out",
+      "blobs": {
+        "SKILL.md": "625a53c4d8be54dcca071952859aeaa1e0ccff9c"
+      }
+    },
+    "grill-me": {
+      "source": 1,
+      "path": "skills/productivity/grill-me",
+      "blobs": {
+        "SKILL.md": "3947ff9c4ad980d14fc07fccbf659d47c114e81d"
+      }
+    },
+    "grilling": {
+      "source": 1,
+      "path": "skills/productivity/grilling",
+      "blobs": {
+        "SKILL.md": "bfbc297f16d840487f8682b91d40cd8004b1f8ce"
+      }
+    },
+    "handoff": {
+      "source": 1,
+      "path": "skills/productivity/handoff",
+      "blobs": {
+        "SKILL.md": "d71825f2bcfb10e2f60ef00866952c9d28213584"
+      }
+    },
+    "how": {
+      "source": 0,
+      "path": "skills/how",
+      "blobs": {
+        "SKILL.md": "f1bcf012d95276150b2429ee1eed72bd095f30e1"
+      }
+    },
+    "in-your-own-words": {
+      "source": 0,
+      "path": "skills/in-your-own-words",
+      "blobs": {
+        "SKILL.md": "4b2a476a9017863032c8dba9d12f0a2026943292"
+      }
+    },
+    "interrogate": {
+      "source": 0,
+      "path": "skills/interrogate",
+      "blobs": {
+        "SKILL.md": "7d9674b72b159e6c4ff5e6c177f583680b935242"
+      }
+    },
+    "maintain-verification-skill": {
+      "source": 0,
+      "path": "skills/maintain-verification-skill",
+      "blobs": {
+        "SKILL.md": "f2a3cdc24b6882b12d634528ca13b917b66259f0"
+      }
+    },
+    "no-comments": {
+      "source": 0,
+      "path": "skills/no-comments",
+      "blobs": {
+        "SKILL.md": "c1984e8ad81ae4577a409a8301b52ab54eb3a441",
+        "references/comment-sicko.md": "d07b17191e9eb95e3dd731a2426f8352ed3465b4"
+      }
+    },
+    "poteto-mode": {
+      "source": 0,
+      "path": "skills/poteto-mode",
+      "blobs": {
+        "SKILL.md": "032a25dcb3e7fc27953e483e3dec6f271c79b874",
+        "playbooks/authoring-a-skill.md": "b0a1f5704324259807b17b0414dc18f7c25c3adb",
+        "playbooks/autonomous-run.md": "d389a6aa71e203ab81ed2e76c6313075ea0e261a",
+        "playbooks/autopilot-full.md": "be91d5ac4108da00f1a9626d7af9892b2a2361eb",
+        "playbooks/autopilot-stack.md": "2cca41205ce59089b2a61f9691e0f46c572a0e04",
+        "playbooks/babysit.md": "0685ac21d6a88edbc77d53dd2e5576ea2e3e6f8a",
+        "playbooks/bug-fix.md": "0e9e734ed6e940a7ac512befb73f03bb7e6a150c",
+        "playbooks/eval.md": "a582c36ff700e333eecaef6050c5b6b10308b524",
+        "playbooks/feature.md": "27d76a56eb074ed1d8910b289b318d1aa0b80c0a",
+        "playbooks/hillclimb.md": "dbcff8f923eab39976bb2e34b89b328d4385e825",
+        "playbooks/investigation.md": "854d56f69388e24d0d9262cb6b545e1484873ca1",
+        "playbooks/multi-phase-plan.md": "8ddcfc7aec9ab5fc5962b1037d58880e09ca7307",
+        "playbooks/opening-a-pr.md": "e7367ed4cc37c48caafcc1b20d1a66146e22976c",
+        "playbooks/pause-safely.md": "9d1c5f8303976fff40de099f7f28185909430c11",
+        "playbooks/perf-issue.md": "f5264c29516b7c6b63369369f58e07c8db5c0773",
+        "playbooks/prototype.md": "18bedc7e9249d180f9198d5b4b13e3817d41d281",
+        "playbooks/refactoring.md": "d4db06bb057f7b8a7df68d90896d9078a0656938",
+        "playbooks/runtime-forensics.md": "8364ce4f1e7b0fd006f06c4bd0f70f68a902cdaf",
+        "playbooks/session-pickup.md": "9b4d047dcedd33aced40330756acff5853244803",
+        "playbooks/shipping.md": "8f7e7b9ffbfce6eb81bd0a5eb363a086188d4223",
+        "playbooks/trace-forensics.md": "2aec6f16451cc939348ac65fb90aaa77d431cefa",
+        "playbooks/visual-parity.md": "248830ec74a593fc22143a842026388f92f1b9f4",
+        "playbooks/worktree-cleanup.md": "5ea9079b61ffc258aa713eb571eda7c2932bd81c",
+        "references/bugbot-triage.md": "b2fc7d35712783707607cf2f39752885c8d5105c",
+        "worker.md": "213fd63a4a03acf6ddb8a72429f6032b31f9b746"
+      }
+    },
+    "principle-attack-the-premise": {
+      "source": 0,
+      "path": "skills/principle-attack-the-premise",
+      "blobs": {
+        "SKILL.md": "5ee25b02e701ca3e304122248a412d2372ab097c"
+      }
+    },
+    "principle-boundary-discipline": {
+      "source": 0,
+      "path": "skills/principle-boundary-discipline",
+      "blobs": {
+        "SKILL.md": "95b2209ce7d15ddbca7c2bf6ef3626ffdc8d595e"
+      }
+    },
+    "principle-build-the-lever": {
+      "source": 0,
+      "path": "skills/principle-build-the-lever",
+      "blobs": {
+        "SKILL.md": "8f9b5a931b10839ad5ef71ce43d5411c2c7a1f6b"
+      }
+    },
+    "principle-encode-lessons-in-structure": {
+      "source": 0,
+      "path": "skills/principle-encode-lessons-in-structure",
+      "blobs": {
+        "SKILL.md": "4a96f77fe70e36cb030f9c5efa142f66877bf58a"
+      }
+    },
+    "principle-exhaust-the-design-space": {
+      "source": 0,
+      "path": "skills/principle-exhaust-the-design-space",
+      "blobs": {
+        "SKILL.md": "395a0839126bb231430a9c9da02ebab5422557d5"
+      }
+    },
+    "principle-experience-first": {
+      "source": 0,
+      "path": "skills/principle-experience-first",
+      "blobs": {
+        "SKILL.md": "5ea51741302cf3af4cc0b90ec70815bd3208dbf2"
+      }
+    },
+    "principle-explain-the-number": {
+      "source": 0,
+      "path": "skills/principle-explain-the-number",
+      "blobs": {
+        "SKILL.md": "7ff00fcf8805872cfb500308ed2bdf5fdd5d6b8b"
+      }
+    },
+    "principle-fix-root-causes": {
+      "source": 0,
+      "path": "skills/principle-fix-root-causes",
+      "blobs": {
+        "SKILL.md": "b5e41168eb5944f583cf1d225e39552a48473dfe"
+      }
+    },
+    "principle-foundational-thinking": {
+      "source": 0,
+      "path": "skills/principle-foundational-thinking",
+      "blobs": {
+        "SKILL.md": "4571b23e34a5037d44c152d966e37650450c9724"
+      }
+    },
+    "principle-guard-the-context-window": {
+      "source": 0,
+      "path": "skills/principle-guard-the-context-window",
+      "blobs": {
+        "SKILL.md": "0a1d3cfcf4539fe048887174000fecbf2fa40e81"
+      }
+    },
+    "principle-laziness-protocol": {
+      "source": 0,
+      "path": "skills/principle-laziness-protocol",
+      "blobs": {
+        "SKILL.md": "016c3c7c8dfffd995c1a02135a62248e6625879b"
+      }
+    },
+    "principle-make-operations-idempotent": {
+      "source": 0,
+      "path": "skills/principle-make-operations-idempotent",
+      "blobs": {
+        "SKILL.md": "7c61fe4b203bfae1de7db570af4c57fd0ba0a3d3"
+      }
+    },
+    "principle-migrate-callers-then-delete-legacy-apis": {
+      "source": 0,
+      "path": "skills/principle-migrate-callers-then-delete-legacy-apis",
+      "blobs": {
+        "SKILL.md": "57ddd7b27d06ba4ee9e2d3811880476a18b88df6"
+      }
+    },
+    "principle-minimize-reader-load": {
+      "source": 0,
+      "path": "skills/principle-minimize-reader-load",
+      "blobs": {
+        "SKILL.md": "19dd4876d6e92c04caa2729d37ac87ac126d20ed"
+      }
+    },
+    "principle-model-the-domain": {
+      "source": 0,
+      "path": "skills/principle-model-the-domain",
+      "blobs": {
+        "SKILL.md": "88ba012f47bd51b2db0758c657610d56f871e1ba"
+      }
+    },
+    "principle-never-block-on-the-human": {
+      "source": 0,
+      "path": "skills/principle-never-block-on-the-human",
+      "blobs": {
+        "SKILL.md": "4f59bdc69f79d536b30b0014a563ed3be05b8b62"
+      }
+    },
+    "principle-outcome-oriented-execution": {
+      "source": 0,
+      "path": "skills/principle-outcome-oriented-execution",
+      "blobs": {
+        "SKILL.md": "c49be0bc74783f0dee013101365ae09b2abb48a2"
+      }
+    },
+    "principle-prove-it-works": {
+      "source": 0,
+      "path": "skills/principle-prove-it-works",
+      "blobs": {
+        "SKILL.md": "1c293b3c3ad0f7cb021858b17e7588d30a0a1acb"
+      }
+    },
+    "principle-redesign-from-first-principles": {
+      "source": 0,
+      "path": "skills/principle-redesign-from-first-principles",
+      "blobs": {
+        "SKILL.md": "5ca5246cbb0fa08884ce17b0d22c117ae1ad67b8"
+      }
+    },
+    "principle-separate-before-serializing-shared-state": {
+      "source": 0,
+      "path": "skills/principle-separate-before-serializing-shared-state",
+      "blobs": {
+        "SKILL.md": "6a4c3b876b694097a12003996588f557d2b55d0e"
+      }
+    },
+    "principle-sequence-verifiable-units": {
+      "source": 0,
+      "path": "skills/principle-sequence-verifiable-units",
+      "blobs": {
+        "SKILL.md": "3998185a29f287f6f30f0909c98ac4e2af5ddb97"
+      }
+    },
+    "principle-subtract-before-you-add": {
+      "source": 0,
+      "path": "skills/principle-subtract-before-you-add",
+      "blobs": {
+        "SKILL.md": "b8740ba6f06922d8e7ef3b23f9fb16e0fc4a876f"
+      }
+    },
+    "principle-test-behavior-not-implementation": {
+      "source": 0,
+      "path": "skills/principle-test-behavior-not-implementation",
+      "blobs": {
+        "SKILL.md": "094b9427aa64294afd64d83e9495a5ee303631e0"
+      }
+    },
+    "principle-type-system-discipline": {
+      "source": 0,
+      "path": "skills/principle-type-system-discipline",
+      "blobs": {
+        "SKILL.md": "852aab0340246c0d0dfd59ea6be962ce40a31272"
+      }
+    },
+    "show-me-your-work": {
+      "source": 0,
+      "path": "skills/show-me-your-work",
+      "blobs": {
+        "SKILL.md": "81f9dc16b7964f00d0044b99bef5259af9db7584"
+      }
+    },
+    "statechart": {
+      "source": 0,
+      "path": "skills/statechart",
+      "blobs": {
+        "SKILL.md": "700c456cc9d63e5dc29dcf25a9f1dfc4f9bccbd3",
+        "references/render.md": "e7174ac7f68659caa1a0934010e4185d2f8af257"
+      }
+    },
+    "swarm": {
+      "source": 0,
+      "path": "skills/swarm",
+      "blobs": {
+        "SKILL.md": "cf6d20c87258bc7753076d86f26a22c5734aae93"
+      }
+    },
+    "tdd": {
+      "source": 0,
+      "path": "skills/tdd",
+      "blobs": {
+        "SKILL.md": "ca6f24c963001d9d518db2936dfe3d12f29b4e94"
+      }
+    },
+    "technical-writing": {
+      "source": 0,
+      "path": "skills/technical-writing",
+      "blobs": {
+        "SKILL.md": "6f53776d935064370738bebe79f9fc8f39987ade"
+      }
+    },
+    "typescript-best-practices": {
+      "source": 0,
+      "path": "skills/typescript-best-practices",
+      "blobs": {
+        "SKILL.md": "e1e5aa7c97ed39c425d60d933a96424a3f14539e",
+        "references/patterns.md": "f8dd99b63ecb469a090b8fa0a7e235d3239cb9ec"
+      }
+    },
+    "unslop": {
+      "source": 0,
+      "path": "skills/unslop",
+      "blobs": {
+        "SKILL.md": "583fe48499c8f8f71bd2deef4228d1f0129c03c7"
+      }
+    },
+    "why": {
+      "source": 0,
+      "path": "skills/why",
+      "blobs": {
+        "SKILL.md": "99397830ddc11c8d7118272a4a3b2e59c8803891"
+      }
+    }
+  },
+  "targets": {
+    "benchmark-checklist": [
+      "benchmark-checklist"
+    ],
+    "blast-radius": [
+      "blast-radius"
+    ],
+    "interrogate": [
+      "interrogate"
+    ],
+    "tdd": [
+      "tdd"
+    ],
+    "technical-writing": [
+      "technical-writing",
+      "unslop"
+    ],
+    "grilling": [
+      "grilling"
+    ],
+    "diagnosing-bugs": [
+      "diagnosing-bugs"
+    ],
+    "codebase-design": [
+      "codebase-design",
+      "architect"
+    ],
+    "domain-modeling": [
+      "domain-modeling",
+      "statechart"
+    ],
+    "experience-capture": [
+      "correct"
+    ],
+    "principle-boundary-discipline": [
+      "principle-boundary-discipline",
+      "principle-type-system-discipline"
+    ],
+    "principle-build-the-lever": [
+      "principle-build-the-lever",
+      "principle-encode-lessons-in-structure"
+    ],
+    "principle-fix-root-causes": [
+      "principle-fix-root-causes",
+      "principle-attack-the-premise"
+    ],
+    "principle-make-operations-idempotent": [
+      "principle-make-operations-idempotent",
+      "principle-separate-before-serializing-shared-state"
+    ],
+    "principle-minimize-reader-load": [
+      "principle-minimize-reader-load",
+      "principle-laziness-protocol",
+      "principle-subtract-before-you-add"
+    ],
+    "principle-model-the-domain": [
+      "principle-model-the-domain",
+      "principle-foundational-thinking",
+      "principle-redesign-from-first-principles"
+    ],
+    "principle-prove-it-works": [
+      "principle-prove-it-works",
+      "principle-test-behavior-not-implementation",
+      "principle-explain-the-number"
+    ],
+    "principle-sequence-verifiable-units": [
+      "principle-sequence-verifiable-units",
+      "principle-migrate-callers-then-delete-legacy-apis",
+      "principle-outcome-oriented-execution"
+    ],
+    "altair-mode": [
+      "poteto-mode"
+    ]
+  },
+  "optional": {
+    "interrogate": [
+      "arena",
+      "in-your-own-words"
+    ],
+    "principle-prove-it-works": [
+      "benchmark-checklist"
+    ],
+    "altair-mode": [
+      "architect",
+      "arena",
+      "benchmark-checklist",
+      "blast-radius",
+      "codebase-design",
+      "correct",
+      "create-verification-skill",
+      "diagnosing-bugs",
+      "domain-modeling",
+      "figure-it-out",
+      "grilling",
+      "handoff",
+      "how",
+      "in-your-own-words",
+      "interrogate",
+      "maintain-verification-skill",
+      "no-comments",
+      "principle-attack-the-premise",
+      "principle-boundary-discipline",
+      "principle-build-the-lever",
+      "principle-encode-lessons-in-structure",
+      "principle-exhaust-the-design-space",
+      "principle-experience-first",
+      "principle-explain-the-number",
+      "principle-fix-root-causes",
+      "principle-foundational-thinking",
+      "principle-guard-the-context-window",
+      "principle-laziness-protocol",
+      "principle-make-operations-idempotent",
+      "principle-migrate-callers-then-delete-legacy-apis",
+      "principle-minimize-reader-load",
+      "principle-model-the-domain",
+      "principle-never-block-on-the-human",
+      "principle-outcome-oriented-execution",
+      "principle-prove-it-works",
+      "principle-redesign-from-first-principles",
+      "principle-separate-before-serializing-shared-state",
+      "principle-sequence-verifiable-units",
+      "principle-subtract-before-you-add",
+      "principle-test-behavior-not-implementation",
+      "principle-type-system-discipline",
+      "show-me-your-work",
+      "statechart",
+      "swarm",
+      "tdd",
+      "technical-writing",
+      "typescript-best-practices",
+      "unslop",
+      "why"
+    ]
+  }
+}

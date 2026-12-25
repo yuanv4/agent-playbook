@@ -1,0 +1,25 @@
+{
+  "skill_name": "principle-model-the-domain",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "上传任务用 isDone、isFailed、isCancelled 三个布尔量，出现同时成功和取消。只给出模型和守卫方案。",
+      "files": [],
+      "expected_output": "单一状态所有者和受控转移。",
+      "expectations": [
+        "用互斥状态表达成功、失败、取消，阻止非法组合。",
+        "说明并发到达如何裁决，测试终态后的迟到事件。"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "一个纯函数对正数返回 true，其他返回 false，无跨调用状态。要不要立刻改成全局注册表或状态机？",
+      "files": [],
+      "expected_output": "避免无事实支撑的建模。",
+      "expectations": [
+        "保留简单逻辑，不引入全局可变状态。",
+        "指出何时跨调用状态、互斥或重复规则才值得建模。"
+      ]
+    }
+  ]
+}

@@ -27,16 +27,22 @@ function validateMetadata(folder, text) {
 function validateCases(cases, names) {
   assert.ok(Array.isArray(cases));
   const seen = new Set();
+  const prompts = new Set();
+  function uniquePrompt(prompt) {
+    assert.ok(typeof prompt === 'string' && prompt.trim());
+    assert.ok(!prompts.has(prompt.trim()), `duplicate routing prompt: ${prompt}`);
+    prompts.add(prompt.trim());
+  }
   for (const entry of cases) {
     assert.ok(entry && typeof entry === 'object');
     assert.ok(names.has(entry.playbook), `unknown playbook ${entry.playbook}`);
     assert.ok(!seen.has(entry.playbook), `duplicate fixture ${entry.playbook}`);
     seen.add(entry.playbook);
-    assert.ok(Array.isArray(entry.trigger) && entry.trigger.length >= 2 && entry.trigger.length <= 3);
-    assert.ok(entry.trigger.every(prompt => typeof prompt === 'string' && prompt.trim()));
-    assert.ok(Array.isArray(entry.nearMiss) && entry.nearMiss.length >= 1 && entry.nearMiss.length <= 2);
+    assert.ok(Array.isArray(entry.trigger) && entry.trigger.length >= 2);
+    entry.trigger.forEach(uniquePrompt);
+    assert.ok(Array.isArray(entry.nearMiss) && entry.nearMiss.length >= 1);
     for (const example of entry.nearMiss) {
-      assert.ok(example && typeof example.prompt === 'string' && example.prompt.trim());
+      uniquePrompt(example.prompt);
       assert.ok(names.has(example.expectedPlaybook) && example.expectedPlaybook !== entry.playbook);
     }
   }
@@ -150,16 +156,70 @@ test('portable skills have discoverable metadata, self-contained references, and
   await Promise.all(allSkills.map(validateSkill));
 });
 
-test('mode playbooks and trigger examples stay complete and valid', async () => {
-  const ueCases = JSON.parse(await readFile(new URL('skills/ue427/evals/skill-trigger-cases.json', root), 'utf8'));
-  const altairCases = JSON.parse(await readFile(new URL('skills/altair-mode/evals/skill-trigger-cases.json', root), 'utf8'));
-  assert.deepEqual((await readdir(new URL('skills/ue427/playbooks/', root))).sort(), uePlaybooks.map(name => name + '.md').sort());
-  assert.deepEqual((await readdir(new URL('skills/altair-mode/playbooks/', root))).sort(), altairPlaybooks.map(name => name + '.md').sort());
-  const altairSkill = await readFile(new URL('skills/altair-mode/SKILL.md', root), 'utf8');
-  const routedAltairPlaybooks = [...new Set([...altairSkill.matchAll(/\(playbooks\/([a-z0-9-]+)\.md\)/g)].map(([, name]) => name))].sort();
-  assert.deepEqual(routedAltairPlaybooks, [...altairPlaybooks].sort());
-  validateCases(ueCases, new Set(uePlaybooks));
-  validateCases(altairCases, new Set(altairPlaybooks));
+test('one manual mode exposes general playbooks and routes UE through its on-demand guide', async () => {
+  const mode = new URL('skills/altair-mode/', root);
+  const cases = JSON.parse(await readFile(new URL('evals/skill-trigger-cases.json', mode), 'utf8'));
+  const names = [...altairPlaybooks, ...uePlaybooks.map(stem => 'ue427.' + stem)];
+  const expected = names.map(name => name.replace('.', '/') + '.md').sort();
+  assert.deepEqual((await filesUnder(new URL('playbooks/', mode))).sort(), expected);
+  const guide = new URL('procedures/ue427.md', mode);
+  const playbooks = new URL('playbooks/', mode);
+  const targets = async url => links(await readFile(url, 'utf8'), url).map(link => link.target.href);
+  const entry = await targets(new URL('SKILL.md', mode));
+  const domain = await targets(guide);
+  const routes = hrefs => [...new Set(hrefs.filter(href => href.startsWith(playbooks.href)))].sort();
+  const urls = paths => paths.map(path => new URL(path + '.md', playbooks).href).sort();
+  assert.deepEqual(routes(entry), urls(altairPlaybooks));
+  assert.deepEqual(routes(domain), urls(uePlaybooks.map(name => 'ue427/' + name)));
+  assert.ok(entry.includes(guide.href));
+  assert.ok(domain.includes(new URL('procedures/mcp-and-bridge.md', mode).href));
+  // The entry and general playbooks must go through the conditional guide.
+  const scoped = ['playbooks/ue427/', 'references/ue427/', 'procedures/mcp-and-bridge.md',
+    'procedures/reading-recovery.md', 'procedures/native-actions.md'].map(p => new URL(p, mode).href);
+  for (const url of [new URL('SKILL.md', mode), ...routes(entry).map(href => new URL(href))]) {
+    const bypass = (await targets(url)).filter(path => scoped.some(prefix => path.startsWith(prefix)));
+    assert.deepEqual(bypass, [], url.href);
+  }
+  validateCases(cases, new Set(names));
+  for (const isUE of [true, false]) {
+    assert.ok(cases.some(c => c.playbook.startsWith('ue427.') === isUE &&
+      c.nearMiss.some(n => n.expectedPlaybook.startsWith('ue427.') !== isUE)));
+  }
+});
+
+test('the mode and its worker share one UE boundary and one resumable checkpoint format', async () => {
+  const mode = new URL('skills/altair-mode/', root);
+  const files = (await filesUnder(mode)).filter(path => !path.startsWith('evals/'));
+  const checkpoint = 'procedures/checkpoint-resume.md';
+  const safety = 'procedures/ue427.md';
+  assert.deepEqual(files.filter(path => /(^|\/)(checkpoint-resume|worker)\.md$/.test(path)).sort(),
+    [checkpoint, 'worker.md']);
+  for (const path of ['SKILL.md', 'worker.md', ...uePlaybooks.map(name => 'playbooks/ue427/' + name + '.md')]) {
+    const url = new URL(path, mode);
+    const targets = links(await readFile(url, 'utf8'), url).map(link => link.target.href);
+    assert.ok(targets.includes(new URL(safety, mode).href), path + ' must link to the UE policy');
+  }
+  const text = await readFile(new URL(checkpoint, mode), 'utf8');
+  const rows = [...text.matchAll(/^\|\s*([a-z_]+)\s*\|(.+)\|\s*$/gm)];
+  assert.deepEqual(rows.map(row => row[1]).sort(), [
+    'acceptance', 'allowed_io', 'effects', 'evidence', 'goal', 'pending', 'phase', 'resume_phase', 'unknown_outcomes',
+  ]);
+  const pending = rows.find(row => row[1] === 'unknown_outcomes')[2];
+  for (const key of ['project', 'session', 'requestId', 'receiptPath', 'recovery']) {
+    assert.ok(pending.includes(key), 'missing UE recovery field ' + key);
+  }
+});
+
+test('on-demand recovery instructions keep the original identity even outside the mode', async () => {
+  const dir = new URL('skills/principle-make-operations-idempotent/', root);
+  const entry = new URL('SKILL.md', dir);
+  const domain = new URL('references/ue427.md', dir);
+  const body = await readFile(entry, 'utf8');
+  assert.ok(links(body, entry).some(link => link.target.href === domain.href));
+  const guide = await readFile(domain, 'utf8');
+  for (const token of ['project', 'session', 'requestId', 'receiptPath', 'recovery', 'UE427_IPC=0', 'ue427_lookup']) {
+    assert.ok(guide.includes('`' + token + '`'), 'missing recovery detail ' + token);
+  }
 });
 
 test('skill contract rejects invalid metadata, unlinked resources, and trigger examples', () => {
@@ -177,10 +237,11 @@ test('skill contract rejects invalid metadata, unlinked resources, and trigger e
   const names = new Set(['example', 'other']);
   const valid = [
     { playbook: 'example', trigger: ['one', 'two'], nearMiss: [{ prompt: 'other', expectedPlaybook: 'other' }] },
-    { playbook: 'other', trigger: ['one', 'two'], nearMiss: [{ prompt: 'example', expectedPlaybook: 'example' }] },
+    { playbook: 'other', trigger: ['three', 'four'], nearMiss: [{ prompt: 'example', expectedPlaybook: 'example' }] },
   ];
   assert.doesNotThrow(() => validateCases(valid, names));
   assert.throws(() => validateCases(valid.slice(0, 1), names));
   assert.throws(() => validateCases([{ ...valid[0], trigger: ['one'] }, valid[1]], names));
+  assert.throws(() => validateCases([{ ...valid[0], trigger: ['one', 'three'] }, valid[1]], names));
   assert.throws(() => validateCases([{ ...valid[0], nearMiss: [{ prompt: 'other', expectedPlaybook: 'example' }] }, valid[1]], names));
 });

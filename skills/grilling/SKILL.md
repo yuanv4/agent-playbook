@@ -1,36 +1,30 @@
 ---
 name: grilling
-description: 针对尚未拍板的开放设计或产品决策，通过分轮设计树追问来压测方案。仅用于存在真实未决分支的场景；已确认决策、小型机械任务或可直接查证的环境事实不要追问。
+description: Ask focused questions to resolve open product or design decisions. Skip settled choices, delegated implementation details and facts you can look up.
 ---
 
-# Grilling
+Identify choices that need the user’s judgment. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
-逐轮追问开放决策，直到设计树前沿清空、与用户达成共同理解后再动手。
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Group independent, consequential questions in a round that fits the user’s request: number each question and give your recommended answer. Then wait for the user's answers before the next round.
 
-## 适用边界
+An optional format for a round
 
-- **仅限开放决策**：目标架构、产品取舍或关键边界确实未定时使用。
-- **跳过追问**：用户已拍板的设计原则、小型确定性改动、或能通过读代码/跑命令查清的事实，不要再反问用户。
+```
+❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-## 执行方式
+➡️ <your recommended answer>
 
-把设计问题视作一棵**设计树**（每个决策展开出依赖它的后续决策），按**轮次**推进：
+---
 
-1. **先自查事实**：凡是文件系统、git 状态、代码实现或工具能查到的事实，自己查清（必要时派只读子代理），绝不把事实查询甩给用户。
-2. **一次提出整个前沿**：找出所有前置条件已确定、无需靠猜测即可回答的问题，编号列出并给出你的推荐答案：
+❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-   ```markdown
-   ❓ **Q1** - **<决策标题>**: <问题描述与可选方案>
+➡️ <your recommended answer>
+```
 
-   ➡️ <推荐答案>
+Explain the consequences of each choice and why you recommend one. Let the user accept the recommendation easily. Silence never grants permission.
 
-   ---
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
-   ❓ **Q2** - **<决策标题>**: <问题描述与可选方案>
+Look up facts yourself using the available project files and tools. Delegate only when authorized. Do not ask the user to look up something you can verify.
 
-   ➡️ <推荐答案>
-   ```
-
-3. **表述可一键接受**：尽量让用户回复 “是 / 按推荐” 即可接受你的默认推荐。
-4. **重算前沿**：收到答复后更新设计树，只在新解锁的分支继续下一轮提问。
-5. **收口条件**：所有真实决策分支均已对齐且关键事实已核实，确认共同理解后再进入实施。
+Stop once the decisions that affect the requested outcome are settled. Continue authorized work that does not depend on an answer. Respect discussion-only requests.

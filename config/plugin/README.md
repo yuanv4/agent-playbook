@@ -21,8 +21,10 @@
 
 ## 内容与入口
 
-- 手动工作流入口：`/altair-mode`（通用工程总模式）与 `/ue427`（UE4.27 领域快捷模式）。
-- 精炼技能与按需原则：位于 `plugins/altair-mode/skills/`。
+- 统一手动入口 `/altair-mode` 覆盖通用工程和 UE4.27。例子包括 `/altair-mode 只读调查这个模块`、`/altair-mode 分析 UE4.27 Android Shipping 的首错`。
+- **从 1.x 升级**。把旧命令 `/ue427 <任务>` 改为 `/altair-mode UE4.27 <任务>`。校验器移至 `plugins/altair-mode/skills/altair-mode/scripts/check-playbooks.mjs`。无需更改项目的 `.agents/playbooks/ue427/`、`extends: ue427.*`、MCP 服务 `ue427` 或宿主审批配置。
+- **2.1 的按需加载**。入口只列 8 本通用剧本。涉及 UE4.27 时，先读 `procedures/ue427.md`，再选与当前交付物匹配的一本剧本。4 本专项剧本随插件提供。MCP 服务的注册和连接设置保持原样。
+- `plugins/altair-mode/skills/` 同时包含上游英文原文、适配版和中文工作流。可用中文提出任务，手动技能与自动技能的调用方式保持不变。
 - UE4.27 本地 stdio MCP 服务：位于 `plugins/altair-mode/tools/ue427/bin/server.mjs`（零 `node_modules` 依赖）。
 
 ## 安全与环境变量

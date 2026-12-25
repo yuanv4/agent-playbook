@@ -1,5 +1,5 @@
 // Independent of runtime discovery so a missing, extra, or misconfigured skill fails verification.
-export const modeSkills = ['altair-mode', 'ue427'];
+export const modeSkills = ['altair-mode'];
 export const uePlaybooks = ['build-package', 'develop', 'diagnose', 'system-change'];
 export const altairPlaybooks = ['design', 'diagnose', 'feature', 'investigation', 'multi-phase', 'refactor', 'review', 'verification'];
 export const atomicSkills = [
@@ -38,7 +38,6 @@ export const manualSkills = [
   ...principleSkills,
   'tdd',
   'technical-writing',
-  'ue427',
   'worktree-cleanup',
 ].sort();
 export const retiredSkillNames = [
@@ -59,6 +58,7 @@ export const retiredSkillNames = [
   'statechart',
   'swarm',
   'typescript-best-practices',
+  'ue427',
   'unslop',
   'why',
 ];

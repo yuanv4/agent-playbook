@@ -1,6 +1,6 @@
 # UE4.27 按需检查
 
-先核对当前工作树的引擎关联和 `Engine/Build/Build.version`。以下路径相对于目标引擎根目录。从 [UE4.27 入口](../../../skills/ue427/SKILL.md) 选择 [develop](../../../skills/ue427/playbooks/develop.md)、[system-change](../../../skills/ue427/playbooks/system-change.md)、[diagnose](../../../skills/ue427/playbooks/diagnose.md)、[build-package](../../../skills/ue427/playbooks/build-package.md)。
+先核对当前工作树的引擎关联和 `Engine/Build/Build.version`。以下路径相对于目标引擎根目录。从 [Altair 工程模式](../../../skills/altair-mode/SKILL.md) 选择 [develop](../../../skills/altair-mode/playbooks/ue427/develop.md)、[system-change](../../../skills/altair-mode/playbooks/ue427/system-change.md)、[diagnose](../../../skills/altair-mode/playbooks/ue427/diagnose.md)、[build-package](../../../skills/altair-mode/playbooks/ue427/build-package.md)。
 
 ## 反射与对象寿命
 

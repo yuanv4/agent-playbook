@@ -1,53 +1,138 @@
 ---
 name: diagnosing-bugs
-description: 复杂缺陷与性能回退的结构化排查循环。当用户说“排查/调试这个”或报告报错、失败、卡顿、异常行为时使用。
+description: Diagnose complex, intermittent or reproducible bugs and performance regressions. Respect read-only reviews, planning requests and evidence-only analysis.
 ---
 
 # Diagnosing Bugs
 
-先建可复现反馈环，再排因、修复与清理。只有明确说明原因时才跳过某阶段。
+For complex defects, reproduce the user-visible behavior before fixing it. Respect the authorized scope at every phase. For investigation only, stop at evidence and next steps.
 
-## 脱敏红线
+When exploring the codebase, read `GLOSSARY.md` (if it exists) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
 
-展示命令、输出与抓取证据前，把密钥、令牌、口令与认证头统一替换为 `<REDACTED>`。循环尽量通过环境变量引用凭据。
+## Redact
 
-## 阶段 1：构建紧反馈环（核心）
+This skill has you show commands, outputs and captured artifacts. **Redact every secret first**: write `<REDACTED>` in its place. Build loops against env vars, so the credential stays in the environment rather than in what you show. Captured artifacts carry auth headers: quote only the lines that carry the signal.
 
-没有能精准变红的命令，就绝不跳进猜原因阶段。按以下优先级构造反馈环：
+If the redacted output is not enough to diagnose the bug, say so and ask the user.
 
-1. 最小失败测试（单测 / 集成 / e2e）
-2. CLI / HTTP 请求脚本对比预期快照
-3. 无头浏览器脚本断言 DOM / 控制台 / 网络
-4. 重放已捕获的请求/事件日志
-5. 最小隔离夹具（单服务 + mock 依赖）
-6. 属性/模糊循环（针对偶发错误放大复现率）
-7. `git bisect run` 自动二分定位引入提交
-8. 新旧版本或双配置差分对照
+## Phase 1: Build a feedback loop
 
-**收紧反馈环**：压快耗时（秒级而非分钟级）、断言用户观察到的确切症状、固定时间/随机种子/隔离文件保证确定性。偶发缺陷优先把复现率拉高再排因。确实无法构造循环时立刻停下说明已尝试方式，请求缺失环境、脱敏证据或临时插桩授权。
+**This is the skill.** Everything else is mechanical. If you have a **tight** pass/fail signal for the bug (one that goes red on _this_ bug), you will find the cause; bisection, hypothesis-testing, and instrumentation all just consume it. If you don't have one, no amount of staring at code will save you.
 
-## 阶段 2：复现与最小化
+Prefer a fast, repeatable signal in an isolated environment.
 
-运行反馈环确认红灯与用户症状一致（防止修错 bug）。随后逐个删减输入、调用方、配置和步骤，直到每个保留元素都承重（去掉任一都会变绿）。
+### Ways to construct one, in roughly this order
 
-## 阶段 3：提出可证伪假设
+1. **Failing test** at whatever seam reaches the bug: unit, integration, e2e.
+2. **Curl / HTTP script** against a running dev server.
+3. **CLI invocation** with a fixture input, diffing stdout against a known-good snapshot.
+4. **Headless browser script** (Playwright / Puppeteer) that drives the UI and asserts on DOM/console/network.
+5. **Captured trace.** Exercise sanitized fixtures in isolation. Never replay a production write or a request with an unknown outcome. Preserve the original identity, check authoritative status through permitted read-only evidence, and block dependent work until confirmed.
+6. **Throwaway harness.** Spin up a minimal subset of the system (one service, mocked deps) that exercises the bug code path with a single function call.
+7. **Property / fuzz loop.** If the bug is "sometimes wrong output", run 1000 random inputs and look for the failure mode.
+8. **Bisection harness.** Compare known states in a separate, clean copy. Automate the check with `git bisect run` when practical.
+9. **Differential loop.** Run the same input through old-version vs new-version (or two configs) and diff outputs.
+10. **Manual trigger.** If a human action is unavoidable, give the exact trigger and collect only the minimal redacted observation.
 
-先列出 **3–5 个排序后的假设**，避免锚定第一个看似合理的猜想。每个假设写成可证伪预测：“若原因是 X，则改 Y 会让缺陷消失 / 改 Z 会恶化。”无法写出预测的直觉直接丢弃。
+Build the right feedback loop, and the bug is 90% fixed.
 
-## 阶段 4：单变量观测与插桩
+### Tighten the loop
 
-每次只改一个变量验证对应假设。优先用调试器/REPL，其次在关键边界打带唯一前缀（如 `[DEBUG-a4f2]`）的定向日志，禁止无差别全量打日志。
+Treat the loop as a product. Once you have _a_ loop, **tighten** it:
 
-**性能分支**：性能回退别靠打日志猜，先建立计时基准 / profiler / 查询计划，再二分定位。
+- Can I make it faster? (Cache setup, skip unrelated init, narrow the test scope.)
+- Can I make the signal sharper? (Assert on the specific symptom, not "didn't crash".)
+- Can I make it more deterministic? (Pin time, seed RNG, isolate filesystem, freeze network.)
 
-## 阶段 5：修复与回归测试
+A 30-second flaky loop is barely better than no loop; a 2-second deterministic one is tight, a debugging superpower.
 
-仅在存在正确接缝（能真实复现调用链缺陷模式）时，先写失败回归测试并亲眼看到它失败，再施最小修复并验证转绿，最后重跑阶段 1 的原始未最小化反馈环。若不存在正确接缝，本身就是需要记录的架构问题。
+### Non-deterministic bugs
 
-## 阶段 6：清理
+Measure a baseline reproduction rate. In an isolated fixture, repeat the trigger under a fixed budget, vary one timing condition and record failures over total runs. Preserve the seed or event order when possible.
 
-宣告完成前逐项核对：
-- 原始复现不再出现；
-- 回归测试通过（或已记录缺少接缝）；
-- 全局检索并清除全部 `[DEBUG-...]` 临时插桩与一次性原型；
-- 在提交或汇报中写清最终成立的根因假设。
+### When you genuinely cannot build a loop
+
+Report what you tried. Use existing logs to narrow the possibilities and identify the smallest missing observation that would distinguish them. State what remains unconfirmed. Do not claim a cause or a fix.
+
+### Completion criterion: a tight loop that goes red
+
+Phase 1 is done when the loop is **tight** and **red-capable**: you can name **one command** (a script path, a test invocation, a curl) that you have **already run at least once** (show the invocation and its output, redacted), and that is:
+
+- [ ] **Red-capable**: it drives the actual bug code path and asserts the **user's exact symptom**, so it can go red on this bug and green once fixed. Not "runs without erroring"; it must be able to _catch this specific bug_.
+- [ ] **Deterministic**: same verdict every run (flaky bugs: a pinned, high reproduction rate, per above).
+- [ ] **Fast**: seconds, not minutes.
+- [ ] **Repeatable by another person** with the stated inputs and commands.
+
+If a safe loop is unavailable, use the evidence-only path above.
+
+## Phase 2: Reproduce + minimise
+
+Run the loop. Watch it go red as the bug appears.
+
+Confirm:
+
+- [ ] The loop produces the failure mode the **user** described, not a different failure that happens to be nearby. Wrong bug = wrong fix.
+- [ ] The failure is reproducible across multiple runs (or, for non-deterministic bugs, reproducible at a high enough rate to debug against).
+- [ ] You have captured the exact symptom (error message, wrong output, slow timing) so later phases can verify the fix actually addresses it.
+
+### Minimise
+
+Once it's red, shrink the repro to the **smallest scenario that still goes red**. Cut inputs, callers, config, data, and steps **one at a time**, re-running the loop after each cut, and keep only what's load-bearing for the failure.
+
+Why bother: a minimal repro shrinks the hypothesis space in Phase 3 (fewer moving parts left to suspect) and becomes the clean regression test in Phase 5.
+
+Done when **every remaining element is load-bearing**: removing any one of them makes the loop go green.
+
+Do not proceed until you have reproduced **and** minimised.
+
+## Phase 3: Hypothesise
+
+Rank plausible competing hypotheses by evidence. Avoid anchoring on the first explanation and avoid inventing causes just to meet a quota.
+
+Each hypothesis must be **falsifiable**: state the prediction it makes.
+
+> Format: "If <X> is the cause, then <changing Y> will make the bug disappear / <changing Z> will make it worse."
+
+If you cannot state the prediction, the hypothesis is a vibe: discard or sharpen it.
+
+When uncertainty matters, share the competing predictions. Proceed with authorized checks.
+
+## Phase 4: Instrument
+
+Each probe must map to a specific prediction from Phase 3. **Change one variable at a time.**
+
+Tool preference:
+
+1. **Debugger / REPL inspection** if the env supports it. One breakpoint beats ten logs.
+2. **Targeted logs** at the boundaries that distinguish hypotheses.
+3. Never "log everything and grep".
+
+**Tag every debug log** with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at the end becomes a single grep. Untagged logs survive; tagged logs die.
+
+**Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second.
+
+## Phase 5: Fix + regression test
+
+Write the regression test **before the fix**, but only if there is a **correct seam** for it.
+
+A correct seam is one where the test exercises the **real bug pattern** as it occurs at the call site. If the only available seam is too shallow (single-caller test when the bug needs multiple callers, unit test that can't replicate the chain that triggered the bug), a regression test there gives false confidence.
+
+**If no correct seam exists, that itself is the finding.** Note it. The codebase architecture is preventing the bug from being locked down. Flag this for the next phase.
+
+If a correct seam exists:
+
+1. Turn the minimised repro into a failing test at that seam.
+2. Watch it fail. If you forced the red by mutating code or a fixture, `diff` against a pristine copy to prove the mutation landed before you trust it.
+3. Apply the fix.
+4. Watch it pass.
+5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario.
+
+## Phase 6: Cleanup
+
+Required before declaring done:
+
+- [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
+- [ ] Regression test passes (or absence of seam is documented)
+- [ ] Only the temporary instrumentation introduced during this task has been removed.
+- [ ] Only this task’s disposable prototypes have been cleaned up. Existing logs and user files are intact.
+- [ ] State the supported cause and verification in the handover or requested change description.

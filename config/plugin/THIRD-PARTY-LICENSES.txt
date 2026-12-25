@@ -1,9 +1,9 @@
-Altair Mode includes distilled and adapted workflow, skill, and principle material from the following MIT-licensed upstream repositories.
+Altair Mode includes original and adapted workflow, skill, and principle material from the following MIT-licensed upstream repositories.
 
 ========================================================================
 backnotprop/pstack @ 8dc8b6a4d148e04599f0f09ea5043e7a8f87a343
 Source: https://github.com/backnotprop/pstack
-Adaptation: Distilled and rewritten into Chinese /altair-mode (SKILL.md, worker.md, 8 playbooks, checkpoint-resume/delegation procedures, and typescript-best-practices reference), 5 manual atomic skills (benchmark-checklist, blast-radius, interrogate, tdd, technical-writing absorbing unslop), 8 on-demand principle-* skills, and selective absorption into experience-capture (correct), codebase-design (architect), and domain-modeling (statechart).
+Adaptation: The general workflow, worker, eight playbooks, checkpoint and delegation procedures, and TypeScript reference are adapted for /altair-mode. The SKILL.md files for tdd, principle-boundary-discipline and principle-model-the-domain retain the originals. The other six principles, benchmark-checklist, blast-radius, interrogate and technical-writing (including unslop) use adapted or excerpted material. Parts of correct, architect and statechart inform experience-capture, codebase-design and domain-modeling.
 License file: LICENSE
 ------------------------------------------------------------------------
 MIT License
@@ -31,7 +31,7 @@ SOFTWARE.
 ========================================================================
 mattpocock/skills @ 6634aff3416b6cd9cc6ac825ab68349096ff35eb
 Source: https://github.com/mattpocock/skills
-Adaptation: Retained and distilled into Chinese skills grilling (scoped to open decisions), codebase-design (absorbing architect), domain-modeling (absorbing statechart), and diagnosing-bugs; absorbed handoff into altair-mode/procedures/checkpoint-resume.md; retired grill-me alias.
+Adaptation: grilling, diagnosing-bugs, codebase-design and domain-modeling retain English source material with scope and portability changes. DEEPENING.md, GLOSSARY-FORMAT.md and ADR-FORMAT.md retain the originals. DESIGN-IT-TWICE.md adapts the delegation steps. The checkpoint procedure incorporates handoff.
 License file: LICENSE
 ------------------------------------------------------------------------
 MIT License

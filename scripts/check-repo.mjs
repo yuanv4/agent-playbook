@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { validateBuiltinPlaybooks } from '../skills/ue427/scripts/check-playbooks.mjs';
+import { validateBuiltinPlaybooks } from '../skills/altair-mode/scripts/check-playbooks.mjs';
 import { repoRoot as root } from './build-paths.mjs';
 import { validateRepoPluginConfig } from './plugin-config.mjs';
 import { discoverSkills, extractReadmeIndexedSkills, parseSkillMarkdown } from './skill-discovery.mjs';
@@ -24,6 +24,7 @@ function walk(dir, pred, out = []) {
 // 1. Legacy structures must stay retired.
 for (const legacyPath of [
   'workflows',
+  'skills/ue427',
   'skills/catalog.mjs',
   'skills/package.json',
   'skills/upstream-skills.json',
@@ -83,13 +84,13 @@ check(
 );
 
 try {
-  validateBuiltinPlaybooks(join(root, 'skills/ue427'));
+  validateBuiltinPlaybooks(join(root, 'skills/altair-mode'));
 } catch (error) {
   errors.push(error.message);
 }
 
 const legacySkillName = /\bue427-(mcp|bridge|develop|system-change|diagnose|build-package)\b/;
-const retiredModeRef = /\b(?:poteto-mode|grill-me)\b/;
+const retiredModeRef = /\b(?:poteto-mode|grill-me)\b|(?:^|[\s`(])\/ue427(?=$|[\s`)、，。])|\.\.\/ue427\/(?:SKILL|worker)\.md/m;
 for (const path of walk(join(root, 'skills'), () => true)) {
   const rel = relative(root, path).replaceAll('\\', '/');
   if (rel.includes('/evals/')) continue;
@@ -98,9 +99,7 @@ for (const path of walk(join(root, 'skills'), () => true)) {
     check(!/`\.\.\/[a-z0-9-]+\/SKILL\.md`/.test(source), `${rel}: playbook must not hardcode one-level ../<name>/SKILL.md sibling path`);
   }
   check(!legacySkillName.test(rel) && !legacySkillName.test(source), `${rel}: legacy UE skill name`);
-  if (/^skills\/(?:altair-mode|ue427)\//.test(rel)) {
-    check(!retiredModeRef.test(source), `${rel}: references retired skill name`);
-  }
+  check(!retiredModeRef.test(source), `${rel}: references retired skill name`);
 }
 
 for (const entry of discovered) {

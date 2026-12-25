@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { blindPack, loadSuite, prepare, preparePlan, score, scoreRun, unblind } from '../../skills/skill-eval/scripts/eval.mjs';
 import { allSkills, skillFile } from '../fixtures/bundled-skills.mjs';
+import { runNode } from '../fixtures/subprocess.mjs';
 
 function temp(t) {
   const dir = mkdtempSync(join(tmpdir(), 'skill-eval-'));
@@ -18,7 +19,28 @@ test('all shipped eval suites have unique cases and readable fixtures', () => {
     const dir = dirname(skillFile(name));
     if (existsSync(join(dir, 'evals'))) checked.push(loadSuite(dir).skill_name);
   }
-  for (const name of ['altair-mode', 'doc-gardening', 'doc-ablation', 'instruction-design', 'skill-eval', 'experience-capture', 'ue427']) assert.ok(checked.includes(name));
+  assert.deepEqual(checked, allSkills);
+});
+
+test('evaluation and selection CLIs cannot silently pass through an installation link', t => {
+  const root = temp(t);
+  const installed = join(root, 'installed');
+  const alias = join(root, 'linked');
+  mkdirSync(installed);
+  cpSync('skills/skill-eval/scripts/eval.mjs', join(installed, 'eval.mjs'));
+  cpSync('skills/doc-ablation/scripts/select.mjs', join(installed, 'select.mjs'));
+  symlinkSync(installed, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const cases = runNode([join(alias, 'eval.mjs'), 'check', 'skills/altair-mode']);
+  const scores = join(root, 'scores.json');
+  writeFileSync(scores, JSON.stringify({ blinded: true, disqualified: [], tasks: [
+    { id: 'one', critical: true, A: [10, 10, 10], B: [9, 9, 9], C: [6, 6, 6] },
+    { id: 'two', critical: false, A: [5, 5, 5], B: [9, 9, 9], C: [9, 9, 9] },
+  ] }));
+  const choice = runNode([join(alias, 'select.mjs'), scores]);
+  assert.equal(cases.status, 0, cases.stderr);
+  assert.equal(choice.status, 2, choice.stderr);
+  assert.deepEqual(JSON.parse(cases.stdout), loadSuite('skills/altair-mode').evals.map(item => item.id));
+  assert.equal(JSON.parse(choice.stdout).status, 'blocked');
 });
 
 test('preparation isolates inputs, restores nested AGENTS and never includes the answer or executes setup', t => {
@@ -92,6 +114,41 @@ test('unsafe paths and unsupported probes fail before a run is created', t => {
     assert.throws(() => prepare(dir, 4, run));
     assert.equal(existsSync(run), false);
   }
+});
+
+test('a locked review cannot award credit for a file or response changed after blind packing', t => {
+  const root = temp(t);
+  writeFileSync(join(root, 'suite.json'), JSON.stringify({
+    suite_name: 'snapshot',
+    evals: [{
+      id: 1, prompt: 'Write the result', expected_output: 'OK', expectations: ['Correct output'],
+      checks: [{ type: 'file_contains', path: 'answer.txt', text: 'OK', critical: true }],
+    }],
+  }));
+  const plan = join(root, 'plan.json');
+  writeFileSync(plan, JSON.stringify({
+    experiment_id: 'snapshot', subject: { kind: 'skill', name: 'example' },
+    suite: { path: 'suite.json' }, variants: [{ id: 'A', resources: [] }],
+  }));
+  const exp = join(root, 'exp');
+  preparePlan(plan, exp);
+  const run = join(exp, 'runs/run-001');
+  const response = join(run, 'response.md');
+  const result = join(run, 'work/answer.txt');
+  writeFileSync(response, 'Done');
+  writeFileSync(result, 'wrong');
+  const pack = blindPack(exp, join(root, 'blind'));
+  const entry = { blind_id: 'item-001', case_id: 1, judgments: [{ pass: true, evidence: 'response' }] };
+  const review = { locked: true, review_pack_sha256: pack.review_pack_sha256, reviews: [entry] };
+  assert.equal(unblind(exp, review).variants.A.criticalFailures, 1);
+  writeFileSync(result, 'OK');
+  assert.throws(() => unblind(exp, review), /changed/);
+  writeFileSync(result, 'wrong');
+  writeFileSync(response, 'edited');
+  assert.throws(() => unblind(exp, review), /changed/);
+  writeFileSync(response, 'Done');
+  entry.case_id = 9;
+  assert.throws(() => unblind(exp, review), /case_id/);
 });
 
 test('preparePlan separates suite and variant hashes, handles mounts and trigger suites', t => {

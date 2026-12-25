@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { buildPlugin } from '../../../../scripts/build-plugin.mjs';
 import { validateMarketplaceConfig, validateMcpConfig, validatePluginManifest } from '../../../../scripts/plugin-config.mjs';
 import { ue427StandaloneFiles } from '../../dev/runtime-files.mjs';
+import { allSkills } from '../../../../tests/fixtures/bundled-skills.mjs';
+import { runNode } from '../fixtures/subprocess.mjs';
 
 const ueRoot = fileURLToPath(new URL('../../', import.meta.url));
 const repoRoot = resolve(ueRoot, '../..');
@@ -34,6 +36,7 @@ test('buildPlugin outputs deterministic zero-duplication altair-mode release lay
   const res1 = buildPlugin({ outputDir: out1 });
   const res2 = buildPlugin({ outputDir: out2 });
   assert.deepEqual(res1.skills, res2.skills);
+  assert.deepEqual(res1.skills, allSkills);
   assert.equal(res1.version, res2.version);
 
   const files1 = listAllFiles(out1);
@@ -62,6 +65,9 @@ test('buildPlugin outputs deterministic zero-duplication altair-mode release lay
     'plugins/altair-mode/mcp.json',
     'plugins/altair-mode/LICENSE',
     'plugins/altair-mode/THIRD-PARTY-LICENSES.txt',
+    'plugins/altair-mode/skills/altair-mode/worker.md',
+    'plugins/altair-mode/skills/altair-mode/procedures/ue427.md',
+    'plugins/altair-mode/skills/altair-mode/scripts/check-playbooks.mjs',
     'plugins/altair-mode/tools/ue427/bin/server.mjs',
     'plugins/altair-mode/tools/ue427/bin/service.mjs',
     'plugins/altair-mode/tools/ue427/docs/mcp.md',
@@ -89,6 +95,7 @@ test('buildPlugin outputs deterministic zero-duplication altair-mode release lay
     'skills',
     'plugins/agent-playbook',
     'plugins/ue427',
+    'plugins/altair-mode/skills/ue427',
     'plugins/altair-mode/package.json',
     'plugins/altair-mode/mcp_config.json',
     'plugins/altair-mode/tools/ue427/package.json',
@@ -105,6 +112,13 @@ test('buildPlugin outputs deterministic zero-duplication altair-mode release lay
     assert.doesNotMatch(rel, /(^|\/)mcp_config\.json$/, `forbidden mcp_config.json leaked: ${rel}`);
     assert.doesNotMatch(rel, /(^|\/)(?:AGENTS|CLAUDE)\.md$/i, `unexpected agent instruction file leaked: ${rel}`);
   }
+
+  const validator = join(pluginRoot, 'skills/altair-mode/scripts/check-playbooks.mjs');
+  const result = runNode([validator, base, '--show'], { cwd: base });
+  assert.equal(result.status, 0, result.stderr);
+  const books = JSON.parse(result.stdout);
+  assert.deepEqual(Object.keys(books), ['ue427.build-package', 'ue427.develop', 'ue427.diagnose', 'ue427.system-change']);
+  assert.ok(books['ue427.develop'].some(step => step.anchor === 'verify' && step.action === 'Builtin'));
 });
 
 test('packaged plugin documentation local links resolve to files and headings', t => {

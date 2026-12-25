@@ -66,6 +66,10 @@
       {
         "prompt": "帮我检查一下最近一次提交有没有引入逻辑漏洞",
         "expectedPlaybook": "review"
+      },
+      {
+        "prompt": "UE4.27 上次 Editor 构建通过，但这次 Cook 首错未知，请看日志。",
+        "expectedPlaybook": "ue427.build-package"
       }
     ]
   },
@@ -134,6 +138,86 @@
       {
         "prompt": "先别动手实现，帮我对比两套方案的取舍",
         "expectedPlaybook": "design"
+      }
+    ]
+  },
+  {
+    "playbook": "ue427.develop",
+    "trigger": [
+      "UE4.27 项目中，帮我查一下 BP_PlayerHUD 的控件结构，给按钮加一个点击事件并用 PIE 和日志验证",
+      "UE4.27 项目中，把 DataTable DT_Weapons 的一行伤害参数改掉并在编辑器里跑一下 Automation 回归"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "UE4.27 项目中，Android Shipping 打包时报 UBT 找不到 UnrealEd 头文件",
+        "expectedPlaybook": "ue427.build-package"
+      },
+      {
+        "prompt": "UE4.27 项目中，点击 HUD 后异步回调偶发 Crash，请定位根因",
+        "expectedPlaybook": "ue427.diagnose"
+      }
+    ]
+  },
+  {
+    "playbook": "ue427.system-change",
+    "trigger": [
+      "UE4.27 项目中，把移动组件里的技能冷却权威从客户端迁移到服务端 RPC，并拆分一个独立的 Runtime 模块",
+      "UE4.27 项目中，调整多人回放的状态流与公开 UFUNCTION 签名，顺便评估对现有蓝图和网络消费者的影响"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "UE4.27 项目中，只需要微调 BP_Character 里的跳跃高度默认值并进 PIE 看看",
+        "expectedPlaybook": "ue427.develop"
+      },
+      {
+        "prompt": "只读审查 UE4.27 项目这个 RPC 改动的 diff，不要帮我迁移。",
+        "expectedPlaybook": "review"
+      },
+      {
+        "prompt": "在 UE4.27 中只想了解伤害 RPC 当初为什么挪到了服务器，给提交历史和调用链。",
+        "expectedPlaybook": "investigation"
+      },
+      {
+        "prompt": "想先权衡两种 UE4.27 网络同步设计的取舍，暂不实施迁移。",
+        "expectedPlaybook": "design"
+      }
+    ]
+  },
+  {
+    "playbook": "ue427.diagnose",
+    "trigger": [
+      "UE4.27 项目中，切关卡后偶发空指针 Crash，这里有调用栈和运行日志，请定位根因",
+      "UE4.27 项目中，核验这两份 A/B 性能 CSV 证据，确认优化是否真实降低主线程帧耗"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "UE4.27 项目中，RunUAT 打包在 Cook 阶段直接退出失败，请从日志找首个错误",
+        "expectedPlaybook": "ue427.build-package"
+      },
+      {
+        "prompt": "采样数据来自 Node 命令行，用 CSV 记录延时，查明吞吐回退原因。",
+        "expectedPlaybook": "diagnose"
+      }
+    ]
+  },
+  {
+    "playbook": "ue427.build-package",
+    "trigger": [
+      "UE4.27 项目中，Build.bat 编译 Win64 Development 失败，这是完整 UBT 日志，请定位首错并给最小复验命令",
+      "UE4.27 项目中，Android Shipping 打包在 Gradle 阶段报错，请核对 Build.cs 和环境路径"
+    ],
+    "nearMiss": [
+      {
+        "prompt": "UE4.27 项目中，包已经打出来了，但真机运行切地图后闪退，附上 Crash 日志",
+        "expectedPlaybook": "ue427.diagnose"
+      },
+      {
+        "prompt": "UE4.27 项目中，已证实 Runtime 引入 Editor 依赖，拆分所有者",
+        "expectedPlaybook": "ue427.system-change"
+      },
+      {
+        "prompt": "UE4.27 安卓包已成功，切地图之后闪退，帮我定位原因。",
+        "expectedPlaybook": "ue427.diagnose"
       }
     ]
   }

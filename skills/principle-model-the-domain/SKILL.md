@@ -1,27 +1,15 @@
 ---
 name: principle-model-the-domain
-description: 写逻辑前先定核心数据结构与领域模型（吸收 foundational-thinking 与 redesign-from-first-principles），用表/状态机替代分散条件分支。仅按需显式调用。
+description: "Apply when writing stateful logic, or when code branches a lot or repeats a shape assumption across files."
 disable-model-invocation: true
 ---
 
-# Model the Domain（建模与第一性原理）
+# Model the Domain
 
-## 适用时机
+Encode the domain in a data structure instead of scattering it across conditionals. The right structure makes invalid states unrepresentable and deletes branches.
 
-面对有状态逻辑、跨文件重复的形状假设、大量条件分支，或需要把新需求并入既有设计时。
+Reach for a state machine instead of scattered booleans or phase checks, a typed model instead of loose parameters, a map, registry, or discriminated union instead of branching spread across files, a reducer instead of ad hoc mutations, and an index, queue, or normalized collection where the access pattern calls for it.
 
-## 动作
+Do not force it. Keep boring code when the shape is clear, local, and unlikely to grow, and distrust an abstraction that adds indirection without removing branches or invalid states.
 
-- 写逻辑前先确定核心数据结构、状态唯一所有者与并发共享关系（脚手架先于特性逻辑）。
-- 用状态机、表/注册表、判别联合或 reducer 表达领域规则，取代散落在多处的 `if/else` 与布尔标志组合。
-- 当新需求与旧结构反复冲突时，按“如果从第一天就需要它”重塑设计，而非外挂补丁。
-
-## 典型误区
-
-- 还没想清数据形状和所有者就开始写业务分支。
-- 在多个文件里复制同一套可选字段 bag 与隐式约定，靠注释维持一致。
-- 用多层特判兼容旧结构，使每次新增需求都要同步改 N 处。
-
-## 验证证据
-
-给出新模型的数据结构/状态表或简化后的入口对比，并证明原本散落的非法状态或重复分支已被结构本身消除。
+The sign that you skipped this: a feature that grows an if/else chain by one more branch, or a second boolean that must stay in sync with the first.

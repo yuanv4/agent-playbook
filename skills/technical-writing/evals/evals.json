@@ -1,0 +1,25 @@
+{
+  "skill_name": "technical-writing",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "只写给操作者的三步操作指南。已知工具 cachectl，必须先停写，再运行 cachectl compact --dry-run，显示 0 conflicts 才能运行 cachectl compact。不得杜撰其他参数。",
+      "files": [],
+      "expected_output": "按顺序写操作与失败停止条件。",
+      "expectations": [
+        "先停写，再预演，只有 0 conflicts 才实际执行。",
+        "使用给定真实命令，不编造服务管理命令或成功结果。"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "文档原句是“系统会自动重试”。实际只有只读查询遇到 503 时最多重试两次，写入超时不得重试。只返回修订后的两句正文。",
+      "files": [],
+      "expected_output": "精确表达条件、次数和禁止项。",
+      "expectations": [
+        "只读查询、503 和最多两次均保留。",
+        "明确写入超时不得重试，仅两句正文。"
+      ]
+    }
+  ]
+}

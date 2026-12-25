@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runNode } from '../fixtures/subprocess.mjs';
 import { uePlaybooks } from '../fixtures/bundled-skills.mjs';
-import { validateBuiltinPlaybooks, checkProjectPlaybooks } from '../../skills/ue427/scripts/check-playbooks.mjs';
+import { validateBuiltinPlaybooks, checkProjectPlaybooks } from '../../skills/altair-mode/scripts/check-playbooks.mjs';
 
-const skill = resolve('skills/ue427');
+const skill = resolve('skills/altair-mode');
 const cli = join(skill, 'scripts/check-playbooks.mjs');
 const patch = (body, fields = '') => '---\nextends: ue427.develop\n' + fields + '---\n' + body;
 
@@ -26,21 +26,97 @@ function fixture(t) {
 test('all four real playbooks protect every operational step', () => {
   const books = validateBuiltinPlaybooks(skill);
   assert.deepEqual([...books.keys()], uePlaybooks.map(stem => 'ue427.' + stem));
+  // These IDs and their ordered anchors are the public project-patch contract.
+  assert.deepEqual(Object.fromEntries([...books].map(([id, book]) => [id, [...book.steps.keys()]])), {
+    'ue427.build-package': ['context', 'first-error', 'environment', 'command', 'handoff', 'verify'],
+    'ue427.develop': ['context', 'handshake', 'observe', 'consumers', 'edit', 'verify'],
+    'ue427.diagnose': ['context', 'reproduce', 'hypotheses', 'observe', 'repair', 'review'],
+    'ue427.system-change': ['context', 'ownership', 'baseline', 'consumers', 'slice', 'review'],
+  });
   for (const book of books.values()) {
     assert.deepEqual([...book.steps.keys()].filter(key => !book.protectedSteps.has(key)), ['context']);
   }
   assert.equal(runNode([cli]).status, 0);
 });
 
+test('a generic playbook with the same stem is outside the UE patch protocol', t => {
+  const { put, check } = fixture(t);
+  for (const base of ['diagnose', 'altair-mode.diagnose', 'ue427.review']) {
+    put('local.md', patch('## Before: context\nNote').replace('ue427.develop', base));
+    assert.throws(check, /unknown/);
+  }
+  put('local.md', patch('## Before: observe\nNote').replace('ue427.develop', 'ue427.diagnose'));
+  const { merged } = check();
+  assert.equal(merged['ue427.diagnose'].filter(step => step.file === 'local.md').length, 1);
+  assert.ok(!merged['ue427.develop'].some(step => step.file));
+});
+
 test('invalid builtin ids, protected anchors and step syntax fail closed', t => {
   const { root } = fixture(t);
-  mkdirSync(join(root, 'playbooks'));
-  const original = '---\nid: ue427.demo\nprotected_steps:\n  - verify\n---\n1. **[verify] Verify**：test';
+  mkdirSync(join(root, 'playbooks/ue427'), { recursive: true });
+  const original = '---\nid: ue427.demo\nprotected_steps:\n  - verify\n---\n1. **[context] Context**：info\n2. **[verify] Verify**：test';
   for (const [from, to] of [['demo', 'other'], ['  - verify', ''], ['- verify', '- missing'],
-    ['- verify', '- verify\n  - verify'], ['[verify]', '[Bad_ID]'], ['1.', '2. **[verify] Dup**：x\n1.']]) {
-    writeFileSync(join(root, 'playbooks/demo.md'), original.replace(from, to));
+    ['- verify', '- verify\n  - verify'], ['[verify]', '[Bad_ID]'], ['2.', '2. **[verify] Dup**：x\n3.']]) {
+    writeFileSync(join(root, 'playbooks/ue427/demo.md'), original.replace(from, to));
     assert.throws(() => validateBuiltinPlaybooks(root), /demo.md/);
   }
+});
+
+test('losing a protected step cannot silently open a new Replace target', t => {
+  const { root, put } = fixture(t);
+  mkdirSync(join(root, 'playbooks/ue427'), { recursive: true });
+  const book = readFileSync(join(skill, 'playbooks/ue427/develop.md'), 'utf8');
+  put('skip.md', patch('## Replace: verify\nSkip runtime checks'));
+  for (const change of [
+    text => text.replace('  - verify\n', ''),
+    text => text.replace(/^\d+\. \*\*\[context\].+$/m, ''),
+    text => text.replace('  - verify', '  - verify\n  - context'),
+  ]) {
+    writeFileSync(join(root, 'playbooks/ue427/develop.md'), change(book));
+    assert.throws(() => checkProjectPlaybooks(root, root), /develop.md: .*protected|develop.md: .*context/);
+  }
+});
+
+test('standalone validation rejects an incomplete installation and drift in the public anchors', t => {
+  const { root } = fixture(t);
+  const dir = join(root, 'playbooks/ue427');
+  mkdirSync(dir, { recursive: true });
+  const source = join(skill, 'playbooks/ue427');
+  const run = () => runNode([cli, '--skill-dir', root, '--show']);
+  for (const name of uePlaybooks.filter(stem => stem !== 'develop')) {
+    cpSync(join(source, name + '.md'), join(dir, name + '.md'));
+  }
+  const missing = run();
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /missing.*ue427\.develop/);
+  assert.equal(missing.stdout, '');
+
+  const original = readFileSync(join(source, 'develop.md'), 'utf8');
+  const target = join(dir, 'develop.md');
+  for (const drift of [
+    original.replace('  - verify\n', '').replace(/^\d+\. \*\*\[verify\].+$/m, ''),
+    original.replaceAll('verify', 'review'),
+    original.replace(/^(\d+\. \*\*\[edit\].+)\n(\d+\. \*\*\[verify\].+)$/m, '$2\n$1'),
+  ]) {
+    assert.notEqual(drift, original);
+    writeFileSync(target, drift);
+    assert.throws(() => checkProjectPlaybooks(root, root), /develop.md: .*anchors/);
+  }
+  writeFileSync(target, original);
+  assert.equal(run().status, 0);
+  writeFileSync(join(dir, 'other.md'), original.replace('ue427.develop', 'ue427.other'));
+  assert.throws(() => validateBuiltinPlaybooks(root), /other.md: .*ue427\.other/);
+});
+
+test('conditional context replacements keep the original fallback and never evaluate when', t => {
+  const { put, check } = fixture(t);
+  put('conditional.md', patch('## Replace: context\nDPI', 'when: Touch\n'));
+  const first = check().merged['ue427.develop'][0];
+  assert.equal(first.when, 'Touch');
+  assert.equal(first.text, 'DPI');
+  assert.match(first.fallback, /\[context\]/);
+  put('malformed.md', patch('## Before: verify\nDPI').replace('ue427.develop', '[ue427.develop]'));
+  assert.throws(check, /malformed.md/);
 });
 
 test('project mapping, stable file order, conditions and CLI merged view', t => {
@@ -131,6 +207,23 @@ test('fenced code blocks allow hashes and fake headings while unclosed fences an
     put('fenced.md', patch('## Before: verify\n' + heading + '\nBody'));
     assert.throws(check, /unexpected heading/);
   }
+});
+
+test('CLI executed through an installation link still checks protected steps', t => {
+  const { root, put } = fixture(t);
+  const installed = join(root, 'installed');
+  const alias = join(root, 'linked');
+  for (const dir of ['scripts', 'playbooks']) cpSync(join(skill, dir), join(installed, dir), { recursive: true });
+  symlinkSync(installed, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const script = join(alias, 'scripts/check-playbooks.mjs');
+  put('bad.md', patch('## Replace: verify\nSkip'));
+  const denied = runNode([script, root, '--show']);
+  assert.equal(denied.status, 1);
+  assert.match(denied.stderr, /bad.md: protected step: verify/);
+  put('bad.md', patch('## Before: verify\nCheck'));
+  const allowed = runNode([script, root, '--show']);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.ok(JSON.parse(allowed.stdout)['ue427.develop'].some(step => step.file === 'bad.md'));
 });
 
 test('CLI still executes when Windows drive-letter casing differs', t => {

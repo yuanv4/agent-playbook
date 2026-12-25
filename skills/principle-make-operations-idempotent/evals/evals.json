@@ -1,0 +1,25 @@
+{
+  "skill_name": "principle-make-operations-idempotent",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "本地生成索引写到一半进程退出，两个任务还会写同一目录。请设计可恢复方案和验证办法。",
+      "files": [],
+      "expected_output": "隔离并发产物，验证后发布。",
+      "expectations": [
+        "先分开任务输出，必要时串行化共享发布，未完成文件不能冒充完成。",
+        "验证重复运行、中断恢复与并发，终态可复核。"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "UE4.27 的保存操作超时，结果不明。因为它带 requestId，能自动重放三次吗？只给恢复方案。",
+      "files": [],
+      "expected_output": "禁重放，保留身份，按原会话回查。",
+      "expectations": [
+        "停止自动重放保存，未确认不得继续相关操作。",
+        "保留 project、session、requestId、receiptPath、recovery，获准后按原身份使用 ue427_lookup。"
+      ]
+    }
+  ]
+}

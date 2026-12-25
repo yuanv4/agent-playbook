@@ -1,27 +1,15 @@
 ---
 name: principle-sequence-verifiable-units
-description: 把多步迁移/重构拆为各自可验证的小单元，同波次迁完调用方并删除旧入口（吸收 migrate-callers-then-delete-legacy-apis 与 outcome-oriented-execution）。仅按需显式调用。
+description: "Apply to multi-step work (sweeps, migrations, runs of similar edits) and to how you stack commits and PRs. Break work into small units that each end in a verifiable state, check each before the next, and order delivery so the sequence proves itself to a reviewer."
 disable-model-invocation: true
 ---
 
-# Sequence Verifiable Units（可验证切片与一次收敛）
+# Sequence work into verifiable units
 
-## 适用时机
+Order work as small units that each end in a state you can check, and do not advance until the current one is green.
 
-执行多阶段迁移、跨文件重命名/搬移、内部 API 替换或需要分批提交的复杂任务时。
+In a sweep, migration, or run of similar edits, each unit is a bracket: known-good state, one change, run the check, proceed. Run the per-unit check even when a tool does the edits.
 
-## 动作
+Deliver in the order that proves the work: the failing test first, then the fix. The subtraction before the reshape. The baseline before the treatment. Each commit lands on its own.
 
-- 把工作拆成顺序清晰的小单元，每个单元都以可执行的验证收尾，过关再进下一个单元。
-- 替换内部 API 时，在同一波次迁移全部调用方并删除旧 API、旧配置与旧路径，直接收敛目标架构。
-- 有明确阶段边界的重写中，不额外搭建很快就会丢弃的临时兼容垫片（双轨仅限必须保活的对外契约且需明写退出条件）。
-
-## 典型误区
-
-- 一次性堆上百行未验证改动，出错后难以二分定位。
-- 引入新入口后把旧入口和兼容包装永远留在仓库里，导致后续代理继续复制旧写法。
-- 漏掉字符串、文档、测试和 CI 配置里的隐蔽旧引用。
-
-## 验证证据
-
-每个单元/提交附独立通过的检查记录，并附全局搜索确认旧 API / 旧路径已清零的输出。
+For a migration, move known callers and verify behavior through the public entry point. Remove obsolete private paths after checking indirect references. For a published contract, name who can confirm consumer migration, what evidence they need and how to roll back. Retire the contract only after confirmation and authorization.

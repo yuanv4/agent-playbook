@@ -74,4 +74,5 @@ node skills/skill-eval/scripts/eval.mjs unblind EXP_DIR LOCKED_REVIEWS.json
 - `suite.path` 兼容标准套题（`suite_name` 或 `skill_name`，不再要求与目录名一致；夹具支持 `evals/files/<夹具名>/<path>` 或 `{ "src": "...", "dest": "..." }`）以及 `skill-trigger-cases.json` 数组格式（按 `observed_route` 评分，缺失时记 `null` 待核实）。
 - `prepare --plan` 将 `case_sha256`（题面与夹具）和 `variant_sha256`（候选资源快照）分开写入 `coordinator/manifest.json`；`runs/<run_id>/` 与 `schedule.json` 不含组别标识；未挂载资源以匿名文件名写入 `subject/`；挂载路径与夹具冲突时须显式设 `"override": true`。
 - `blind-pack` 以白名单导出 `rubric.json`、`pack-meta.json` 和 `items/<blind_id>/`（`prompt.txt`、可选 `response.md`、`work-diff.json`、脱敏 `objective-checks.json`、`review-template.json`），把 `blind_id -> run_id` 映射与泄露扫描结果（`blindable`、`leakageWarnings`）保存在 `coordinator/blind-map.json`。
-- `unblind` 校验 `locked === true`、`review_pack_sha256` 与 `coordinator/blind-map.json` 一致且无重复/未知 `blind_id` 后才解盲；`invalid: true` 轮次须附 `invalid_reason` 并单独统计，不计通过也不计零。合法输出中立评分卡时退出码为 `0`，校验失败退出码为 `1`。
+- `unblind` 校验 `locked === true`、`review_pack_sha256` 与 `coordinator/blind-map.json` 一致、`blind_id` 无重复且已知、所填题号匹配。`invalid: true` 轮次须附 `invalid_reason`，单独统计，不计通过也不计零。合法输出中立评分卡时退出码为 `0`，校验失败为 `1`。`blindable: false` 的评分卡只能用于诊断。
+- 打包时冻结答复和工作副本的摘要。解盲时只对核验过的同一份文件内容执行客观检查。文件已变动或旧版缺少快照时拒绝计分。保留原始证据，用新目录重新准备、打包和评审，不覆盖已有映射或沿用旧锁分。

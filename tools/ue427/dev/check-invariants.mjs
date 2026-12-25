@@ -174,43 +174,38 @@ export function checkUe427Invariants() {
   // 4d. Mechanical doc-parity check: required docs must exist and list each of the 16 tools exactly once with matching R/D/I/O.
   const formatRdio = a => `${a.readOnlyHint}/${a.destructiveHint}/${a.idempotentHint}/${a.openWorldHint}`;
   const repoRoot = resolve(ueRoot, '../..');
-  for (const docPath of [join(ueRoot, 'docs/mcp.md'), join(repoRoot, 'skills/ue427/references/mcp-guide.md')]) {
+  const highImpact = new Set(['ue427_save', 'ue427_compile', 'ue427_bridge_maintain', 'ue427_native', 'ue427_python']);
+  check(expectedMcpTools.length === 16 && expectedMcpTools.filter(t => EXPECTED_MCP_TOOL_ANNOTATIONS[t].readOnlyHint).length === 7,
+    'Expected 16 tools with 7 read-only and 9 side-effect annotations');
+  for (const name of highImpact) check(EXPECTED_MCP_TOOL_ANNOTATIONS[name]?.readOnlyHint === false, `${name} must require approval`);
+  const hostGuide = join(ueRoot, 'docs/mcp.md');
+  for (const docPath of [hostGuide, join(repoRoot, 'skills/altair-mode/references/ue427/mcp-guide.md')]) {
     const relDoc = relative(repoRoot, docPath).replaceAll('\\', '/');
     check(existsSync(docPath), `required doc missing for ToolAnnotations parity: ${relDoc}`);
     if (!existsSync(docPath)) continue;
     const docText = readFileSync(docPath, 'utf8');
     const seen = new Map();
-    const rowRe = /^\|\s*`(ue427_[a-z_]+)`\s*\|\s*`((?:true|false)\/(?:true|false)\/(?:true|false)\/(?:true|false))`\s*\|/gm;
+    const rowRe = /^\| *`(ue427_[a-z_]+)` *\| *`([^`\r\n]+)` *\|([^\r\n]*)$/gm;
     for (const m of docText.matchAll(rowRe)) {
-      const [, toolName, rdio] = m;
+      const [, toolName, rdio, policy] = m;
       check(!seen.has(toolName), `${relDoc}: duplicate ToolAnnotations table row for ${toolName}`);
       seen.set(toolName, rdio);
       check(Object.hasOwn(EXPECTED_MCP_TOOL_ANNOTATIONS, toolName), `${relDoc}: unknown tool ${toolName} in ToolAnnotations table`);
       if (Object.hasOwn(EXPECTED_MCP_TOOL_ANNOTATIONS, toolName)) {
-        const expectedRdio = formatRdio(EXPECTED_MCP_TOOL_ANNOTATIONS[toolName]);
+        const annotations = EXPECTED_MCP_TOOL_ANNOTATIONS[toolName];
+        const expectedRdio = formatRdio(annotations);
         check(rdio === expectedRdio, `${relDoc}: ToolAnnotations mismatch for ${toolName} (got ${rdio}, expected ${expectedRdio})`);
+        const columns = policy.split('|').map(cell => cell.trim().replace(/^始终 /, '').replace(/（宿主配置）$/, ''));
+        if (docPath === hostGuide) {
+          check(columns.shift() === (annotations.readOnlyHint ? 'Allow' : 'Ask'), `${relDoc}: strict approval mismatch for ${toolName}`);
+        }
+        check(columns[0] === (highImpact.has(toolName) ? 'Ask' : 'Allow'), `${relDoc}: personal approval mismatch for ${toolName}`);
       }
     }
     for (const toolName of expectedMcpTools) {
       check(seen.has(toolName), `${relDoc}: missing ToolAnnotations table row for ${toolName}`);
     }
   }
-  const ueSkillPath = join(repoRoot, 'skills/ue427/SKILL.md');
-  check(existsSync(ueSkillPath), 'required doc missing for tool parity: skills/ue427/SKILL.md');
-  if (existsSync(ueSkillPath)) {
-    const ueSkillText = readFileSync(ueSkillPath, 'utf8');
-    const seenSkillTools = new Set();
-    for (const m of ueSkillText.matchAll(/^\|\s*`(ue427_[a-z_]+)`\s*\|/gm)) {
-      const toolName = m[1];
-      check(!seenSkillTools.has(toolName), `skills/ue427/SKILL.md: duplicate tool table row for ${toolName}`);
-      seenSkillTools.add(toolName);
-      check(Object.hasOwn(EXPECTED_MCP_TOOL_ANNOTATIONS, toolName), `skills/ue427/SKILL.md: unknown tool ${toolName} in tool table`);
-    }
-    for (const toolName of expectedMcpTools) {
-      check(seenSkillTools.has(toolName), `skills/ue427/SKILL.md: missing tool table row for ${toolName}`);
-    }
-  }
-
   // 5. Native plugin version parity with wire BUILD_ID
   const bridgeUplugin = JSON.parse(readFileSync(join(ueRoot, 'native/UE427EditorBridge/UE427EditorBridge.uplugin'), 'utf8'));
   check(BUILD_ID.includes(bridgeUplugin.VersionName), `BUILD_ID (${BUILD_ID}) must include UE427EditorBridge VersionName (${bridgeUplugin.VersionName})`);

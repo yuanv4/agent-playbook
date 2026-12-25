@@ -1,27 +1,15 @@
 ---
 name: principle-minimize-reader-load
-description: 偏向删除与最小必要改动，先做减法再做加法（吸收 laziness-protocol 与 subtract-before-you-add）。仅按需显式调用。
+description: "Apply when reviewing or shaping code that's hard to trace. Count layers between question and answer, and hidden state in the reader's head; collapse redundant wrappers and shrink mutable scope."
 disable-model-invocation: true
 ---
 
-# Minimize Reader Load（降低阅读负担）
+# Minimize Reader Load
 
-## 适用时机
+Reader load is the work a reader must do to understand code. It has two independent axes: layers to trace between the question and the answer, and hidden or mutable state to hold in their head. Guard both.
 
-重构、评估 diff 大小、设计抽象层、排查难读代码，或准备为既有模块叠加新功能前。
+- Inline a private forwarding layer only after ruling out contractual, authorization and lifecycle responsibilities. Check external and dynamic callers. Keep the reason for a constraint when the code cannot tell you why.
+- Shrink state scope: returns over mutations, locals over fields, fields over module state, module state over globals. Derive instead of sync.
+- Name an invariant once at the boundary, not in every consumer.
 
-## 动作
-
-- **先减后加**：先删除死代码、无用兼容层、单调用方透传包装和冗余校验，再在简化后的基座上新增能力。
-- 偏向能完整解决问题的最小改动；数清楚抽象层数与隐藏状态，收紧可变作用域。
-- 把重复出现的分散决策收敛到一处明确的定义或辅助函数中。
-
-## 典型误区
-
-- 为“以后可能用到”提前造接口、插件机制或多余配置层。
-- 在已经臃肿难追踪的代码上直接外挂新分支，而不清理既有死路径。
-- 为了看起来“模块化”把简单逻辑拆成多个只能跳读才能理解的薄函数。
-
-## 验证证据
-
-给出删减前后的文件/行/入口数量变化与简化后调用路径说明，并证明所有外部行为测试仍保持通过。
+The test: can a new reader answer "where does X come from?" and "what can change X?" in under 30 seconds? If not, cut layers or cut state.
