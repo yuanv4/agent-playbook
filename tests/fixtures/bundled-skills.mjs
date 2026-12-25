@@ -1,7 +1,7 @@
 // Independent of runtime discovery so a missing, extra, or misconfigured skill fails verification.
 export const modeSkills = ['altair-mode'];
 export const uePlaybooks = ['build-package', 'develop', 'diagnose', 'system-change'];
-export const altairPlaybooks = ['design', 'diagnose', 'feature', 'instruction-change', 'investigation', 'multi-phase', 'refactor', 'review', 'verification'];
+export const altairPlaybooks = ['design', 'diagnose', 'feature', 'investigation', 'multi-phase', 'refactor', 'review', 'verification'];
 export const atomicSkills = [
   'benchmark-checklist',
   'blast-radius',

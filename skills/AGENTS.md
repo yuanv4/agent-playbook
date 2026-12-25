@@ -7,7 +7,7 @@
 ## 维护护栏
 
 - **单目录自包含**：相对链接不逃出技能目录；同级技能仅在模式 `SKILL.md` 以纯文本写 `../<name>/SKILL.md` 并在缺失时安全降级。
-- **提交前消融门禁（零豁免）**：本仓凡修改任何技能、剧本、原则、`AGENTS.md` 或指令文档，提交前必须按 [`instruction-change`](altair-mode/playbooks/instruction-change.md) 剧本走完完整隔离盲评消融（`instruction-design` 准入与路由裁决 + `doc-ablation` 精简与选组 + `skill-eval` 隔离执行与匿名盲评），纯代码变更不受此门禁约束。
+- **源码仓维护**。遵守[指令变更门禁](../docs/instruction-change-gate.md)，`0/M/B/H` 与独立精简标志 `P` 只升不降。提交前复核暂存差异，`B/H` 的隔离盲评证据须通过 `check-ablation-evidence.mjs`。
 - **索引与触发**：增删改名同步更新下方索引（`scripts/check-repo.mjs` 双向校验）与 `tests/fixtures/bundled-skills.mjs`；手动技能（`disable-model-invocation: true`）须提交 `agents/openai.yaml`（`allow_implicit_invocation: false`），`description <= 500` 字符；单技能评测放 `evals/`（构建自动剔除）。跨版本对照使用[独立题库](../tests/fixtures/skill-baselines/cases.json)。
 
 ## 技能索引（26 项）
@@ -16,7 +16,7 @@
 
 | 技能 | 说明 |
 | --- | --- |
-| [`altair-mode`](altair-mode/SKILL.md) | 入口列 9 本通用剧本（含提交前零豁免消融门禁的 `instruction-change`）。涉及 UE4.27 时先读领域规则，按需选择 4 本专项剧本之一或沿用通用交付目标。见 [UE 安全与项目覆写](altair-mode/procedures/ue427.md) |
+| [`altair-mode`](altair-mode/SKILL.md) | 入口列 8 本通用剧本（技能与指令变更按需走 [procedures/instruction-change.md](altair-mode/procedures/instruction-change.md) 渐进升级流程）。涉及 UE4.27 时先读领域规则，按需选择 4 本专项剧本之一或沿用通用交付目标。见 [UE 安全与项目覆写](altair-mode/procedures/ue427.md) |
 
 #### 项目覆写
 
@@ -30,16 +30,16 @@
 | [`blast-radius`](blast-radius/SKILL.md) | 手动 | 跨 diff 影响面与实测安全核查 |
 | [`codebase-design`](codebase-design/SKILL.md) | 自动 | 深模块、接缝与架构成形 |
 | [`diagnosing-bugs`](diagnosing-bugs/SKILL.md) | 自动 | 复杂缺陷与性能回退 6 阶段排查 |
-| [`doc-ablation`](doc-ablation/SKILL.md) | 自动 | Agent 指令精简、规则下沉与盲评选组（配合 `instruction-change` 剧本） |
-| [`doc-gardening`](doc-gardening/SKILL.md) | 自动 | 文档断链、过时命令与孤儿页巡检 |
+| [`doc-ablation`](doc-ablation/SKILL.md) | 自动 | Agent 指令精简、规则下沉与盲评选组 |
+| [`doc-gardening`](doc-gardening/SKILL.md) | 自动 | 文档影响追踪、断链与过时命令修复、孤儿页巡检 |
 | [`domain-modeling`](domain-modeling/SKILL.md) | 自动 | 领域术语表、ADR 与状态图 |
 | [`experience-capture`](experience-capture/SKILL.md) | 自动 | 复用经验筛选与按层级固化 |
 | [`file-hygiene`](file-hygiene/SKILL.md) | 自动 | 防止工作区与持久路径残留杂文件 |
 | [`grilling`](grilling/SKILL.md) | 自动 | 开放决策分轮设计树追问 |
 | [`handoff`](handoff/SKILL.md) | 手动 | 将当前对话压缩为脱敏跨会话交接文档（写系统临时目录） |
-| [`instruction-design`](instruction-design/SKILL.md) | 自动 | Agent 技能/剧本/原则/规则的准入、落点与路由冲突裁决（落盘变更经 `instruction-change` 过消融门禁） |
+| [`instruction-design`](instruction-design/SKILL.md) | 自动 | 技能、剧本、原则与规则的评估、准入、落点、路由冲突裁决与演进 |
 | [`interrogate`](interrogate/SKILL.md) | 手动 | 只读对抗式审查（仅保留实锤问题） |
-| [`skill-eval`](skill-eval/SKILL.md) | 自动 | 技能与指令的隔离评测和匿名盲评引擎（支撑 `instruction-change` 提交前消融门禁） |
+| [`skill-eval`](skill-eval/SKILL.md) | 自动 | 技能与指令的隔离评测、匿名盲评与锁分解盲 |
 | [`tdd`](tdd/SKILL.md) | 手动 | 低成本本地测试路径先红后绿 |
 | [`technical-writing`](technical-writing/SKILL.md) | 手动 | Diátaxis 分层写作与去 AI 腔 |
 | [`worktree-cleanup`](worktree-cleanup/SKILL.md) | 手动 | 安全清理当前 Git worktree 及本地分支 |
